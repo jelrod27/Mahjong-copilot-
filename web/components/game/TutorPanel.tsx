@@ -3,12 +3,14 @@
 import React from 'react';
 import { TutorAdvice } from '@/engine/types';
 import { Sparkles, Lightbulb, Info, GraduationCap } from 'lucide-react';
+import UncleGamCoach, { type LiveTipCoachContext } from './UncleGamCoach';
 
 interface TutorPanelProps {
   advice: TutorAdvice | null;
+  coachContext?: Omit<LiveTipCoachContext, 'tutorMessage' | 'adviceType'>;
 }
 
-export default function TutorPanel({ advice }: TutorPanelProps) {
+export default function TutorPanel({ advice, coachContext }: TutorPanelProps) {
   if (!advice) return null;
 
   const getIcon = () => {
@@ -52,6 +54,17 @@ export default function TutorPanel({ advice }: TutorPanelProps) {
             <p className="font-sans text-xs leading-relaxed text-foreground/95 md:text-sm">
               {advice.message}
             </p>
+            {coachContext && (
+              <UncleGamCoach
+                key={advice.message}
+                mode="live-tip"
+                context={{
+                  ...coachContext,
+                  tutorMessage: advice.message,
+                  adviceType: advice.type,
+                }}
+              />
+            )}
           </div>
         </div>
       </div>

@@ -5,10 +5,11 @@ import { Star, Crown } from 'lucide-react';
 import { GameState } from '@/models/GameState';
 import { MatchState } from '@/models/MatchState';
 import { ScoringResult } from '@/engine/types';
-import { analyzeHandPerformance, ReviewInsight } from '@/engine/reviewAnalyzer';
+import { analyzeHandPerformance, buildHandReviewSummary, ReviewInsight } from '@/engine/reviewAnalyzer';
 import RetroTile from './RetroTile';
 import ExposedMelds from './ExposedMelds';
 import HandReplayScrubber from './HandReplayScrubber';
+import UncleGamCoach from './UncleGamCoach';
 import Confetti from './Confetti';
 import soundManager from '@/lib/soundManager';
 import musicEngine from '@/lib/musicEngine';
@@ -281,6 +282,7 @@ export default function HandResultScreen({
           if (humanIndex === -1) return null;
           const insights = analyzeHandPerformance(gameState, humanIndex).slice(0, 5);
           if (insights.length === 0) return null;
+          const summary = buildHandReviewSummary(gameState, humanIndex, scoringResult);
           return (
             <div className="mb-4" data-testid="hand-review">
               <GameResultsSectionLabel>Hand review</GameResultsSectionLabel>
@@ -305,6 +307,7 @@ export default function HandResultScreen({
                   );
                 })}
               </ul>
+              {summary && <UncleGamCoach mode="post-hand" summary={summary} />}
             </div>
           );
         })()}

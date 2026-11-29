@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { analyzeHandPerformance, type ReviewInsight } from '../reviewAnalyzer';
+import {
+  analyzeHandPerformance,
+  buildHandReviewSummary,
+  type ReviewInsight,
+} from '../reviewAnalyzer';
 import { GameState, GamePhase, PlayerAction } from '@/models/GameState';
 import { Tile, TileSuit, TileType, WindTile } from '@/models/Tile';
 
@@ -150,5 +154,40 @@ describe('analyzeHandPerformance', () => {
 
     const insights = analyzeHandPerformance(state, 0);
     expect(insights.length).toBeLessThanOrEqual(5);
+  });
+
+  it('analyzes passed claims from turnHistory when hand stayed concealed', () => {
+    const state = makeBaseGameState({
+      winnerId: 'ai-1',
+      turnHistory: [
+        { turnNumber: 1, playerId: 'human', action: PlayerAction.PASS, timestamp: new Date() },
+        { turnNumber: 2, playerId: 'human', action: PlayerAction.PASS, timestamp: new Date() },
+        { turnNumber: 3, playerId: 'human', action: PlayerAction.PASS, timestamp: new Date() },
+      ],
+    });
+    const insights = analyzeHandPerformance(state, 0);
+    expect(insights.some(i => i.message.includes('passed 3 claim windows'))).toBe(true);
+  });
+
+  it('flags late middle-tile deal-in risk and builds structured summary', () => {
+    const midTile = makeTile('mid-5', { number: 5, nameEnglish: '5 Dot' });
+    const state = makeBaseGameState({
+      winnerId: 'ai-1',
+      isSelfDrawn: false,
+      winningTile: midTile,
+      lastDiscardedBy: 'human',
+      wall: [],
+    });
+    state.playerDiscards.human = [midTile];
+
+    const insights = analyzeHandPerformance(state, 0);
+    expect(insights.some(i => i.message.includes('middle tile'))).toBe(true);
+
+    const summary = buildHandReviewSummary(state, 0, null);
+    expect(summary).not.toBeNull();
+    expect(summary!.outcome).toBe('lost');
+    expect(summary!.dealtIn).toBe(true);
+    expect(summary!.winningTileName).toBe('5 Dot');
+    expect(summary!.deterministicInsights.length).toBeGreaterThan(0);
   });
 });

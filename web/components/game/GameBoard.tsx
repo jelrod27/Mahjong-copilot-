@@ -449,7 +449,19 @@ export default function GameBoard({
                   style={{ flex: '0 0 auto' }}
                   data-proto-tutor /* PROTOTYPE */
                 >
-                  <TutorPanel advice={tutorAdvice} />
+                  <TutorPanel
+                    advice={tutorAdvice}
+                    coachContext={{
+                      handTiles: humanPlayer.hand.map(t => t.nameEnglish),
+                      exposedMelds: humanPlayer.melds
+                        .filter(m => !m.isConcealed)
+                        .map(m => `${m.type}: ${m.tiles.map(t => t.nameEnglish).join(', ')}`),
+                      seatWind: humanPlayer.seatWind,
+                      prevailingWind: gameState.prevailingWind,
+                      recentDiscards: gameState.discardPile.slice(-8).map(t => t.nameEnglish),
+                      projectedFaan: faanProjection?.projectedMin,
+                    }}
+                  />
                 </div>
               )}
             </div>

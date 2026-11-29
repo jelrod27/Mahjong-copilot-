@@ -9,16 +9,6 @@ export class AppConstants {
   static readonly HONOR_TILES = 28; // 7 types × 4 copies
   static readonly FLOWER_SEASON_TILES = 8; // 4 flowers + 4 seasons
 
-  // Learning Levels
-  static readonly LEARNING_LEVELS = [
-    'Level 1: Basic Tile Identification',
-    'Level 2: Understanding Suits and Sets',
-    'Level 3: Hand Combinations',
-    'Level 4: Scoring Fundamentals',
-    'Level 5: Advanced Scoring',
-    'Level 6: Strategic Gameplay',
-  ];
-
   // Mahjong Variants
   static readonly VARIANTS = [
     'Hong Kong Mahjong',
@@ -27,12 +17,6 @@ export class AppConstants {
     'American Mahjong',
     'Singaporean Mahjong',
   ];
-
-  // Firebase Collections
-  static readonly USERS_COLLECTION = 'users';
-  static readonly PROGRESS_COLLECTION = 'progress';
-  static readonly LEARNING_CONTENT_COLLECTION = 'learning_content';
-  static readonly GAMES_COLLECTION = 'games';
 
   // Storage Keys
   static readonly SELECTED_VARIANT_KEY = 'selected_variant';

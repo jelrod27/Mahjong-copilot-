@@ -4,6 +4,7 @@
  * Design invariants:
  * - Never imported by web/engine/, web/presentation/, or web/scene/.
  * - Stateless (`store: false`) so gameplay snapshots and user hand photos are not retained.
+ * - Cancels the underlying HTTP request when `timeoutMs` elapses via SDK `timeout_ms`.
  * - Graceful degradation: returns `null` when GEMINI_API_KEY is absent or a call fails,
  *   allowing every caller to fall back cleanly to deterministic offline logic.
  */
@@ -63,22 +64,6 @@ export interface GeminiVisionJsonOptions extends GeminiJsonOptions {
   mimeType: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/heic' | 'image/heif';
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Gemini request timed out')), timeoutMs);
-    promise.then(
-      val => {
-        clearTimeout(timer);
-        resolve(val);
-      },
-      err => {
-        clearTimeout(timer);
-        reject(err);
-      },
-    );
-  });
-}
-
 function stripJsonFences(raw: string): string {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
@@ -97,8 +82,8 @@ export async function generateGeminiText({
   if (!client) return null;
 
   try {
-    const interaction = await withTimeout(
-      client.interactions.create({
+    const interaction = await client.interactions.create(
+      {
         model,
         input: prompt,
         system_instruction: systemInstruction,
@@ -107,8 +92,8 @@ export async function generateGeminiText({
           max_output_tokens: maxOutputTokens,
           temperature,
         },
-      }),
-      timeoutMs,
+      },
+      { timeout_ms: timeoutMs },
     );
 
     const text = interaction.output_text?.trim();
@@ -131,8 +116,8 @@ export async function generateGeminiJson<T>({
   if (!client) return null;
 
   try {
-    const interaction = await withTimeout(
-      client.interactions.create({
+    const interaction = await client.interactions.create(
+      {
         model,
         input: prompt,
         system_instruction: systemInstruction,
@@ -146,8 +131,8 @@ export async function generateGeminiJson<T>({
           mime_type: 'application/json',
           schema,
         },
-      }),
-      timeoutMs,
+      },
+      { timeout_ms: timeoutMs },
     );
 
     const raw = interaction.output_text;
@@ -173,8 +158,8 @@ export async function generateGeminiVisionJson<T>({
   if (!client) return null;
 
   try {
-    const interaction = await withTimeout(
-      client.interactions.create({
+    const interaction = await client.interactions.create(
+      {
         model,
         input: [
           { type: 'text', text: prompt },
@@ -191,8 +176,8 @@ export async function generateGeminiVisionJson<T>({
           mime_type: 'application/json',
           schema,
         },
-      }),
-      timeoutMs,
+      },
+      { timeout_ms: timeoutMs },
     );
 
     const raw = interaction.output_text;

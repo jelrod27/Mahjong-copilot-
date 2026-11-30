@@ -23,8 +23,9 @@ type AllowedMimeType =
   | 'image/heic'
   | 'image/heif';
 
-// ~5 MB raw image -> ~6.7 MB base64
+// ~5 MB raw image -> ~6.7 MB base64 + JSON envelope overhead
 const MAX_BASE64_LENGTH = 7_000_000;
+const MAX_BODY_BYTES = 7_500_000;
 
 interface PhotoScanRequest {
   imageBase64: string;
@@ -72,6 +73,41 @@ Use ONLY the exact canonical tile IDs from the schema enum:
 - Seasons: season_Spring (1/春), season_Summer (2/夏), season_Autumn (3/秋), season_Winter (4/冬)
 Never guess tiles that are face-down or cropped out; note any uncertain tiles in "notes" so the user can adjust them before scoring.`;
 
+async function readTextWithByteLimit(
+  request: Request,
+  maxBytes: number,
+): Promise<{ text: string } | { tooLarge: true }> {
+  if (!request.body) {
+    const text = await request.text();
+    if (new TextEncoder().encode(text).byteLength > maxBytes) {
+      return { tooLarge: true };
+    }
+    return { text };
+  }
+
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = '';
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return { tooLarge: true };
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return { text };
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function POST(request: Request) {
   const ip = getClientIp(request);
   const limit = checkRateLimit(`score-photo:${ip}`, 10, 60_000);
@@ -82,9 +118,17 @@ export async function POST(request: Request) {
     );
   }
 
+  const readResult = await readTextWithByteLimit(request, MAX_BODY_BYTES);
+  if ('tooLarge' in readResult) {
+    return NextResponse.json(
+      { error: 'Request payload is too large. Please use a photo under 5 MB.' },
+      { status: 413 },
+    );
+  }
+
   let body: PhotoScanRequest;
   try {
-    body = (await request.json()) as PhotoScanRequest;
+    body = JSON.parse(readResult.text) as PhotoScanRequest;
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
@@ -122,9 +166,9 @@ export async function POST(request: Request) {
   }
 
   const parsed = await generateGeminiVisionJson<{
-    tiles?: string[];
-    confidence?: 'high' | 'medium' | 'low';
-    notes?: string;
+    tiles?: unknown;
+    confidence?: unknown;
+    notes?: unknown;
   }>({
     prompt: 'Identify every face-up Hong Kong Mahjong tile in this photo.',
     imageBase64: cleanedBase64,
@@ -147,14 +191,19 @@ export async function POST(request: Request) {
   }
 
   const { handTileIds, bonusTileIds } = sanitizeTileIds(parsed.tiles);
+  const confidence =
+    parsed.confidence === 'high' || parsed.confidence === 'medium' || parsed.confidence === 'low'
+      ? parsed.confidence
+      : 'medium';
+  const notes =
+    (typeof parsed.notes === 'string' && parsed.notes.trim()) ||
+    `Detected ${handTileIds.length} hand tiles and ${bonusTileIds.length} bonus tiles. Double-check any tile by tapping it.`;
 
   return NextResponse.json({
     source: 'gemini',
     handTileIds,
     bonusTileIds,
-    confidence: parsed.confidence ?? 'medium',
-    notes:
-      parsed.notes?.trim() ||
-      `Detected ${handTileIds.length} hand tiles and ${bonusTileIds.length} bonus tiles. Double-check any tile by tapping it.`,
+    confidence,
+    notes,
   } satisfies PhotoScanResponse);
 }

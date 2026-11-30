@@ -56,6 +56,13 @@ describe('POST /api/coach', () => {
       body: JSON.stringify({ mode: 'unknown' }),
     });
     expect((await POST(badMode)).status).toBe(400);
+
+    const incompleteSummary = new Request('http://localhost/api/coach', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'post-hand', summary: { playerHandTiles: [] } }),
+    });
+    expect((await POST(incompleteSummary)).status).toBe(400);
   });
 
   it('returns deterministic offline fallback when Gemini is not configured', async () => {

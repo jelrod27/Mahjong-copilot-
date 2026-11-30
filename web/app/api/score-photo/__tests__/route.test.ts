@@ -30,6 +30,16 @@ describe('POST /api/score-photo', () => {
     expect((await POST(req)).status).toBe(400);
   });
 
+  it('rejects oversized bodies with 413 before JSON parsing', async () => {
+    const huge = 'x'.repeat(7_600_000);
+    const req = new Request('http://localhost/api/score-photo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: `{"unused":"${huge}"}`,
+    });
+    expect((await POST(req)).status).toBe(413);
+  });
+
   it('returns offline guidance when Gemini is unconfigured', async () => {
     mocks.isGeminiConfigured.mockReturnValue(false);
     const req = new Request('http://localhost/api/score-photo', {

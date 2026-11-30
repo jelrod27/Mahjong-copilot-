@@ -65,6 +65,7 @@ describe('gemini server helper', () => {
         system_instruction: 'You are Uncle Gam.',
         store: false,
       }),
+      expect.objectContaining({ timeout_ms: 15_000 }),
     );
   });
 
@@ -90,6 +91,7 @@ describe('gemini server helper', () => {
           mime_type: 'application/json',
         }),
       }),
+      expect.objectContaining({ timeout_ms: 18_000 }),
     );
   });
 
@@ -116,6 +118,7 @@ describe('gemini server helper', () => {
         ],
         store: false,
       }),
+      expect.objectContaining({ timeout_ms: 25_000 }),
     );
   });
 

@@ -48,6 +48,10 @@ Style rules:
 - Max 2 short sentences for the rival (under 160 characters). Never break character or mention AI.
 - For winMatch or loseMatch, also provide a 1-sentence warm, dry remark from Uncle Gam (the parlour mentor). For preMatch, set gamLine to "".`;
 
+function isValidNpcId(value: unknown): value is NpcId {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(NPCS, value);
+}
+
 function getStaticFallback(npcId: NpcId, kind: DialogueKind): NpcCommentaryResponse {
   const npc = NPCS[npcId];
   const lines = npc.dialogue?.[kind] ?? [];
@@ -80,14 +84,13 @@ export async function POST(request: Request) {
 
   if (
     !body ||
-    typeof body.npcId !== 'string' ||
-    !(body.npcId in NPCS) ||
+    !isValidNpcId(body.npcId) ||
     !VALID_KINDS.has(body.kind)
   ) {
     return NextResponse.json({ error: 'Invalid NPC commentary payload.' }, { status: 400 });
   }
 
-  const npcId = body.npcId as NpcId;
+  const npcId = body.npcId;
   const npc = NPCS[npcId];
   const fallback = getStaticFallback(npcId, body.kind);
 
@@ -113,7 +116,7 @@ export async function POST(request: Request) {
     },
   });
 
-  const generated = await generateGeminiJson<{ line?: string; gamLine?: string }>({
+  const generated = await generateGeminiJson<{ line?: unknown; gamLine?: unknown }>({
     prompt,
     systemInstruction: SYSTEM_INSTRUCTION,
     schema: COMMENTARY_SCHEMA,
@@ -122,18 +125,20 @@ export async function POST(request: Request) {
     temperature: 0.8,
   });
 
-  if (!generated?.line?.trim()) {
+  const generatedLine = typeof generated?.line === 'string' ? generated.line.trim() : '';
+  if (!generatedLine) {
     return NextResponse.json(fallback);
   }
 
+  const rawGamLine = typeof generated?.gamLine === 'string' ? generated.gamLine.trim() : '';
   const dynamicGamLine =
     body.kind === 'preMatch'
       ? null
-      : generated.gamLine?.trim() || fallback.gamLine;
+      : rawGamLine || fallback.gamLine;
 
   return NextResponse.json({
     source: 'gemini',
-    line: generated.line.trim(),
+    line: generatedLine,
     gamLine: dynamicGamLine,
   } satisfies NpcCommentaryResponse);
 }

@@ -21,13 +21,36 @@ describe('POST /api/npc-commentary', () => {
     resetRateLimits();
   });
 
-  it('rejects unknown npcId or invalid kind with 400', async () => {
+  it('rejects unknown or inherited property npcId with 400', async () => {
     const req = new Request('http://localhost/api/npc-commentary', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ npcId: 'unknown', kind: 'winMatch' }),
     });
     expect((await POST(req)).status).toBe(400);
+
+    const inherited = new Request('http://localhost/api/npc-commentary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ npcId: 'constructor', kind: 'winMatch' }),
+    });
+    expect((await POST(inherited)).status).toBe(400);
+  });
+
+  it('falls back to static dialogue when Gemini returns non-string fields', async () => {
+    mocks.isGeminiConfigured.mockReturnValue(true);
+    mocks.generateGeminiJson.mockResolvedValue({ line: 123, gamLine: null });
+
+    const req = new Request('http://localhost/api/npc-commentary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ npcId: 'mei', kind: 'winMatch', floorNumber: 1 }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.source).toBe('static');
+    expect(data.line.length).toBeGreaterThan(0);
   });
 
   it('returns static dialogue when Gemini is not configured', async () => {

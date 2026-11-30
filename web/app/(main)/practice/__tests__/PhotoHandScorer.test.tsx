@@ -70,4 +70,48 @@ describe('PhotoHandScorer', () => {
     });
     expect(screen.getByTestId('photo-score-result').textContent).toMatch(/8192 pts/);
   });
+
+  it('ignores stale photo scan results if the user edits the hand mid-scan', async () => {
+    let resolveScan!: (res: Response) => void;
+    vi.mocked(global.fetch).mockReturnValue(
+      new Promise<Response>(resolve => {
+        resolveScan = resolve;
+      }),
+    );
+
+    render(<PhotoHandScorer onBack={() => {}} />);
+
+    const input = screen.getByLabelText(/upload mahjong hand photo/i);
+    const file = new File(['fake-jpg'], 'hand.jpg', { type: 'image/jpeg' });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    // While scan is still in flight, user loads sample hand manually
+    fireEvent.click(screen.getByRole('button', { name: /load sample hand/i }));
+    expect(screen.getByTestId('photo-score-result').textContent).toMatch(/Mixed One Suit/i);
+
+    // Earlier scan resolves late — must NOT overwrite the user's manual hand
+    resolveScan({
+      ok: true,
+      json: async () => ({
+        source: 'gemini',
+        handTileIds: ['bamboo_1', 'bamboo_2'],
+        bonusTileIds: [],
+        confidence: 'medium',
+        notes: 'Stale scan result.',
+      }),
+    } as Response);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('photo-score-result').textContent).toMatch(/Mixed One Suit/i);
+    });
+    expect(screen.queryByText('Stale scan result.')).toBeNull();
+  });
+
+  it('exposes accessible wind selector groups with aria-pressed state', () => {
+    render(<PhotoHandScorer onBack={() => {}} />);
+    const seatGroup = screen.getByRole('group', { name: /seat wind/i });
+    const eastBtn = seatGroup.querySelector('button[aria-pressed="true"]');
+    expect(eastBtn).not.toBeNull();
+    expect(eastBtn!.textContent).toBe('East');
+  });
 });

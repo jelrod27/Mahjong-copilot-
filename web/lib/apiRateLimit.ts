@@ -10,11 +10,26 @@ interface Bucket {
 
 const buckets = new Map<string, Bucket>();
 const MAX_BUCKETS = 1000;
+const MIN_SWEEP_INTERVAL_MS = 5_000;
+let lastSweepAt = 0;
 
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
   retryAfterMs: number;
+}
+
+function sweepExpired(windowMs: number, now: number): void {
+  if (now - lastSweepAt < Math.min(windowMs, MIN_SWEEP_INTERVAL_MS)) return;
+  lastSweepAt = now;
+  for (const [bucketKey, bucket] of buckets.entries()) {
+    const recent = bucket.timestamps.filter(ts => now - ts < windowMs);
+    if (recent.length === 0) {
+      buckets.delete(bucketKey);
+    } else {
+      bucket.timestamps = recent;
+    }
+  }
 }
 
 export function checkRateLimit(
@@ -23,19 +38,21 @@ export function checkRateLimit(
   windowMs: number,
   now: number = Date.now(),
 ): RateLimitResult {
-  // Bound memory in long-lived dev/server instances
-  if (buckets.size > MAX_BUCKETS) {
-    for (const [bucketKey, bucket] of buckets.entries()) {
-      const recent = bucket.timestamps.filter(ts => now - ts < windowMs);
-      if (recent.length === 0) {
-        buckets.delete(bucketKey);
-      } else {
-        bucket.timestamps = recent;
-      }
+  const existing = buckets.get(key);
+
+  if (!existing && buckets.size >= MAX_BUCKETS) {
+    sweepExpired(windowMs, now);
+    if (buckets.size >= MAX_BUCKETS) {
+      // Capacity reached with active buckets — reject new keys rather than
+      // evicting active entries (which would reset their allowances).
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfterMs: Math.min(windowMs, MIN_SWEEP_INTERVAL_MS),
+      };
     }
   }
 
-  const existing = buckets.get(key);
   const recent = existing
     ? existing.timestamps.filter(ts => now - ts < windowMs)
     : [];
@@ -73,4 +90,5 @@ export function getClientIp(request: Request): string {
 /** Clear all buckets (test helper). */
 export function resetRateLimits(): void {
   buckets.clear();
+  lastSweepAt = 0;
 }

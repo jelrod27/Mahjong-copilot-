@@ -81,4 +81,61 @@ describe('handPhotoParser', () => {
     expect(notWin.isValidWin).toBe(false);
     expect(notWin.error).toMatch(/valid Hong Kong Mahjong winning hand/i);
   });
+
+  it('preserves exposed melds so an exposed chow cannot be regrouped into All Pungs', () => {
+    // Exposed 1-2-3 bamboo chow + concealed 1-1-2-2-3-3 bamboo + 4-4-4 char + 5-5 dot
+    const out = scoreManualHand({
+      handTileIds: [
+        'bamboo_1', 'bamboo_1', 'bamboo_2', 'bamboo_2', 'bamboo_3', 'bamboo_3',
+        'character_4', 'character_4', 'character_4',
+        'dot_5', 'dot_5',
+      ],
+      exposedMelds: [{ type: 'chow', tileIds: ['bamboo_1', 'bamboo_2', 'bamboo_3'] }],
+      bonusTileIds: [],
+      seatWind: WindTile.EAST,
+      prevailingWind: WindTile.EAST,
+      isSelfDrawn: false,
+      isConcealed: false,
+    });
+
+    expect(out.isValidWin).toBe(true);
+    expect(out.scoring).not.toBeNull();
+    expect(out.scoring!.fans.some(f => /All Pungs/i.test(f.name))).toBe(false);
+  });
+
+  it('respects explicit winningTileIndex when distinguishing pair vs pung completion', () => {
+    // Four concealed pungs + pair on discard: pair completion gets Four Concealed Pungs (limit),
+    // while pung completion does not.
+    const tiles: TileId[] = [
+      'dot_1', 'dot_1', 'dot_1',
+      'dot_4', 'dot_4', 'dot_4',
+      'bamboo_7', 'bamboo_7', 'bamboo_7',
+      'character_9', 'character_9', 'character_9',
+      'wind_east', 'wind_east',
+    ];
+
+    const onPair = scoreManualHand({
+      handTileIds: tiles,
+      bonusTileIds: [],
+      winningTileIndex: 13, // completes pair
+      seatWind: WindTile.SOUTH,
+      prevailingWind: WindTile.SOUTH,
+      isSelfDrawn: false,
+      isConcealed: true,
+    });
+
+    const onPung = scoreManualHand({
+      handTileIds: tiles,
+      bonusTileIds: [],
+      winningTileIndex: 0, // completes pung by discard
+      seatWind: WindTile.SOUTH,
+      prevailingWind: WindTile.SOUTH,
+      isSelfDrawn: false,
+      isConcealed: true,
+    });
+
+    expect(onPair.isValidWin).toBe(true);
+    expect(onPung.isValidWin).toBe(true);
+    expect(onPair.scoring!.totalFan).toBeGreaterThan(onPung.scoring!.totalFan);
+  });
 });

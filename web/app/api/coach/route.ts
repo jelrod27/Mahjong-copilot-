@@ -5,7 +5,7 @@ import {
   isGeminiConfigured,
 } from '@/lib/gemini';
 import { checkRateLimit, getClientIp } from '@/lib/apiRateLimit';
-import type { HandReviewSummary } from '@/engine/reviewAnalyzer';
+import type { HandReviewSummary, ReviewInsight } from '@/engine/reviewAnalyzer';
 
 interface PostHandCoachRequest {
   mode: 'post-hand';
@@ -26,14 +26,16 @@ interface LiveTipCoachRequest {
   question?: string;
 }
 
-type CoachRequest = PostHandCoachRequest | LiveTipCoachRequest;
-
 export interface CoachResponse {
   source: 'gemini' | 'offline';
   headline: string;
   explanation: string;
   nextTip: string;
 }
+
+const VALID_OUTCOMES = new Set(['won', 'lost', 'draw']);
+const VALID_INSIGHT_TYPES = new Set(['good', 'mistake', 'info']);
+const VALID_ADVICE_TYPES = new Set(['discard', 'claim', 'general']);
 
 const COACH_SCHEMA = {
   type: 'object',
@@ -60,6 +62,96 @@ Rules you must follow:
 - NEVER invent tiles, fan counts, or shanten numbers that contradict the deterministic engine facts provided in the prompt.
 - Use Hong Kong terminology: Hand (one deal), Round (4 hands sharing prevailing wind), Fan / Faan, Chow, Pung, Kong, Tenpai, Shanten.
 - Keep headline under 10 words, explanation to 2-3 sentences, and nextTip to 1 sentence.`;
+
+function isStringArray(val: unknown): val is string[] {
+  return Array.isArray(val) && val.every(item => typeof item === 'string');
+}
+
+function isRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
+function parseHandReviewSummary(raw: unknown): HandReviewSummary | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.outcome !== 'string' || !VALID_OUTCOMES.has(raw.outcome)) return null;
+  if (raw.winnerName !== null && typeof raw.winnerName !== 'string') return null;
+  if (typeof raw.isSelfDrawn !== 'boolean' || typeof raw.dealtIn !== 'boolean') return null;
+  if (raw.winningTileName !== null && typeof raw.winningTileName !== 'string') return null;
+  if (typeof raw.seatWind !== 'string' || typeof raw.prevailingWind !== 'string') return null;
+  if (!isStringArray(raw.playerHandTiles)) return null;
+  if (!isStringArray(raw.playerExposedMelds)) return null;
+  if (!isStringArray(raw.playerDiscards)) return null;
+  if (
+    typeof raw.flowerCount !== 'number' ||
+    typeof raw.passedClaimCount !== 'number' ||
+    typeof raw.totalTurns !== 'number'
+  ) {
+    return null;
+  }
+  if (raw.finalShanten !== null && typeof raw.finalShanten !== 'number') return null;
+
+  if (!Array.isArray(raw.deterministicInsights)) return null;
+  const deterministicInsights: ReviewInsight[] = [];
+  for (const item of raw.deterministicInsights) {
+    if (
+      !isRecord(item) ||
+      typeof item.type !== 'string' ||
+      !VALID_INSIGHT_TYPES.has(item.type) ||
+      typeof item.message !== 'string'
+    ) {
+      return null;
+    }
+    deterministicInsights.push({
+      type: item.type as ReviewInsight['type'],
+      message: item.message,
+    });
+  }
+
+  let scoring: HandReviewSummary['scoring'] = null;
+  if (raw.scoring !== null) {
+    if (
+      !isRecord(raw.scoring) ||
+      typeof raw.scoring.totalFan !== 'number' ||
+      typeof raw.scoring.totalPoints !== 'number' ||
+      (raw.scoring.handName !== undefined && typeof raw.scoring.handName !== 'string') ||
+      !Array.isArray(raw.scoring.fans)
+    ) {
+      return null;
+    }
+    const fans: Array<{ name: string; fan: number }> = [];
+    for (const f of raw.scoring.fans) {
+      if (!isRecord(f) || typeof f.name !== 'string' || typeof f.fan !== 'number') {
+        return null;
+      }
+      fans.push({ name: f.name, fan: f.fan });
+    }
+    scoring = {
+      totalFan: raw.scoring.totalFan,
+      totalPoints: raw.scoring.totalPoints,
+      handName: raw.scoring.handName,
+      fans,
+    };
+  }
+
+  return {
+    outcome: raw.outcome as HandReviewSummary['outcome'],
+    winnerName: raw.winnerName,
+    isSelfDrawn: raw.isSelfDrawn,
+    dealtIn: raw.dealtIn,
+    winningTileName: raw.winningTileName,
+    seatWind: raw.seatWind,
+    prevailingWind: raw.prevailingWind,
+    playerHandTiles: raw.playerHandTiles,
+    playerExposedMelds: raw.playerExposedMelds,
+    playerDiscards: raw.playerDiscards,
+    flowerCount: raw.flowerCount,
+    passedClaimCount: raw.passedClaimCount,
+    totalTurns: raw.totalTurns,
+    finalShanten: raw.finalShanten,
+    scoring,
+    deterministicInsights,
+  };
+}
 
 function buildOfflinePostHandFallback(summary: HandReviewSummary): CoachResponse {
   const first = summary.deterministicInsights[0]?.message;
@@ -121,25 +213,26 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: CoachRequest;
+  let rawBody: unknown;
   try {
-    body = (await request.json()) as CoachRequest;
+    rawBody = await request.json();
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
 
-  if (!body || (body.mode !== 'post-hand' && body.mode !== 'live-tip')) {
+  if (!isRecord(rawBody) || (rawBody.mode !== 'post-hand' && rawBody.mode !== 'live-tip')) {
     return NextResponse.json({ error: 'Invalid coach request mode.' }, { status: 400 });
   }
 
-  const question = sanitizeQuestion(body.question);
+  const question = sanitizeQuestion(rawBody.question);
 
-  if (body.mode === 'post-hand') {
-    if (!body.summary || !Array.isArray(body.summary.playerHandTiles)) {
-      return NextResponse.json({ error: 'Missing hand review summary.' }, { status: 400 });
+  if (rawBody.mode === 'post-hand') {
+    const summary = parseHandReviewSummary(rawBody.summary);
+    if (!summary) {
+      return NextResponse.json({ error: 'Invalid or incomplete hand review summary.' }, { status: 400 });
     }
 
-    const fallback = buildOfflinePostHandFallback(body.summary);
+    const fallback = buildOfflinePostHandFallback(summary);
     if (!isGeminiConfigured()) {
       return NextResponse.json(fallback);
     }
@@ -147,26 +240,26 @@ export async function POST(request: Request) {
     const prompt = [
       'Analyze this completed Hong Kong Mahjong hand using ONLY the facts below:',
       JSON.stringify({
-        outcome: body.summary.outcome,
-        winnerName: body.summary.winnerName,
-        isSelfDrawn: body.summary.isSelfDrawn,
-        dealtIn: body.summary.dealtIn,
-        winningTileName: body.summary.winningTileName,
-        seatWind: body.summary.seatWind,
-        prevailingWind: body.summary.prevailingWind,
-        playerHandTiles: body.summary.playerHandTiles.slice(0, 18),
-        playerExposedMelds: body.summary.playerExposedMelds.slice(0, 4),
-        playerDiscards: body.summary.playerDiscards.slice(-12),
-        flowerCount: body.summary.flowerCount,
-        passedClaimCount: body.summary.passedClaimCount,
-        finalShanten: body.summary.finalShanten,
-        scoring: body.summary.scoring,
-        engineInsights: body.summary.deterministicInsights.map(i => i.message),
+        outcome: summary.outcome,
+        winnerName: summary.winnerName,
+        isSelfDrawn: summary.isSelfDrawn,
+        dealtIn: summary.dealtIn,
+        winningTileName: summary.winningTileName,
+        seatWind: summary.seatWind,
+        prevailingWind: summary.prevailingWind,
+        playerHandTiles: summary.playerHandTiles.slice(0, 18),
+        playerExposedMelds: summary.playerExposedMelds.slice(0, 4),
+        playerDiscards: summary.playerDiscards.slice(-12),
+        flowerCount: summary.flowerCount,
+        passedClaimCount: summary.passedClaimCount,
+        finalShanten: summary.finalShanten,
+        scoring: summary.scoring,
+        engineInsights: summary.deterministicInsights.map(i => i.message),
       }),
       question ? `Player's specific question: "${question}"` : 'Give a clear post-hand coaching breakdown.',
     ].join('\n');
 
-    const result = await generateGeminiJson<Omit<CoachResponse, 'source'>>({
+    const result = await generateGeminiJson<Partial<Omit<CoachResponse, 'source'>>>({
       prompt,
       systemInstruction: UNCLE_GAM_SYSTEM_INSTRUCTION,
       schema: COACH_SCHEMA,
@@ -175,24 +268,47 @@ export async function POST(request: Request) {
       temperature: 0.4,
     });
 
-    if (!result?.headline || !result?.explanation || !result?.nextTip) {
+    const headline = typeof result?.headline === 'string' ? result.headline.trim() : '';
+    const explanation = typeof result?.explanation === 'string' ? result.explanation.trim() : '';
+    const nextTip = typeof result?.nextTip === 'string' ? result.nextTip.trim() : '';
+
+    if (!headline || !explanation || !nextTip) {
       return NextResponse.json(fallback);
     }
 
     return NextResponse.json({
       source: 'gemini',
-      headline: result.headline,
-      explanation: result.explanation,
-      nextTip: result.nextTip,
+      headline,
+      explanation,
+      nextTip,
     } satisfies CoachResponse);
   }
 
   // mode === 'live-tip'
-  if (typeof body.tutorMessage !== 'string' || !body.tutorMessage.trim()) {
-    return NextResponse.json({ error: 'Missing tutorMessage.' }, { status: 400 });
+  if (
+    typeof rawBody.tutorMessage !== 'string' ||
+    !rawBody.tutorMessage.trim() ||
+    typeof rawBody.adviceType !== 'string' ||
+    !VALID_ADVICE_TYPES.has(rawBody.adviceType) ||
+    !isStringArray(rawBody.handTiles)
+  ) {
+    return NextResponse.json({ error: 'Invalid live-tip payload.' }, { status: 400 });
   }
 
-  const fallback = buildOfflineLiveTipFallback(body);
+  const liveBody: LiveTipCoachRequest = {
+    mode: 'live-tip',
+    tutorMessage: rawBody.tutorMessage,
+    adviceType: rawBody.adviceType as LiveTipCoachRequest['adviceType'],
+    handTiles: rawBody.handTiles,
+    exposedMelds: isStringArray(rawBody.exposedMelds) ? rawBody.exposedMelds : [],
+    seatWind: typeof rawBody.seatWind === 'string' ? rawBody.seatWind : undefined,
+    prevailingWind: typeof rawBody.prevailingWind === 'string' ? rawBody.prevailingWind : undefined,
+    recentDiscards: isStringArray(rawBody.recentDiscards) ? rawBody.recentDiscards : [],
+    projectedFaan: typeof rawBody.projectedFaan === 'number' ? rawBody.projectedFaan : undefined,
+    question,
+  };
+
+  const fallback = buildOfflineLiveTipFallback(liveBody);
   if (!isGeminiConfigured()) {
     return NextResponse.json(fallback);
   }
@@ -200,19 +316,19 @@ export async function POST(request: Request) {
   const prompt = [
     'Explain why the deterministic Mahjong tutor gave this live recommendation:',
     JSON.stringify({
-      adviceType: body.adviceType,
-      tutorMessage: body.tutorMessage.slice(0, 400),
-      seatWind: body.seatWind,
-      prevailingWind: body.prevailingWind,
-      handTiles: Array.isArray(body.handTiles) ? body.handTiles.slice(0, 18) : [],
-      exposedMelds: Array.isArray(body.exposedMelds) ? body.exposedMelds.slice(0, 4) : [],
-      recentDiscards: Array.isArray(body.recentDiscards) ? body.recentDiscards.slice(-10) : [],
-      projectedFaan: body.projectedFaan,
+      adviceType: liveBody.adviceType,
+      tutorMessage: liveBody.tutorMessage.slice(0, 400),
+      seatWind: liveBody.seatWind,
+      prevailingWind: liveBody.prevailingWind,
+      handTiles: liveBody.handTiles.slice(0, 18),
+      exposedMelds: (liveBody.exposedMelds ?? []).slice(0, 4),
+      recentDiscards: (liveBody.recentDiscards ?? []).slice(-10),
+      projectedFaan: liveBody.projectedFaan,
     }),
     question ? `Player's question: "${question}"` : 'Explain the reasoning clearly in plain English.',
   ].join('\n');
 
-  const result = await generateGeminiJson<Omit<CoachResponse, 'source'>>({
+  const result = await generateGeminiJson<Partial<Omit<CoachResponse, 'source'>>>({
     prompt,
     systemInstruction: UNCLE_GAM_SYSTEM_INSTRUCTION,
     schema: COACH_SCHEMA,
@@ -221,14 +337,18 @@ export async function POST(request: Request) {
     temperature: 0.35,
   });
 
-  if (!result?.headline || !result?.explanation || !result?.nextTip) {
+  const headline = typeof result?.headline === 'string' ? result.headline.trim() : '';
+  const explanation = typeof result?.explanation === 'string' ? result.explanation.trim() : '';
+  const nextTip = typeof result?.nextTip === 'string' ? result.nextTip.trim() : '';
+
+  if (!headline || !explanation || !nextTip) {
     return NextResponse.json(fallback);
   }
 
   return NextResponse.json({
     source: 'gemini',
-    headline: result.headline,
-    explanation: result.explanation,
-    nextTip: result.nextTip,
+    headline,
+    explanation,
+    nextTip,
   } satisfies CoachResponse);
 }

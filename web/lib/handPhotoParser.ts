@@ -11,6 +11,7 @@ import {
   WindTile,
   tileKey,
 } from '@/models/Tile';
+import type { MeldInfo } from '@/models/GameState';
 import { calculateScore } from '@/engine/scoring';
 import { canPlayerWin } from '@/engine/winDetection';
 import type { ScoringResult } from '@/engine/types';
@@ -21,6 +22,11 @@ export interface TileFaceOption {
   nameChinese: string;
   group: 'bamboo' | 'character' | 'dot' | 'honor' | 'bonus';
   sampleTile: Tile;
+}
+
+export interface ManualExposedMeld {
+  type: 'chow' | 'pung' | 'kong';
+  tileIds: TileId[];
 }
 
 const ALL_TILES = TileFactory.getAllTiles();
@@ -89,17 +95,19 @@ export function sanitizeTileIds(rawIds: unknown): {
 }
 
 /** Convert TileIds into unique Tile objects suitable for winDetection & scoring. */
-export function materializeTiles(tileIds: TileId[]): Tile[] {
-  const counts = new Map<TileId, number>();
+export function materializeTiles(
+  tileIds: TileId[],
+  sharedCounts: Map<TileId, number> = new Map(),
+): Tile[] {
   const tiles: Tile[] = [];
 
   for (const id of tileIds) {
     const face = FACE_MAP.get(id);
     if (!face) continue;
-    const copy = (counts.get(id) ?? 0) + 1;
+    const copy = (sharedCounts.get(id) ?? 0) + 1;
     const maxCopies = face.group === 'bonus' ? 1 : 4;
     if (copy > maxCopies) continue;
-    counts.set(id, copy);
+    sharedCounts.set(id, copy);
     tiles.push({
       ...face.sampleTile,
       id: `${id}_${copy}`,
@@ -109,9 +117,38 @@ export function materializeTiles(tileIds: TileId[]): Tile[] {
   return tiles;
 }
 
+/** Validate whether 3 or 4 tiles form a legal exposed Chow, Pung, or Kong. */
+export function classifyManualMeld(tileIds: TileId[]): 'chow' | 'pung' | 'kong' | null {
+  if (tileIds.length !== 3 && tileIds.length !== 4) return null;
+  const tiles = materializeTiles(tileIds);
+  if (tiles.length !== tileIds.length) return null;
+  if (tiles.some(t => t.type === TileType.BONUS)) return null;
+
+  if (tileIds.length === 4) {
+    return tileIds.every(id => id === tileIds[0]) ? 'kong' : null;
+  }
+
+  if (tileIds[0] === tileIds[1] && tileIds[1] === tileIds[2]) {
+    return 'pung';
+  }
+
+  if (tiles.every(t => t.type === TileType.SUIT && t.suit === tiles[0].suit && t.number !== undefined)) {
+    const nums = tiles.map(t => t.number!).sort((a, b) => a - b);
+    if (nums[0] + 1 === nums[1] && nums[1] + 1 === nums[2]) {
+      return 'chow';
+    }
+  }
+
+  return null;
+}
+
 export interface ManualHandScoreInput {
   handTileIds: TileId[];
   bonusTileIds: TileId[];
+  /** Optional exposed melds for open hands (preserved during engine decomposition). */
+  exposedMelds?: ManualExposedMeld[];
+  /** Index within `handTileIds` of the actual winning tile (defaults to last tile). */
+  winningTileIndex?: number;
   seatWind: WindTile;
   prevailingWind: WindTile;
   isSelfDrawn: boolean;
@@ -124,42 +161,87 @@ export interface ManualHandScoreOutput {
   error: string | null;
   handTiles: Tile[];
   bonusTiles: Tile[];
+  exposedMelds: MeldInfo[];
 }
 
 /**
- * Score a 14-tile (or kong-adjusted) hand deterministically using the HK engine.
+ * Score a winning hand deterministically using the HK engine, preserving
+ * both the chosen winning tile and any declared exposed melds.
  */
 export function scoreManualHand(input: ManualHandScoreInput): ManualHandScoreOutput {
-  const handTiles = materializeTiles(input.handTileIds);
-  const bonusTiles = materializeTiles(input.bonusTileIds);
+  const sharedCounts = new Map<TileId, number>();
+  const rawExposed = input.isConcealed ? [] : (input.exposedMelds ?? []);
+  const exposedMelds: MeldInfo[] = [];
 
-  if (handTiles.length !== 14) {
+  for (const meld of rawExposed) {
+    const kind = classifyManualMeld(meld.tileIds);
+    if (!kind || kind !== meld.type) {
+      return {
+        isValidWin: false,
+        scoring: null,
+        error: `Exposed ${meld.type} is not a valid Hong Kong Mahjong meld.`,
+        handTiles: materializeTiles(input.handTileIds),
+        bonusTiles: materializeTiles(input.bonusTileIds),
+        exposedMelds: [],
+      };
+    }
+    const meldTiles = materializeTiles(meld.tileIds, sharedCounts);
+    if (meldTiles.length !== meld.tileIds.length) {
+      return {
+        isValidWin: false,
+        scoring: null,
+        error: 'Tile counts exceed the 4-copy limit across concealed tiles and exposed melds.',
+        handTiles: materializeTiles(input.handTileIds),
+        bonusTiles: materializeTiles(input.bonusTileIds),
+        exposedMelds: [],
+      };
+    }
+    exposedMelds.push({
+      type: meld.type,
+      tiles: meldTiles,
+      isConcealed: false,
+    });
+  }
+
+  const handTiles = materializeTiles(input.handTileIds, sharedCounts);
+  const bonusTiles = materializeTiles(input.bonusTileIds, sharedCounts);
+
+  const expectedConcealedCount = 14 - exposedMelds.length * 3;
+  if (handTiles.length !== expectedConcealedCount) {
+    const label = exposedMelds.length > 0
+      ? `Select exactly ${expectedConcealedCount} concealed tiles alongside your ${exposedMelds.length} exposed meld${exposedMelds.length > 1 ? 's' : ''} (currently ${handTiles.length}).`
+      : `Select exactly 14 hand tiles to score (currently ${handTiles.length}). Flowers and seasons count separately as bonus tiles.`;
     return {
       isValidWin: false,
       scoring: null,
-      error: `Select exactly 14 hand tiles to score (currently ${handTiles.length}). Flowers and seasons count separately as bonus tiles.`,
+      error: label,
       handTiles,
       bonusTiles,
+      exposedMelds,
     };
   }
 
-  if (!canPlayerWin(handTiles, [])) {
+  if (!canPlayerWin(handTiles, exposedMelds)) {
     return {
       isValidWin: false,
       scoring: null,
-      error: 'These 14 tiles do not form a valid Hong Kong Mahjong winning hand (4 sets + 1 pair, Seven Pairs, or Thirteen Orphans).',
+      error: 'These tiles do not form a valid Hong Kong Mahjong winning hand (4 sets + 1 pair, Seven Pairs, or Thirteen Orphans).',
       handTiles,
       bonusTiles,
+      exposedMelds,
     };
   }
 
-  const winningTile = handTiles[handTiles.length - 1];
-  const baseHand = handTiles.slice(0, -1);
+  const rawIdx = input.winningTileIndex ?? handTiles.length - 1;
+  const winIdx = Math.max(0, Math.min(handTiles.length - 1, rawIdx));
+  const winningTile = handTiles[winIdx];
+  const baseHand = handTiles.filter((_, i) => i !== winIdx);
+  const effectiveConcealed = input.isConcealed && exposedMelds.length === 0;
 
-  const scoring = calculateScore(baseHand, [], {
+  const scoring = calculateScore(baseHand, exposedMelds, {
     winningTile,
     isSelfDrawn: input.isSelfDrawn,
-    isConcealed: input.isConcealed,
+    isConcealed: effectiveConcealed,
     seatWind: input.seatWind,
     prevailingWind: input.prevailingWind,
     flowers: bonusTiles,
@@ -174,5 +256,6 @@ export function scoreManualHand(input: ManualHandScoreInput): ManualHandScoreOut
     error: null,
     handTiles,
     bonusTiles,
+    exposedMelds,
   };
 }

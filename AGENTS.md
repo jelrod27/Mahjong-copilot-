@@ -14,7 +14,7 @@ The solo game runs fully offline.
 
 ## Common Commands
 
-All web commands run from `/web` (Node >= 20.9; CI uses 22):
+All web commands run from `/web` (Node `^22.22.2 || ^24.15.0`; CI uses 22):
 
 ```bash
 cd web

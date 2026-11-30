@@ -9,12 +9,19 @@ import HintOverlay from '@/components/game/HintOverlay';
 import TileQuiz from './TileQuiz';
 import ScoringQuiz from './ScoringQuiz';
 import HandRecognition from './HandRecognition';
+import PhotoHandScorer from './PhotoHandScorer';
 import { loadStats, type GameStats, type QuizMode } from '@/lib/gameStats';
 import { deriveMastery, getRecommendedQuiz, masteryLabel } from '@/lib/mastery';
 import { PageHeader } from '@/components/ui/page-header';
 import { useBrowserValue } from '@/hooks/useBrowserValue';
 
-type Mode = 'menu' | 'tile-quiz' | 'scoring-quiz' | 'hand-recognition' | 'practice-game';
+type Mode =
+  | 'menu'
+  | 'tile-quiz'
+  | 'scoring-quiz'
+  | 'hand-recognition'
+  | 'photo-scorer'
+  | 'practice-game';
 
 export default function PracticePage() {
   const router = useRouter();
@@ -35,6 +42,10 @@ export default function PracticePage() {
 
   if (mode === 'hand-recognition') {
     return <HandRecognition onBack={() => setMode('menu')} />;
+  }
+
+  if (mode === 'photo-scorer') {
+    return <PhotoHandScorer onBack={() => setMode('menu')} />;
   }
 
   return (
@@ -59,6 +70,8 @@ interface ModeCard {
   meta: string;
   /** Quiz mode key for stats lookup, undefined for non-quiz modes (e.g. practice-game). */
   quizMode?: QuizMode;
+  /** Optional custom CTA text for non-quiz cards. */
+  ctaLabel?: string;
 }
 
 const MODES: ModeCard[] = [
@@ -88,6 +101,15 @@ const MODES: ModeCard[] = [
     color: 'text-success',
     meta: 'Fast drill · pattern recognition',
     quizMode: 'hand-recognition',
+  },
+  {
+    key: 'photo-scorer',
+    title: 'Photo Hand Scorer',
+    desc: 'Snap a real Mahjong table hand with Gemini vision (or pick tiles) to compute exact HK fan & points.',
+    icon: '*',
+    color: 'text-highlight',
+    meta: 'Camera + HK scoring engine',
+    ctaLabel: 'SCAN',
   },
   {
     key: 'practice-game',
@@ -131,7 +153,7 @@ function PracticeMenu({ onSelect }: { onSelect: (mode: Mode) => void }) {
           const hasAttempts = (entry?.played ?? 0) > 0;
           const ctaLabel = m.quizMode
             ? (hasAttempts ? 'CONTINUE' : 'START')
-            : 'PLAY';
+            : (m.ctaLabel ?? 'PLAY');
 
           return (
             <button

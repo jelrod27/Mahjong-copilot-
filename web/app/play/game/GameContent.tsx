@@ -330,6 +330,11 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
           kind={floorHumanWon ? 'winMatch' : 'loseMatch'}
           floorNumber={floorDef.floor}
           floorName={floorDef.name}
+          matchContext={{
+            playerScore: controller.match?.playerScores?.[0],
+            rivalScore: controller.match?.playerScores?.[2],
+            handsPlayed: controller.match?.totalHandsPlayed,
+          }}
           actionLabel={
             floorHumanWon
               ? (floorDef.floor < 9 ? `Climb to floor ${floorDef.floor + 1}` : 'Return to the Parlour')

@@ -150,6 +150,7 @@ export default function TileFlightLayer({
   const rectCache = useRef<Map<string, FlightRect>>(new Map());
   const prevDiscardId = useRef<string | undefined>(undefined);
   const prevMeldCounts = useRef<Record<string, number> | null>(null);
+  const flightSeq = useRef(0);
 
   useLayoutEffect(() => {
     const reduce = prefersReducedMotion();
@@ -172,7 +173,7 @@ export default function TileFlightLayer({
         }
         if (from && to.width > 0) {
           newFlights.push({
-            key: `discard-${lastTile.id}`,
+            key: `discard-${lastTile.id}-${++flightSeq.current}`,
             tile: lastTile,
             from,
             to,
@@ -208,7 +209,7 @@ export default function TileFlightLayer({
           const to = meldEl.getBoundingClientRect();
           if (to.width > 0 && from.width > 0) {
             newFlights.push({
-              key: `claim-${claimedTile.id}-${meldCounts[player.id]}`,
+              key: `claim-${claimedTile.id}-${meldCounts[player.id]}-${++flightSeq.current}`,
               tile: claimedTile,
               from,
               to: { left: to.left, top: to.top, width: from.width, height: from.height },

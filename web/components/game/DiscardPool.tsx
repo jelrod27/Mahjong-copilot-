@@ -15,11 +15,20 @@ interface DiscardPoolProps {
   playerNames?: Record<string, string>;
 }
 
+interface GhostTileEntry {
+  tile: Tile;
+  playerId?: string;
+}
+
 /** Track which tiles are new arrivals (for entry animation) and which just left (for exit ghost). */
-function useDiscardAnimation(discards: Tile[]) {
+function useDiscardAnimation(
+  discards: Tile[],
+  playerDiscards?: Record<string, Tile[]>,
+) {
   const prevIdsRef = useRef<Set<string>>(new Set());
+  const prevOwnerRef = useRef<Map<string, string>>(new Map());
   const [newTileIds, setNewTileIds] = useState<Set<string>>(new Set());
-  const [ghostTiles, setGhostTiles] = useState<Tile[]>([]);
+  const [ghostTiles, setGhostTiles] = useState<GhostTileEntry[]>([]);
   const prevDiscardRef = useRef<Tile[]>([]);
 
   useEffect(() => {
@@ -32,10 +41,12 @@ function useDiscardAnimation(discards: Tile[]) {
       if (!prevIds.has(t.id)) arrivals.add(t.id);
     });
 
-    // Detect departures (claimed tiles)
-    const departed: Tile[] = [];
+    // Detect departures (claimed tiles) with their previous discarder seat
+    const departed: GhostTileEntry[] = [];
     prevDiscardRef.current.forEach(t => {
-      if (!currentIds.has(t.id)) departed.push(t);
+      if (!currentIds.has(t.id)) {
+        departed.push({ tile: t, playerId: prevOwnerRef.current.get(t.id) });
+      }
     });
 
     if (arrivals.size > 0) {
@@ -58,7 +69,16 @@ function useDiscardAnimation(discards: Tile[]) {
   useEffect(() => {
     prevIdsRef.current = new Set(discards.map(t => t.id));
     prevDiscardRef.current = discards;
-  }, [discards]);
+    const owners = new Map<string, string>();
+    if (playerDiscards) {
+      for (const [playerId, tiles] of Object.entries(playerDiscards)) {
+        for (const tile of tiles) {
+          owners.set(tile.id, playerId);
+        }
+      }
+    }
+    prevOwnerRef.current = owners;
+  }, [discards, playerDiscards]);
 
   return { newTileIds, ghostTiles };
 }
@@ -90,11 +110,14 @@ function DiscardPool({
   discards, lastDiscardedTile, claimHighlight,
   playerDiscards, playerNames,
 }: DiscardPoolProps) {
-  const { newTileIds, ghostTiles } = useDiscardAnimation(discards);
+  const { newTileIds, ghostTiles } = useDiscardAnimation(discards, playerDiscards);
 
   // If per-player discards are provided, show sectioned view
   if (playerDiscards && playerNames) {
-    const playerIds = Object.keys(playerDiscards).filter(id => playerDiscards[id].length > 0);
+    const ghostOwners = new Set(ghostTiles.map(g => g.playerId).filter(Boolean));
+    const playerIds = Object.keys(playerDiscards).filter(
+      id => playerDiscards[id].length > 0 || ghostOwners.has(id),
+    );
     if (playerIds.length > 0) {
       return (
         <div className="ds-panel p-1 md:p-2 space-y-1 md:grid md:grid-cols-2 md:gap-x-4 md:gap-y-1.5 md:space-y-0">
@@ -114,17 +137,19 @@ function DiscardPool({
                     isGhost={false}
                   />
                 ))}
-                {/* Ghost tiles for departure animation */}
-                {ghostTiles.map(tile => (
-                  <TileWrapper
-                    key={`ghost-${tile.id}`}
-                    tile={tile}
-                    isLast={false}
-                    claimHighlight={false}
-                    isNew={false}
-                    isGhost={true}
-                  />
-                ))}
+                {/* Ghost tiles for departure animation — scoped to the player who discarded them */}
+                {ghostTiles
+                  .filter(entry => entry.playerId === playerId)
+                  .map(entry => (
+                    <TileWrapper
+                      key={`ghost-${entry.tile.id}`}
+                      tile={entry.tile}
+                      isLast={false}
+                      claimHighlight={false}
+                      isNew={false}
+                      isGhost={true}
+                    />
+                  ))}
               </div>
             </div>
           ))}
@@ -152,10 +177,10 @@ function DiscardPool({
             isGhost={false}
           />
         ))}
-        {ghostTiles.map(tile => (
+        {ghostTiles.map(entry => (
           <TileWrapper
-            key={`ghost-${tile.id}`}
-            tile={tile}
+            key={`ghost-${entry.tile.id}`}
+            tile={entry.tile}
             isLast={false}
             claimHighlight={false}
             isNew={false}

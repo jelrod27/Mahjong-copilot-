@@ -26,7 +26,7 @@ export const DAILY_FIXTURE_DATE = new Date('2026-03-01T12:00:00Z');
  * selected. See `e2e/README-a11y-baseline.md` for how these were derived and
  * why the tile count is 14 rather than the 13 quoted in issue #114.
  */
-export const BOARD_TAB_STOPS = 23;
+export const BOARD_TAB_STOPS = 24;
 /** The dealer opens holding 13 concealed tiles + the drawn 14th, all buttons. */
 export const OPENING_HAND_TILE_STOPS = 14;
 /** Between turns the human holds a 13-tile concealed hand. */

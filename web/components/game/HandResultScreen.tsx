@@ -5,10 +5,11 @@ import { Star, Crown } from 'lucide-react';
 import { GameState } from '@/models/GameState';
 import { MatchState } from '@/models/MatchState';
 import { ScoringResult } from '@/engine/types';
-import { analyzeHandPerformance, ReviewInsight } from '@/engine/reviewAnalyzer';
+import { analyzeHandPerformance, buildHandReviewSummary, ReviewInsight } from '@/engine/reviewAnalyzer';
 import RetroTile from './RetroTile';
 import ExposedMelds from './ExposedMelds';
 import HandReplayScrubber from './HandReplayScrubber';
+import UncleGamCoach from './UncleGamCoach';
 import Confetti from './Confetti';
 import soundManager from '@/lib/soundManager';
 import musicEngine from '@/lib/musicEngine';
@@ -280,32 +281,41 @@ export default function HandResultScreen({
           const humanIndex = gameState.players.findIndex(p => p.id === match.humanPlayerId);
           if (humanIndex === -1) return null;
           const insights = analyzeHandPerformance(gameState, humanIndex).slice(0, 5);
-          if (insights.length === 0) return null;
+          const summary = buildHandReviewSummary(gameState, humanIndex, scoringResult);
           return (
-            <div className="mb-4" data-testid="hand-review">
-              <GameResultsSectionLabel>Hand review</GameResultsSectionLabel>
-              <p className="mb-2 font-sans text-xs text-muted-foreground md:text-sm">
-                What went well and what to try differently next hand.
-              </p>
-              <ul className="game-hud-surface space-y-2 rounded-lg border border-accent/25 p-3">
-                {insights.map((insight, i) => {
-                  const { symbol, cls, sr } = getInsightGlyph(insight.type);
-                  return (
-                    <li
-                      key={i}
-                      className="flex gap-2 font-sans text-xs items-start md:text-sm"
-                      data-insight-type={insight.type}
-                    >
-                      <span className={`${cls} font-display shrink-0 leading-5`} aria-hidden>
-                        {symbol}
-                      </span>
-                      <span className="sr-only">{sr}</span>
-                      <span className="leading-snug text-foreground">{insight.message}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+            <>
+              {insights.length > 0 && (
+                <div className="mb-4" data-testid="hand-review">
+                  <GameResultsSectionLabel>Hand review</GameResultsSectionLabel>
+                  <p className="mb-2 font-sans text-xs text-muted-foreground md:text-sm">
+                    What went well and what to try differently next hand.
+                  </p>
+                  <ul className="game-hud-surface space-y-2 rounded-lg border border-accent/25 p-3">
+                    {insights.map((insight, i) => {
+                      const { symbol, cls, sr } = getInsightGlyph(insight.type);
+                      return (
+                        <li
+                          key={i}
+                          className="flex gap-2 font-sans text-xs items-start md:text-sm"
+                          data-insight-type={insight.type}
+                        >
+                          <span className={`${cls} font-display shrink-0 leading-5`} aria-hidden>
+                            {symbol}
+                          </span>
+                          <span className="sr-only">{sr}</span>
+                          <span className="leading-snug text-foreground">{insight.message}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+              {summary && (
+                <div className="mb-4">
+                  <UncleGamCoach mode="post-hand" summary={summary} />
+                </div>
+              )}
+            </>
           );
         })()}
 

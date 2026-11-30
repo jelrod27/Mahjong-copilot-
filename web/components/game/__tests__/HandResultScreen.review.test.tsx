@@ -174,6 +174,7 @@ describe('HandResultScreen review section', () => {
     );
 
     expect(screen.queryByTestId('hand-review')).toBeNull();
+    expect(screen.getByTestId('uncle-gam-post-hand-coach')).toBeInTheDocument();
   });
 
   it('caps the rendered list at 5 insights', () => {

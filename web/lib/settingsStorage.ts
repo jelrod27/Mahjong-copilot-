@@ -5,17 +5,6 @@ const GAME_SETTINGS_KEY = '16bit-mahjong-settings';
 
 // ── Redux settings persistence ──────────────────────────────────────────
 
-export function loadSettings(): Partial<SettingsState> | null {
-  try {
-    if (typeof window === 'undefined') return null;
-    const raw = localStorage.getItem(REDUX_SETTINGS_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as Partial<SettingsState>;
-  } catch {
-    return null;
-  }
-}
-
 export function saveSettings(settings: SettingsState): void {
   try {
     if (typeof window === 'undefined') return;

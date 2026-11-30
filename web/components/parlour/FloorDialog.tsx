@@ -6,9 +6,16 @@
  * character-forward. The rival speaks; Uncle Gam frames wins and losses.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
 import { NPCS, NpcId } from '@/content/npcs';
+import type { NpcCommentaryResponse } from '@/app/api/npc-commentary/route';
+
+export interface FloorMatchContext {
+  playerScore?: number;
+  rivalScore?: number;
+  handsPlayed?: number;
+}
 
 interface FloorDialogProps {
   npcId: NpcId;
@@ -22,28 +29,75 @@ interface FloorDialogProps {
   /** Secondary action (Back to the Parlour). */
   secondaryLabel?: string;
   onSecondary?: () => void;
+  /** Optional match outcome context enabling dynamic Gemini NPC commentary. */
+  matchContext?: FloorMatchContext;
 }
 
 export default function FloorDialog({
   npcId, kind, floorNumber, floorName, actionLabel, onAction,
-  secondaryLabel, onSecondary,
+  secondaryLabel, onSecondary, matchContext,
 }: FloorDialogProps) {
   const npc = NPCS[npcId];
   // A lazy initialiser runs exactly once per mount, which is what picking a
   // line needs. useMemo gives no such guarantee — React may discard and
   // recompute it, handing the reader a different line mid-dialogue.
-  const [line] = useState(() => {
+  const [staticLine] = useState(() => {
     const lines = npc.dialogue?.[kind] ?? [];
     if (lines.length === 0) return '';
     return lines[Math.floor(Math.random() * lines.length)];
   });
 
-  const gamLine = kind === 'winMatch'
-    ? NPCS.gam.dialogue?.winMatch[0]
+  const staticGamLine = kind === 'winMatch'
+    ? NPCS.gam.dialogue?.winMatch[0] ?? null
     : kind === 'loseMatch'
-      ? NPCS.gam.dialogue?.loseMatch[0]
+      ? NPCS.gam.dialogue?.loseMatch[0] ?? null
       : null;
 
+  const [dynamicDialogue, setDynamicDialogue] = useState<{
+    line: string;
+    gamLine: string | null;
+  } | null>(null);
+
+  const hasMatchContext = Boolean(matchContext);
+  const playerScore = matchContext?.playerScore;
+  const rivalScore = matchContext?.rivalScore;
+  const handsPlayed = matchContext?.handsPlayed;
+
+  useEffect(() => {
+    if (!hasMatchContext || typeof fetch !== 'function') return;
+    const controller = new AbortController();
+
+    void (async () => {
+      try {
+        const res = await fetch('/api/npc-commentary', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            npcId,
+            kind,
+            floorNumber,
+            floorName,
+            playerScore,
+            rivalScore,
+            handsPlayed,
+          }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as NpcCommentaryResponse;
+        if (data.source === 'gemini' && data.line) {
+          setDynamicDialogue({ line: data.line, gamLine: data.gamLine });
+        }
+      } catch {
+        // Offline or aborted — stay on the instant static line.
+      }
+    })();
+
+    return () => controller.abort();
+  }, [npcId, kind, floorNumber, floorName, hasMatchContext, playerScore, rivalScore, handsPlayed]);
+
+  const line = dynamicDialogue?.line ?? staticLine;
+  const gamLine = dynamicDialogue ? dynamicDialogue.gamLine : staticGamLine;
   const emotion = kind === 'winMatch' ? 'frustrated' : kind === 'loseMatch' ? 'triumphant' : 'idle';
 
   return (

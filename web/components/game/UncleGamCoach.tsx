@@ -72,7 +72,7 @@ export default function UncleGamCoach(props: UncleGamCoachProps) {
             type="button"
             onClick={() => void requestCoaching()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-highlight/30 bg-highlight/10 px-2.5 py-1 font-sans text-[11px] font-medium text-highlight transition-colors hover:bg-highlight/20 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-md border border-highlight/30 bg-highlight/10 px-2.5 py-1 font-sans text-[11px] font-medium text-highlight transition-colors hover:bg-highlight/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight disabled:opacity-60"
           >
             <Sparkles className="h-3 w-3" aria-hidden />
             {loading ? 'Asking Uncle Gam…' : 'Ask Uncle Gam why'}

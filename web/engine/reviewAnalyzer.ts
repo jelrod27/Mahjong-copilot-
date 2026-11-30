@@ -121,7 +121,7 @@ export function analyzeHandPerformance(
   // 6. Final hand progress when the player did not win
   if (gameState.winnerId !== playerId) {
     const nonBonus = player.hand.filter(t => t.type !== TileType.BONUS);
-    if (nonBonus.length >= 2) {
+    if (nonBonus.length >= 1) {
       const shanten = calculateShanten(nonBonus, player.melds);
       if (shanten === 0) {
         insights.push({
@@ -186,7 +186,7 @@ export function buildHandReviewSummary(
   );
 
   const nonBonus = player.hand.filter(t => t.type !== TileType.BONUS);
-  const finalShanten = nonBonus.length >= 2
+  const finalShanten = nonBonus.length >= 1
     ? calculateShanten(nonBonus, player.melds)
     : null;
 

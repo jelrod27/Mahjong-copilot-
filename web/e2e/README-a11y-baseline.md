@@ -35,13 +35,13 @@ Walked with real `Tab` presses on the default Desktop Chrome viewport
 
 | Measurement | Value |
 | --- | --- |
-| Board tab stops | **23** |
+| Board tab stops | **24** |
 | …of which player-hand tiles | **14** |
-| …other buttons | 7 |
+| …other buttons | 8 |
 | …scrollable regions | 2 |
 | Concealed hand between turns | **13** tiles |
 
-Order of the nine non-tile stops:
+Order of the ten non-tile stops:
 
 1. `What does Wall mean?` (glossary)
 2. `Hide Beginner Assist hints`
@@ -49,9 +49,10 @@ Order of the nine non-tile stops:
 4. `Leave game and return to play menu`
 5. `Discard pool` (scrollable region)
 6. `Discard tip` (scrollable region)
-7. `Expand faan meter`
-8. `Expand discard reading`
-9. `Sort hand by suit and number`
+7. `Ask Uncle Gam why` (live tutor coach)
+8. `Expand faan meter`
+9. `Expand discard reading`
+10. `Sort hand by suit and number`
 
 …followed by the 14 hand tiles, contiguously and last.
 

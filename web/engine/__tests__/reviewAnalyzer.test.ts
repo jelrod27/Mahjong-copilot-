@@ -190,4 +190,21 @@ describe('analyzeHandPerformance', () => {
     expect(summary!.winningTileName).toBe('5 Dot');
     expect(summary!.deterministicInsights.length).toBeGreaterThan(0);
   });
+
+  it('recognizes single-tile tanki tenpai when player holds four melds and one concealed tile', () => {
+    const state = makeBaseGameState({ winnerId: 'ai-1', isSelfDrawn: true });
+    const t = (id: string, num: number) => makeTile(id, { number: num, nameEnglish: `${num} Dot` });
+    state.players[0].melds = [
+      { type: 'pung', isConcealed: false, tiles: [t('m1a', 1), t('m1b', 1), t('m1c', 1)] },
+      { type: 'pung', isConcealed: false, tiles: [t('m2a', 2), t('m2b', 2), t('m2c', 2)] },
+      { type: 'pung', isConcealed: false, tiles: [t('m3a', 3), t('m3b', 3), t('m3c', 3)] },
+      { type: 'pung', isConcealed: false, tiles: [t('m4a', 4), t('m4b', 4), t('m4c', 4)] },
+    ];
+    state.players[0].hand = [t('single', 5)];
+
+    const insights = analyzeHandPerformance(state, 0);
+    expect(insights.some(i => i.message.includes('tenpai'))).toBe(true);
+    const summary = buildHandReviewSummary(state, 0, null);
+    expect(summary!.finalShanten).toBe(0);
+  });
 });

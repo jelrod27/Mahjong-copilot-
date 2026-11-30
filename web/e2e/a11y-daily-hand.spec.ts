@@ -370,6 +370,7 @@ test.describe('Daily Hand — tab order baseline', () => {
       'Leave game and return to play menu',
       'Discard pool',
       'Discard tip',
+      'Ask Uncle Gam why',
       'Expand faan meter',
       'Expand discard reading',
       'Sort hand by suit and number',

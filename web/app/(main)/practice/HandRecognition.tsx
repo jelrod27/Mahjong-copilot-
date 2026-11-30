@@ -4,6 +4,7 @@ import { useState, useCallback, useMemo } from 'react';
 import { useAppDispatch } from '@/store/hooks';
 import { quizCompleted } from '@/store/actions/progressActions';
 import { Meter } from '@/components/ui/meter';
+import AdaptiveQuizCoach from '@/components/practice/AdaptiveQuizCoach';
 
 /* ─────────────────────────────────────────
    Question data
@@ -241,6 +242,16 @@ export default function HandRecognition({ onBack }: { onBack: () => void }) {
             selected === current.isValid ? 'border-success' : 'border-accent'
           }`}>
             <p className="font-sans text-sm text-foreground/80 leading-relaxed">{current.explanation}</p>
+            {selected !== current.isValid && (
+              <AdaptiveQuizCoach
+                key={index}
+                quizType="hand-recognition"
+                prompt={current.tiles}
+                selectedAnswer={selected ? 'Valid' : 'Invalid'}
+                correctAnswer={current.isValid ? 'Valid' : 'Invalid'}
+                staticExplanation={current.explanation}
+              />
+            )}
           </div>
         )}
 

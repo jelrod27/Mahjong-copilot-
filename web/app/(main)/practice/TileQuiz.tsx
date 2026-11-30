@@ -6,6 +6,7 @@ import { quizCompleted } from '@/store/actions/progressActions';
 import RetroTile from '@/components/game/RetroTile';
 import { getTileById } from '@/models/Tile';
 import { Meter } from '@/components/ui/meter';
+import AdaptiveQuizCoach from '@/components/practice/AdaptiveQuizCoach';
 
 /* ─────────────────────────────────────────
    Question data
@@ -319,6 +320,28 @@ export default function TileQuiz({ onBack }: { onBack: () => void }) {
               </span>{' '}
               {current.explanation}
             </p>
+            {selected !== current.answer && (
+              <AdaptiveQuizCoach
+                key={index}
+                quizType="tile-quiz"
+                prompt={
+                  current.promptType === 'image-to-name'
+                    ? (getTileById(current.prompt)?.nameEnglish ?? current.prompt)
+                    : current.prompt
+                }
+                selectedAnswer={
+                  current.promptType === 'name-to-image'
+                    ? (getTileById(selected)?.nameEnglish ?? selected)
+                    : selected
+                }
+                correctAnswer={
+                  current.promptType === 'name-to-image'
+                    ? (getTileById(current.answer)?.nameEnglish ?? current.answer)
+                    : current.answer
+                }
+                staticExplanation={current.explanation}
+              />
+            )}
           </div>
         )}
 

@@ -72,6 +72,15 @@ export interface GameTurn {
   timestamp: Date;
 }
 
+/** Compact deterministic action record enabling exact post-hand board replay from seed. */
+export type ActionLogEntry =
+  | { playerId: string; type: 'DRAW' }
+  | { playerId: string; type: 'DISCARD'; tileId: string }
+  | { playerId: string; type: 'CLAIM'; claimType: ClaimType; tileIds: string[] }
+  | { playerId: string; type: 'DECLARE_KONG'; tileId: string }
+  | { playerId: string; type: 'DECLARE_WIN' }
+  | { playerId: string; type: 'PASS' };
+
 export interface GameState {
   id: string;
   /** Deterministic seed for this hand: drives the shuffle and AI noise. */
@@ -104,6 +113,8 @@ export interface GameState {
   createdAt: Date;
   finishedAt?: Date;
   turnHistory: GameTurn[];
+  /** Ordered legal actions applied since deal; combined with `seed`, replays the full board state. */
+  actionLog?: ActionLogEntry[];
   turnTimeLimit: number;
   turnStartedAt?: Date;
   /** Minimum faan required for a legal win. HK default is 3. */
@@ -168,6 +179,7 @@ export const gameStateToJson = (gameState: GameState): Record<string, any> => {
     finishedAt: gameState.finishedAt ? gameState.finishedAt.toISOString() : undefined,
     turnStartedAt: gameState.turnStartedAt ? gameState.turnStartedAt.toISOString() : undefined,
     turnHistory: gameState.turnHistory.map(t => gameTurnToJson(t)),
+    ...(gameState.actionLog ? { actionLog: gameState.actionLog } : {}),
   };
 };
 
@@ -210,6 +222,7 @@ export const gameStateFromJson = (json: Record<string, any>): GameState => {
     createdAt: new Date(json.createdAt as string),
     finishedAt: json.finishedAt ? new Date(json.finishedAt as string) : undefined,
     turnHistory: (json.turnHistory as any[])?.map((t: any) => gameTurnFromJson(t)) ?? [],
+    ...(Array.isArray(json.actionLog) ? { actionLog: json.actionLog as ActionLogEntry[] } : {}),
     turnTimeLimit: (json.turnTimeLimit as number) ?? 20,
     turnStartedAt: json.turnStartedAt ? new Date(json.turnStartedAt as string) : undefined,
     minFaan: json.minFaan as number | undefined,

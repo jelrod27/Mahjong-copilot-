@@ -8,6 +8,7 @@ import { Tile, TileSuit, TileType, WindTile, tilesMatch, tileKey } from '@/model
 import {
   GameState, GamePhase, Player, PlayerAction, GameTurn,
   MeldInfo, ClaimRequest, TurnPhase, ClaimType, DrawResult, AIPersonalityParams,
+  ActionLogEntry,
 } from '@/models/GameState';
 import { TileFactory } from '@/models/Tile';
 import { GameAction, ScoringContext, ScoringResult, WinMethod, DEFAULT_MIN_FAAN } from './types';
@@ -267,6 +268,28 @@ export function initializeGame(options: GameOptions): GameState {
 // State transitions
 // ============================================
 
+function toActionLogEntry(playerId: string, action: GameAction): ActionLogEntry {
+  switch (action.type) {
+    case 'DRAW':
+      return { playerId, type: 'DRAW' };
+    case 'DISCARD':
+      return { playerId, type: 'DISCARD', tileId: action.tile.id };
+    case 'DECLARE_KONG':
+      return { playerId, type: 'DECLARE_KONG', tileId: action.tile.id };
+    case 'DECLARE_WIN':
+      return { playerId, type: 'DECLARE_WIN' };
+    case 'CLAIM':
+      return {
+        playerId,
+        type: 'CLAIM',
+        claimType: action.claimType,
+        tileIds: action.tilesFromHand.map(t => t.id),
+      };
+    case 'PASS':
+      return { playerId, type: 'PASS' };
+  }
+}
+
 /**
  * Apply an action to the game state and return the new state.
  * Returns null if the action is invalid.
@@ -281,22 +304,35 @@ export function applyAction(
   const playerIndex = state.players.findIndex(p => p.id === playerId);
   if (playerIndex === -1) return null;
 
+  let next: GameState | null = null;
   switch (action.type) {
     case 'DRAW':
-      return handleDraw(state, playerIndex);
+      next = handleDraw(state, playerIndex);
+      break;
     case 'DISCARD':
-      return handleDiscard(state, playerIndex, action.tile);
+      next = handleDiscard(state, playerIndex, action.tile);
+      break;
     case 'DECLARE_KONG':
-      return handleDeclareKong(state, playerIndex, action.tile);
+      next = handleDeclareKong(state, playerIndex, action.tile);
+      break;
     case 'DECLARE_WIN':
-      return handleSelfDrawnWin(state, playerIndex);
+      next = handleSelfDrawnWin(state, playerIndex);
+      break;
     case 'CLAIM':
-      return handleClaim(state, playerIndex, action.claimType, action.tilesFromHand);
+      next = handleClaim(state, playerIndex, action.claimType, action.tilesFromHand);
+      break;
     case 'PASS':
-      return handlePass(state, playerIndex);
+      next = handlePass(state, playerIndex);
+      break;
     default:
       return null;
   }
+
+  if (!next) return null;
+  return {
+    ...next,
+    actionLog: [...(state.actionLog ?? []), toActionLogEntry(playerId, action)],
+  };
 }
 
 function handleDraw(state: GameState, playerIndex: number): GameState | null {

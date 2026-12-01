@@ -142,6 +142,9 @@ export function redactFor(state: GameState, viewerSeat: number): RedactedState {
     // eligibility signal we are removing.
     claimablePlayers: state.claimablePlayers.filter(id => id === viewerId),
     passedPlayers: state.passedPlayers.filter(id => id === viewerId),
+    // Action logs can contain concealed-kong tile ids and rival pending claims;
+    // omit mid-hand and reveal whole only when FINISHED (handled above).
+    actionLog: undefined,
   };
 
   return view as RedactedState;

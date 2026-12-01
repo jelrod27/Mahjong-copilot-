@@ -20,7 +20,8 @@ import type { DisplayMode, GameSpeed } from '@/store/actions/settingsActions';
 import { projectFaan, FaanProjection } from '@/engine/faanProjection';
 import soundManager from '@/lib/soundManager';
 import { speakTile, TileVoiceLanguage } from '@/lib/tileVoice';
-import { saveGame, loadGame, clearSavedGame, type MatchSaveSlot } from '@/lib/matchStorage';
+import { loadGame, clearSavedGame, type MatchSaveSlot } from '@/lib/matchStorage';
+import { useMatchPersistence } from './useMatchPersistence';
 import { dailySeed } from '@/lib/dailyHand';
 import { NpcRosterMode } from '@/lib/rosterRotation';
 import { RosterId } from '@/lib/cosmetics';
@@ -383,13 +384,7 @@ export default function useGameController(
   }, [initialDifficulty, initialMode, startNewGame, saveSlot]);
 
   // Neither saving nor finishing this table may change another table's save.
-  useEffect(() => {
-    if (match?.phase === 'finished') {
-      clearSavedGame(saveSlot);
-    } else if (match) {
-      saveGame(match, game, saveSlot);
-    }
-  }, [match, game, saveSlot]);
+  useMatchPersistence(match, game, saveSlot);
 
   const continueToNextHand = useCallback(() => {
     const currentMatch = matchRef.current;

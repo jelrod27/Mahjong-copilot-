@@ -154,11 +154,22 @@ export default function TileFlightLayer({
 
   useLayoutEffect(() => {
     const reduce = prefersReducedMotion();
+    const lastTile = gameState.lastDiscardedTile;
+    const meldCounts = Object.fromEntries(
+      gameState.players.map(p => [p.id, p.melds.length]),
+    );
+
+    if (reduce) {
+      prevDiscardId.current = lastTile?.id;
+      prevMeldCounts.current = meldCounts;
+      rectCache.current.clear();
+      return;
+    }
+
     const newFlights: Flight[] = [];
 
     // --- Discard: tile appeared in the pool
-    const lastTile = gameState.lastDiscardedTile;
-    if (!reduce && lastTile && lastTile.id !== prevDiscardId.current && gameState.lastDiscardedBy) {
+    if (lastTile && lastTile.id !== prevDiscardId.current && gameState.lastDiscardedBy) {
       const destEl = queryVisible(`[data-flight-tile="${lastTile.id}"]`);
       if (destEl) {
         const to = destEl.getBoundingClientRect();
@@ -187,10 +198,7 @@ export default function TileFlightLayer({
     prevDiscardId.current = lastTile?.id;
 
     // --- Claim: a player's meld count grew; fly the pool tile to their meld row
-    const meldCounts = Object.fromEntries(
-      gameState.players.map(p => [p.id, p.melds.length]),
-    );
-    if (!reduce && prevMeldCounts.current) {
+    if (prevMeldCounts.current) {
       for (const player of gameState.players) {
         if (meldCounts[player.id] <= (prevMeldCounts.current[player.id] ?? 0)) continue;
         const newMeld = player.melds[player.melds.length - 1];
@@ -222,12 +230,24 @@ export default function TileFlightLayer({
     }
     prevMeldCounts.current = meldCounts;
 
-    // Refresh the rect cache from the freshly committed DOM
+    // Refresh only the tiles that can actually launch the next flight:
+    // the human player's concealed hand (<=14) plus the latest discard (1).
+    // Older discard-pool tiles cannot move again, so skipping them avoids O(N) layout thrash.
     const rects = new Map<string, FlightRect>();
-    document.querySelectorAll('[data-flight-tile]').forEach(el => {
-      const id = el.getAttribute('data-flight-tile');
-      if (id) rects.set(id, el.getBoundingClientRect());
-    });
+    const candidateIds = new Set<string>();
+    const humanPlayer = gameState.players.find(p => p.id === humanPlayerId);
+    if (humanPlayer) {
+      for (const tile of humanPlayer.hand) {
+        candidateIds.add(tile.id);
+      }
+    }
+    if (lastTile) {
+      candidateIds.add(lastTile.id);
+    }
+    for (const id of candidateIds) {
+      const el = queryVisible(`[data-flight-tile="${id}"]`);
+      if (el) rects.set(id, el.getBoundingClientRect());
+    }
     rectCache.current = rects;
 
     if (newFlights.length > 0) {

@@ -74,6 +74,7 @@ vi.mock('@/engine/winDetection', () => ({
 vi.mock('@/engine/scoring', () => ({
   calculateScore: vi.fn(() => ({ fan: 0, faans: [], totalFan: 0 })),
   calculatePayment: vi.fn(() => ({ winner: 0, losers: [0, 0, 0] })),
+  flowerFans: vi.fn(() => []),
 }));
 
 vi.mock('@/engine/ai', () => ({

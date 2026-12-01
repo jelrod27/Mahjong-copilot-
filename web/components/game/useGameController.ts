@@ -27,6 +27,7 @@ import { RosterId } from '@/lib/cosmetics';
 import * as Sentry from '@sentry/nextjs';
 import { startAiTurn } from './aiTurnRunner';
 import { launchDailyMatch, launchParlourMatch, launchStandardMatch } from './matchLaunch';
+import type { KongOption } from './KongSelector';
 
 const HUMAN_ID = 'human-player';
 
@@ -122,7 +123,9 @@ export interface GameController {
   /** Sort the human hand by suit and number (animated via FLIP in PlayerHand). */
   sortHand: () => void;
   /** Returns true when the kong was accepted, false when rejected. */
-  declareKong: () => boolean;
+  declareKong: (tile?: Tile) => boolean;
+  /** All legal self-kong choices on the human's discard turn (concealed + add-to-pung). */
+  kongOptions: KongOption[];
   /** Returns true when the win was accepted, false when rejected. */
   declareWin: () => boolean;
   /** Returns true when the claim was accepted, false when the engine rejected it. */
@@ -155,6 +158,43 @@ export interface WinShortfall {
   currentFaan: number;
   /** Faan minimum this table requires to win. */
   minFaan: number;
+}
+
+function computeSelfKongOptions(game: GameState | null, humanIndex: number): KongOption[] {
+  if (!game || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
+    return [];
+  }
+  const player = game.players[humanIndex];
+  if (!player) return [];
+
+  const options: KongOption[] = [];
+  const counts = new Map<string, Tile[]>();
+  for (const t of player.hand) {
+    const key = `${t.suit}_${t.number ?? t.wind ?? t.dragon}`;
+    const arr = counts.get(key) || [];
+    arr.push(t);
+    counts.set(key, arr);
+  }
+  for (const tiles of counts.values()) {
+    if (tiles.length === 4) {
+      options.push({ kind: 'concealed', tile: tiles[0], tiles });
+    }
+  }
+
+  for (const meld of player.melds) {
+    if (meld.type === 'pung' && meld.tiles.length > 0) {
+      const match = player.hand.find(t => tilesMatch(t, meld.tiles[0]));
+      if (match) {
+        options.push({
+          kind: 'addToPung',
+          tile: match,
+          tiles: [...meld.tiles, match],
+        });
+      }
+    }
+  }
+
+  return options;
 }
 
 export default function useGameController(
@@ -455,43 +495,19 @@ export default function useGameController(
     return true;
   }, [selectedTileId, humanIndex, doAction]);
 
-  const declareKong = useCallback((): boolean => {
+  const declareKong = useCallback((chosenTile?: Tile): boolean => {
     const current = gameRef.current;
-    if (!current || current.turnPhase !== 'discard' || current.currentPlayerIndex !== humanIndex) return false;
-    const hand = current.players[humanIndex].hand;
+    const options = computeSelfKongOptions(current, humanIndex);
+    if (options.length === 0) return false;
 
-    // Check concealed kong (4 of a kind in hand)
-    const counts = new Map<string, Tile[]>();
-    for (const t of hand) {
-      const key = `${t.suit}_${t.number ?? t.wind ?? t.dragon}`;
-      const arr = counts.get(key) || [];
-      arr.push(t);
-      counts.set(key, arr);
-    }
-    const entries = Array.from(counts.values());
-    for (const tiles of entries) {
-      if (tiles.length === 4) {
-        const next = doAction(HUMAN_ID, { type: 'DECLARE_KONG', tile: tiles[0] });
-        if (next) soundManager.play('kong');
-        return !!next;
-      }
-    }
+    const target = chosenTile
+      ? options.find(opt => tilesMatch(opt.tile, chosenTile))?.tile
+      : options[0]?.tile;
+    if (!target) return false;
 
-    // Check add-to-pung (1 matching tile in hand + existing exposed pung)
-    const melds = current.players[humanIndex].melds;
-    for (const meld of melds) {
-      if (meld.type === 'pung') {
-        const match = hand.find(t => tilesMatch(t, meld.tiles[0]));
-        if (match) {
-          const next = doAction(HUMAN_ID, { type: 'DECLARE_KONG', tile: match });
-          if (next) soundManager.play('kong');
-          return !!next;
-        }
-      }
-    }
-    // No legal kong found — the button should not have been live, so this
-    // is a rejection from the player's point of view.
-    return false;
+    const next = doAction(HUMAN_ID, { type: 'DECLARE_KONG', tile: target });
+    if (next) soundManager.play('kong');
+    return !!next;
   }, [humanIndex, doAction]);
 
   const declareWin = useCallback((): boolean => {
@@ -583,27 +599,8 @@ export default function useGameController(
 
   // === Computed state ===
 
-  const canDeclareKong = (() => {
-    if (!game || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) return false;
-    const hand = game.players[humanIndex].hand;
-    const counts = new Map<string, number>();
-    for (const t of hand) {
-      const key = `${t.suit}_${t.number ?? t.wind ?? t.dragon}`;
-      counts.set(key, (counts.get(key) || 0) + 1);
-    }
-    const vals = Array.from(counts.values());
-    for (const c of vals) {
-      if (c === 4) return true;
-    }
-    // Check add-to-pung
-    const melds = game.players[humanIndex].melds;
-    for (const meld of melds) {
-      if (meld.type === 'pung') {
-        if (hand.some(t => tilesMatch(t, meld.tiles[0]))) return true;
-      }
-    }
-    return false;
-  })();
+  const kongOptions = computeSelfKongOptions(game, humanIndex);
+  const canDeclareKong = kongOptions.length > 0;
 
   // Delegate to the engine's authoritative self-draw gate (winning shape +
   // drawn tile in hand + minimum faan) rather than a bare structural check —
@@ -1184,6 +1181,6 @@ export default function useGameController(
     selectTile, discardSelected, sortHand, declareKong, declareWin,
     submitClaim, submitChow, claimBest, pass, startNewGame, continueToNextHand,
     resumeGame, clearSavedGame: clearSavedGameAndReset,
-    canDeclareKong, canDeclareWin, winShortfall,
+    canDeclareKong, kongOptions, canDeclareWin, winShortfall,
   };
 }

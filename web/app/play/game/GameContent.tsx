@@ -297,6 +297,7 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
         onSubmitChow={controller.submitChow}
         onPass={controller.pass}
         canDeclareKong={controller.canDeclareKong}
+        kongOptions={controller.kongOptions}
         canDeclareWin={controller.canDeclareWin}
         winShortfall={controller.winShortfall}
         hasClaimOptions={controller.claimOptions.length > 0}

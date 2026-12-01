@@ -18,6 +18,7 @@ interface GameHUDProps {
   players: Player[];
   turnPhase: TurnPhase;
   handNumber?: number;
+  matchMode?: 'quick' | 'full' | 'single';
   playerScores?: number[];
   /** Compact single-line mode for mobile */
   compact?: boolean;
@@ -28,6 +29,13 @@ const WIND_CHARS: Record<WindTile, string> = {
   [WindTile.SOUTH]: '南',
   [WindTile.WEST]: '西',
   [WindTile.NORTH]: '北',
+};
+
+const ROUND_INDEX: Record<WindTile, number> = {
+  [WindTile.EAST]: 1,
+  [WindTile.SOUTH]: 2,
+  [WindTile.WEST]: 3,
+  [WindTile.NORTH]: 4,
 };
 
 const PHASE_LABELS: Record<TurnPhase, string> = {
@@ -72,6 +80,7 @@ export default function GameHUD({
   players,
   turnPhase,
   handNumber,
+  matchMode,
   playerScores,
   compact = false,
 }: GameHUDProps) {
@@ -79,6 +88,9 @@ export default function GameHUD({
   const [soundOn, setSoundOn] = useState(soundManager.isEnabled());
   const showTutor = useAppSelector((s) => s.settings.showTutor);
   const dispatch = useAppDispatch();
+
+  const totalRounds = matchMode === 'full' ? 4 : matchMode ? 1 : null;
+  const roundIndex = ROUND_INDEX[prevailingWind] ?? 1;
 
   const leaveToMenu = () => {
     if (
@@ -106,8 +118,16 @@ export default function GameHUD({
     return (
       <div className="flex w-full items-center justify-between gap-2 font-sans text-xs">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 rounded-md border border-highlight/30 bg-highlight/10 px-1.5 py-0.5 font-display text-[10px] font-semibold tracking-wide text-highlight">
+          <span
+            data-testid="round-progress-badge"
+            className="shrink-0 rounded-md border border-highlight/30 bg-highlight/10 px-1.5 py-0.5 font-display text-[10px] font-semibold tracking-wide text-highlight"
+          >
             {WIND_CHARS[prevailingWind]}
+            {totalRounds != null && (
+              <span className="ml-0.5 font-normal text-highlight/80">
+                · R{roundIndex}/{totalRounds}
+              </span>
+            )}
             {handNumber != null && (
               <span className="ml-0.5 font-normal text-muted-foreground">· H{handNumber}</span>
             )}
@@ -213,8 +233,12 @@ export default function GameHUD({
             </span>
             <div>
               <p className="text-[11px] font-medium text-foreground">Prevailing wind</p>
-              {handNumber != null && (
-                <p className="text-[10px] text-muted-foreground">Hand {handNumber}</p>
+              {(totalRounds != null || handNumber != null) && (
+                <p className="text-[10px] text-muted-foreground" data-testid="desktop-round-progress">
+                  {totalRounds != null ? `Round ${roundIndex}/${totalRounds}` : ''}
+                  {totalRounds != null && handNumber != null ? ' · ' : ''}
+                  {handNumber != null ? `Hand ${handNumber}` : ''}
+                </p>
               )}
             </div>
           </div>

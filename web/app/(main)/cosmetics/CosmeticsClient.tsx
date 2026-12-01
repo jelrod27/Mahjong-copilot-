@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
   setTilePalette,
@@ -11,16 +12,62 @@ import {
   TILE_PALETTES,
   TABLE_FELTS,
   ROSTERS,
+  DEFAULT_TILE_PALETTE,
+  DEFAULT_TABLE_FELT,
+  DEFAULT_ROSTER,
   TilePaletteId,
   TableFeltId,
   RosterId,
   TilePalette,
 } from '@/lib/cosmetics';
+import { AppConstants } from '@/constants/appConstants';
+import { isNpcRosterMode, type NpcRosterMode } from '@/lib/rosterRotation';
+import { useBrowserValue } from '@/hooks/useBrowserValue';
 import RetroTile from '@/components/game/RetroTile';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
 import { NPCS, NpcId } from '@/content/npcs';
 import { TileSuit, TileType } from '@/models/Tile';
 import { PageHeader } from '@/components/ui/page-header';
+
+interface StoredCosmetics {
+  tilePalette: TilePaletteId;
+  tableFelt: TableFeltId;
+  npcRoster: RosterId;
+  npcRosterMode: NpcRosterMode;
+}
+
+const DEFAULT_COSMETICS: StoredCosmetics = {
+  tilePalette: DEFAULT_TILE_PALETTE,
+  tableFelt: DEFAULT_TABLE_FELT,
+  npcRoster: DEFAULT_ROSTER,
+  npcRosterMode: 'auto',
+};
+
+function readStoredCosmetics(): StoredCosmetics {
+  try {
+    const paletteRaw = localStorage.getItem(AppConstants.TILE_PALETTE_KEY);
+    const feltRaw = localStorage.getItem(AppConstants.TABLE_FELT_KEY);
+    const rosterRaw = localStorage.getItem(AppConstants.NPC_ROSTER_KEY);
+    const modeRaw = localStorage.getItem(AppConstants.NPC_ROSTER_MODE_KEY);
+    return {
+      tilePalette:
+        paletteRaw && Object.hasOwn(TILE_PALETTES, paletteRaw)
+          ? (paletteRaw as TilePaletteId)
+          : DEFAULT_TILE_PALETTE,
+      tableFelt:
+        feltRaw && Object.hasOwn(TABLE_FELTS, feltRaw)
+          ? (feltRaw as TableFeltId)
+          : DEFAULT_TABLE_FELT,
+      npcRoster:
+        rosterRaw && Object.hasOwn(ROSTERS, rosterRaw)
+          ? (rosterRaw as RosterId)
+          : DEFAULT_ROSTER,
+      npcRosterMode: isNpcRosterMode(modeRaw) ? modeRaw : 'auto',
+    };
+  } catch {
+    return DEFAULT_COSMETICS;
+  }
+}
 
 /* ─────────────────────────────────────────
    Sample tiles for palette previews — three
@@ -34,21 +81,39 @@ const PREVIEW_TILES = [
 
 export default function CosmeticsPage() {
   const dispatch = useAppDispatch();
-  const tilePalette = useAppSelector(s => s.settings.tilePalette);
-  const tableFelt = useAppSelector(s => s.settings.tableFelt);
-  const npcRoster = useAppSelector(s => s.settings.npcRoster);
-  const npcRosterMode = useAppSelector(s => s.settings.npcRosterMode);
+  // Read persisted localStorage cosmetics synchronously on first client paint
+  // so ACTIVE badges never lag behind async SettingsInitializer hydration (F2).
+  const stored = useBrowserValue(readStoredCosmetics, DEFAULT_COSMETICS);
+  const reduxPalette = useAppSelector(s => s.settings.tilePalette);
+  const reduxFelt = useAppSelector(s => s.settings.tableFelt);
+  const reduxRoster = useAppSelector(s => s.settings.npcRoster);
+  const reduxRosterMode = useAppSelector(s => s.settings.npcRosterMode);
+
+  const [pickedPalette, setPickedPalette] = useState<TilePaletteId | null>(null);
+  const [pickedFelt, setPickedFelt] = useState<TableFeltId | null>(null);
+  const [pickedRoster, setPickedRoster] = useState<RosterId | null>(null);
+  const [pickedRosterMode, setPickedRosterMode] = useState<NpcRosterMode | null>(null);
+
+  const tilePalette = pickedPalette ?? (reduxPalette !== DEFAULT_TILE_PALETTE ? reduxPalette : stored.tilePalette);
+  const tableFelt = pickedFelt ?? (reduxFelt !== DEFAULT_TABLE_FELT ? reduxFelt : stored.tableFelt);
+  const npcRoster = pickedRoster ?? (reduxRoster !== DEFAULT_ROSTER ? reduxRoster : stored.npcRoster);
+  const npcRosterMode = pickedRosterMode ?? (reduxRosterMode !== 'auto' ? reduxRosterMode : stored.npcRosterMode);
 
   const onPickPalette = (id: TilePaletteId) => {
+    setPickedPalette(id);
     void dispatch(setTilePalette(id));
   };
   const onPickFelt = (id: TableFeltId) => {
+    setPickedFelt(id);
     void dispatch(setTableFelt(id));
   };
   const onPickRoster = (id: RosterId) => {
+    setPickedRoster(id);
+    setPickedRosterMode('fixed');
     void dispatch(setNpcRoster(id));
   };
   const onPickAutoRotate = () => {
+    setPickedRosterMode('auto');
     void dispatch(setNpcRosterMode('auto'));
   };
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MahjongTile, TileHand } from '../MahjongTile';
+import { tileArtSrc } from '@/lib/tileArt';
 import { TileSuit, TileType, WindTile, DragonTile, Tile } from '@/models/Tile';
 
 function makeTile(overrides: Partial<Tile> = {}): Tile {
@@ -68,6 +69,14 @@ describe('MahjongTile', () => {
   it('renders as div without onPress', () => {
     render(<MahjongTile tile={makeTile()} />);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('renders unified tile artwork SVG matching RetroTile via tileArtSrc', () => {
+    const tile = makeTile({ suit: TileSuit.DOT, number: 5 });
+    const { container } = render(<MahjongTile tile={tile} />);
+    const img = container.querySelector('img');
+    expect(img).not.toBeNull();
+    expect(img!.getAttribute('src')).toBe(tileArtSrc(tile));
   });
 });
 

@@ -120,9 +120,11 @@ export const getSupportedLocales = (): string[] => {
   return Object.keys(localizedStrings);
 };
 
-export default {
+const localization = {
   getLocalizedString,
   hasLocale,
   getSupportedLocales,
 };
+
+export default localization;
 

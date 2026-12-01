@@ -347,6 +347,7 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
               router.push('/parlour');
             } else {
               const next = floorHumanWon ? floorDef.floor + 1 : floorDef.floor;
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full reload to reset finished controller state
               window.location.href = `/play/game?floor=${next}`;
             }
           }}
@@ -379,6 +380,7 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
             if (floorDef) {
               // Full navigation so the floor remount records attempts and
               // shows pre-match dialogue again
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full reload to reset finished floor state
               window.location.href = `/play/game?floor=${floorDef.floor}`;
             } else {
               controller.startNewGame(effectiveDifficulty, mode);

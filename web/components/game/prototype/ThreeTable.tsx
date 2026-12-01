@@ -1007,7 +1007,6 @@ export default function ThreeTable(props: ThreeTableProps) {
       apiRef.current = null;
     };
     // Scene is built once; prop changes flow through the sync effect below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // GameBoard re-renders several times a second while the claim and turn

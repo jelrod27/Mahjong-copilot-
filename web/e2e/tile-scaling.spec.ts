@@ -62,7 +62,6 @@ test.describe('Tile scaling across viewports', () => {
       // the viewport on its own — no scroll-container clipping needed.
       lastTileRights[name] = lastBox!.x + lastBox!.width;
 
-      // eslint-disable-next-line no-console
       console.log(`Tile width at ${viewport.width}x${viewport.height}: ${widths[name]}px; last tile right edge: ${lastTileRights[name].toFixed(2)}px`);
     }
 

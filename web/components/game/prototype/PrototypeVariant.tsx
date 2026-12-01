@@ -140,10 +140,9 @@ export function PrototypeVariantProvider({ children }: { children: ReactNode }) 
   const fromUrl = useBrowserValue(readInitialVariant, 'A' as VariantKey);
   const [override, setOverride] = useState<VariantKey | null>(null);
   const variant = override ?? (isDev ? fromUrl : 'A');
-  const setVariant = setOverride;
 
   const change = useCallback((next: VariantKey) => {
-    setVariant(next);
+    setOverride(next);
     const url = new URL(window.location.href);
     url.searchParams.set('variant', next);
     window.history.replaceState(null, '', url);

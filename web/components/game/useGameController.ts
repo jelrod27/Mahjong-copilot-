@@ -753,7 +753,7 @@ export default function useGameController(
       }
       setFaanProjection(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- signatures below capture all inputs
+    // Signatures below capture all inputs
   }, [faanHandSig, faanMeldSig, faanFlowerSig, game?.phase, game?.prevailingWind, humanIndex, liveFaanMeter]);
 
   // === Persistent tenpai badge (easy mode, all phases) ===
@@ -796,8 +796,8 @@ export default function useGameController(
     }
 
     setTenpaiStatus(waits.length > 0 ? { isTenpai: true, waits } : null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- hand/meld signatures capture the inputs;
-    // keying on game.players would re-run this 34-prototype scan on every opponent action
+    // Hand/meld signatures capture the inputs; keying on game.players would
+    // re-run this 34-prototype scan on every opponent action
   }, [faanHandSig, faanMeldSig, game?.phase, difficulty, humanIndex]);
 
   // === Auto-draw for human ===

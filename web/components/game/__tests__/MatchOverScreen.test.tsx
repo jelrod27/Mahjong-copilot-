@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import MatchOverScreen from '../MatchOverScreen';
 import type { HandResult, MatchState } from '@/models/MatchState';
 import { loadStats } from '@/lib/gameStats';
@@ -95,21 +95,27 @@ describe('MatchOverScreen progress arc', () => {
     fireEvent.click(screen.getByRole('button', { name: /play again/i }));
     expect(onPlayAgain).toHaveBeenCalledTimes(1);
     // Drain the pending reveal timer so it does not leak into the next test.
-    await new Promise(resolve => setTimeout(resolve, 350));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 350));
+    });
   });
 
   it('celebrates a first-place finish with confetti once revealed', async () => {
     renderRecap(finishedMatch(200));
 
     // Confetti is gated behind the 300ms reveal timer; wait past it.
-    await new Promise(resolve => setTimeout(resolve, 400));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 400));
+    });
     expect(screen.getByTestId('confetti')).toBeInTheDocument();
   });
 
   it('does not show confetti for a non-winning finish', async () => {
     renderRecap(finishedMatch(10));
 
-    await new Promise(resolve => setTimeout(resolve, 400));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 400));
+    });
     expect(screen.queryByTestId('confetti')).not.toBeInTheDocument();
   });
 });

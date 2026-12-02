@@ -97,7 +97,7 @@ describe('useMatchPersistence', () => {
     expect(mocks.saveGame.mock.calls[1][1].wall.length).toBe(67);
   });
 
-  it('flushes pending writes immediately on pagehide and clears on match finish', () => {
+  it('flushes pending writes immediately on pagehide', () => {
     const match = makeMatch();
     const { rerender } = renderHook(
       ({ m, g }) => useMatchPersistence(m, g, 'solo'),
@@ -111,9 +111,26 @@ describe('useMatchPersistence', () => {
     // Tab reload/close flushes immediately
     window.dispatchEvent(new Event('pagehide'));
     expect(mocks.saveGame).toHaveBeenCalledTimes(2);
+  });
 
-    // Finishing the match clears the saved slot without scheduling another write
+  it('cancels pending debounced saves when the match finishes', () => {
+    const match = makeMatch();
+    const { rerender } = renderHook(
+      ({ m, g }) => useMatchPersistence(m, g, 'solo'),
+      { initialProps: { m: match, g: makeGame('hand-1', 70) } },
+    );
+    expect(mocks.saveGame).toHaveBeenCalledTimes(1);
+
+    // Queue a debounced mid-hand update, then finish before it fires
+    rerender({ m: match, g: makeGame('hand-1', 66) });
     rerender({ m: makeMatch({ phase: 'finished' }), g: makeGame('hand-1', 65) });
     expect(mocks.clearSavedGame).toHaveBeenCalledWith('solo');
+
+    act(() => {
+      vi.advanceTimersByTime(MATCH_SAVE_DEBOUNCE_MS + 100);
+    });
+
+    // The cancelled timer must never recreate the cleared save
+    expect(mocks.saveGame).toHaveBeenCalledTimes(1);
   });
 });

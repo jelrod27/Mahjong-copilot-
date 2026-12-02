@@ -7,6 +7,7 @@
 
 import {
   ActionLogEntry,
+  GamePhase,
   GameState,
   MeldInfo,
 } from '@/models/GameState';
@@ -81,6 +82,30 @@ function viewerShantenOf(state: GameState, viewerId: string): number {
   return calculateShanten(nonBonus, player.melds);
 }
 
+function findResolvedMeldPlayer(
+  prevState: GameState,
+  nextState: GameState,
+): { playerId: string; playerName: string; meld: MeldInfo } | null {
+  for (let i = 0; i < nextState.players.length; i++) {
+    const prevPlayer = prevState.players[i];
+    const nextPlayer = nextState.players[i];
+    if (!prevPlayer || !nextPlayer) continue;
+
+    if (nextPlayer.melds.length > prevPlayer.melds.length) {
+      const meld = nextPlayer.melds[nextPlayer.melds.length - 1];
+      return { playerId: nextPlayer.id, playerName: nextPlayer.name, meld };
+    }
+
+    // Add-to-pung deferred kong upgrades an existing pung meld to kong in place
+    for (let m = 0; m < nextPlayer.melds.length; m++) {
+      if (prevPlayer.melds[m]?.type === 'pung' && nextPlayer.melds[m]?.type === 'kong') {
+        return { playerId: nextPlayer.id, playerName: nextPlayer.name, meld: nextPlayer.melds[m] };
+      }
+    }
+  }
+  return null;
+}
+
 function describeEntry(entry: ActionLogEntry, tile: Tile | undefined): string {
   const name = tile?.nameEnglish;
   switch (entry.type) {
@@ -103,7 +128,8 @@ function describeEntry(entry: ActionLogEntry, tile: Tile | undefined): string {
 /**
  * Rebuild turn-by-turn board frames for a completed hand.
  * Returns `null` if the state lacks a seed or actionLog (e.g. legacy saves),
- * allowing callers to fall back gracefully to `turnHistory`.
+ * or if any action cannot be reconstructed completely, allowing callers to
+ * fall back cleanly to `turnHistory`.
  */
 export function buildVisualReplay(
   finishedState: GameState,
@@ -168,24 +194,34 @@ export function buildVisualReplay(
 
   for (const entry of finishedState.actionLog) {
     const action = reconstructAction(state, entry);
-    if (!action) break;
+    if (!action) return null;
 
-    const actor = state.players.find(p => p.id === entry.playerId);
+    const prevState = state;
+    const actor = prevState.players.find(p => p.id === entry.playerId);
     const actedTile =
       action.type === 'DISCARD' || action.type === 'DECLARE_KONG'
         ? action.tile
         : action.type === 'CLAIM'
-          ? state.lastDiscardedTile
+          ? prevState.lastDiscardedTile
           : action.type === 'DECLARE_WIN'
-            ? state.lastDrawnTile
+            ? prevState.lastDrawnTile
             : undefined;
 
-    const next = applyAction(state, entry.playerId, action);
-    if (!next) break;
+    const next = applyAction(prevState, entry.playerId, action);
+    if (!next) return null;
     state = next;
 
-    // Only emit visual frames for player-visible decisions (skip routine DRAW/PASS)
-    if (entry.type === 'DRAW' || entry.type === 'PASS') continue;
+    const transitionedToWin =
+      prevState.phase !== GamePhase.FINISHED &&
+      state.phase === GamePhase.FINISHED &&
+      Boolean(state.winnerId);
+    const resolvedMeld = findResolvedMeldPlayer(prevState, state);
+
+    // Skip routine DRAWs, non-resolving PASSes, and pending CLAIM submissions
+    // whose window is still open waiting on other claimants.
+    if (entry.type === 'DRAW') continue;
+    if (entry.type === 'PASS' && !transitionedToWin && !resolvedMeld) continue;
+    if (entry.type === 'CLAIM' && !transitionedToWin && !resolvedMeld) continue;
 
     meaningfulTurn += 1;
     const viewer = state.players.find(p => p.id === viewerPlayerId) ?? state.players[0];
@@ -193,14 +229,41 @@ export function buildVisualReplay(
     const shantenDelta = shanten - prevShanten;
     const frameIndex = frames.length;
 
+    // Attribute resolved claim-window outcomes to the actual winner / melder rather
+    // than the seat whose final PASS closed the window.
+    let frameActorId = entry.playerId;
+    let frameActorName = actor?.name ?? entry.playerId;
+    let frameSummary = describeEntry(entry, actedTile);
+    let frameTile = actedTile;
+
+    if (transitionedToWin && state.winnerId) {
+      const winner = state.players.find(p => p.id === state.winnerId);
+      frameActorId = state.winnerId;
+      frameActorName = winner?.name ?? state.winnerId;
+      frameTile = state.winningTile ?? actedTile;
+      const winTileName = frameTile?.nameEnglish;
+      frameSummary = state.isSelfDrawn
+        ? (winTileName ? `won self-drawn with ${winTileName}` : 'declared self-drawn Mahjong')
+        : (winTileName ? `claimed ${winTileName} for Mahjong` : 'claimed discard for Mahjong');
+    } else if (entry.type === 'PASS' && resolvedMeld) {
+      frameActorId = resolvedMeld.playerId;
+      frameActorName = resolvedMeld.playerName;
+      frameTile = prevState.lastDiscardedTile ?? resolvedMeld.meld.tiles[0];
+      const tileName = frameTile?.nameEnglish;
+      frameSummary =
+        resolvedMeld.meld.type === 'kong'
+          ? (tileName ? `declared kong with ${tileName}` : 'declared kong')
+          : (tileName ? `claimed ${resolvedMeld.meld.type} with ${tileName}` : `claimed ${resolvedMeld.meld.type}`);
+    }
+
     let turningPoint: ReplayTurningPoint | undefined;
-    if (entry.type === 'DECLARE_WIN' || (entry.type === 'CLAIM' && entry.claimType === 'win')) {
+    if (transitionedToWin) {
       turningPoint = {
         frameIndex,
         kind: 'win',
         label: `T${meaningfulTurn} · Mahjong!`,
       };
-    } else if (entry.playerId === viewer.id && shantenDelta > 0) {
+    } else if (frameActorId === viewer.id && shantenDelta > 0) {
       turningPoint = {
         frameIndex,
         kind: 'shantenDrop',
@@ -222,10 +285,10 @@ export function buildVisualReplay(
     frames.push({
       index: frameIndex,
       turnNumber: meaningfulTurn,
-      actorId: entry.playerId,
-      actorName: actor?.name ?? entry.playerId,
-      actionSummary: describeEntry(entry, actedTile),
-      tile: actedTile,
+      actorId: frameActorId,
+      actorName: frameActorName,
+      actionSummary: frameSummary,
+      tile: frameTile,
       viewerHand: [...viewer.hand],
       viewerMelds: [...viewer.melds],
       recentDiscards: state.discardPile.slice(-8),

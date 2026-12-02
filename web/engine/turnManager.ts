@@ -246,6 +246,7 @@ export function initializeGame(options: GameOptions): GameState {
     finalScores: {},
     createdAt: new Date(),
     turnHistory: [],
+    actionLog: [],
     turnTimeLimit: options.turnTimeLimit || 20,
     minFaan: options.minFaan ?? DEFAULT_MIN_FAAN,
   };
@@ -329,9 +330,12 @@ export function applyAction(
   }
 
   if (!next) return null;
+  // Only append when the hand started with an actionLog; resumed legacy saves
+  // omit actionLog so we preserve its absence instead of creating a broken suffix.
+  if (state.actionLog === undefined) return next;
   return {
     ...next,
-    actionLog: [...(state.actionLog ?? []), toActionLogEntry(playerId, action)],
+    actionLog: [...state.actionLog, toActionLogEntry(playerId, action)],
   };
 }
 

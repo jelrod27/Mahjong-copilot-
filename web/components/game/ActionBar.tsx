@@ -108,8 +108,16 @@ export default function ActionBar({
   const [shakingButton, setShakingButton] = useState<ShakeTarget>(null);
   const [pickingKong, setPickingKong] = useState(false);
 
-  const showKongPicker =
-    pickingKong && turnPhase === 'discard' && isHumanTurn && kongOptions.length > 1;
+  const isHumanDiscardTurn = turnPhase === 'discard' && isHumanTurn;
+  const [prevHumanDiscardTurn, setPrevHumanDiscardTurn] = useState(isHumanDiscardTurn);
+  if (isHumanDiscardTurn !== prevHumanDiscardTurn) {
+    setPrevHumanDiscardTurn(isHumanDiscardTurn);
+    if (!isHumanDiscardTurn && pickingKong) {
+      setPickingKong(false);
+    }
+  }
+
+  const showKongPicker = pickingKong && isHumanDiscardTurn && kongOptions.length > 1;
 
   // Rejected actions (debounce, or a claim rotation that hasn't reached the
   // human yet) previously failed silently — no sound, no visual, nothing to

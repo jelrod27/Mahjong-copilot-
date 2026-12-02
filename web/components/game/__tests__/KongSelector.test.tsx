@@ -79,4 +79,44 @@ describe('KongSelector and ActionBar multi-kong flow', () => {
     fireEvent.click(screen.getByRole('button', { name: /add-to-pung kong/i }));
     expect(onKong).toHaveBeenCalledWith(KONG_OPT_2.tile);
   });
+
+  it('resets kong picker when the human discard turn ends so it does not auto-reopen later', () => {
+    const baseProps = {
+      canDiscard: true,
+      canDeclareKong: true,
+      kongOptions: [KONG_OPT_1, KONG_OPT_2],
+      canDeclareWin: false,
+      hasClaimOptions: false,
+      claimOptions: [],
+      onDiscard: () => true,
+      onKong: () => true,
+      onWin: () => false,
+      onClaimBest: () => false,
+      onSubmitChow: () => false,
+      onPass: () => false,
+    };
+
+    const { rerender } = render(
+      <ActionBar {...baseProps} turnPhase="discard" isHumanTurn turnTimer={15000} turnTimeout={20000} />,
+    );
+
+    // Open chooser and confirm a timer tick does not close it
+    fireEvent.click(screen.getByRole('button', { name: /^Kong$/i }));
+    rerender(
+      <ActionBar {...baseProps} turnPhase="discard" isHumanTurn turnTimer={14000} turnTimeout={20000} />,
+    );
+    expect(screen.getByTestId('kong-selector')).toBeInTheDocument();
+
+    // Turn expires / moves away from human discard turn
+    rerender(
+      <ActionBar {...baseProps} turnPhase="claim" isHumanTurn={false} turnTimer={0} turnTimeout={20000} />,
+    );
+
+    // Later human discard turn starts — normal action buttons show, not the stale chooser
+    rerender(
+      <ActionBar {...baseProps} turnPhase="discard" isHumanTurn turnTimer={20000} turnTimeout={20000} />,
+    );
+    expect(screen.queryByTestId('kong-selector')).toBeNull();
+    expect(screen.getByTestId('discard-tile-button')).toBeInTheDocument();
+  });
 });

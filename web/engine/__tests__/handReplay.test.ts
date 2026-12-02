@@ -69,4 +69,44 @@ describe('buildVisualReplay', () => {
     expect(buildVisualReplay({ ...state, actionLog: undefined }, 'human-player')).toBeNull();
     expect(buildVisualReplay({ ...state, seed: undefined }, 'human-player')).toBeNull();
   });
+
+  it('preserves absent actionLog on resumed legacy states instead of building a partial suffix', () => {
+    const state = initializeGame({
+      playerNames: ['You', 'A', 'B', 'C'],
+      aiPlayers: [{ index: 1, difficulty: 'easy' }, { index: 2, difficulty: 'easy' }, { index: 3, difficulty: 'easy' }],
+      humanPlayerId: 'human-player',
+      seed: 'legacy-suffix-check',
+    });
+
+    const legacyState = { ...state, actionLog: undefined };
+    const afterDraw = applyAction(legacyState, 'human-player', { type: 'DRAW' });
+    expect(afterDraw).not.toBeNull();
+    expect(afterDraw!.actionLog).toBeUndefined();
+    expect(buildVisualReplay(afterDraw!, 'human-player')).toBeNull();
+  });
+
+  it('returns null instead of a truncated prefix when an action cannot be reconstructed', () => {
+    const state = initializeGame({
+      playerNames: ['You', 'A', 'B', 'C'],
+      aiPlayers: [{ index: 1, difficulty: 'easy' }, { index: 2, difficulty: 'easy' }, { index: 3, difficulty: 'easy' }],
+      humanPlayerId: 'human-player',
+      seed: 'corrupt-log-check',
+    });
+
+    const afterDraw = applyAction(state, 'human-player', { type: 'DRAW' })!;
+    const afterDiscard = applyAction(afterDraw, 'human-player', {
+      type: 'DISCARD',
+      tile: afterDraw.players[0].hand[0],
+    })!;
+
+    const corrupted = {
+      ...afterDiscard,
+      actionLog: [
+        ...(afterDiscard.actionLog ?? []),
+        { playerId: 'ai_1', type: 'DISCARD' as const, tileId: 'nonexistent_tile_id' },
+      ],
+    };
+
+    expect(buildVisualReplay(corrupted, 'human-player')).toBeNull();
+  });
 });

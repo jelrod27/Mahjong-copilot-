@@ -6,27 +6,30 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { GameState, GamePhase, ClaimType } from '@/models/GameState';
 import { MatchState, GameMode } from '@/models/MatchState';
-import { Tile, TileType, TileFactory, tilesMatch } from '@/models/Tile';
+import { Tile, tilesMatch } from '@/models/Tile';
 import { applyAction, buildWinScoringContext, getLegalClaims, canDeclareSelfDrawnWin, scoreSelfDrawnHand, canActInClaimWindow } from '@/engine/turnManager';
 import { advanceMatch, startNextHand } from '@/engine/matchManager';
 import { getBestClaimSubmission } from '@/engine/claiming';
-import { isWinningHand, canPlayerWin } from '@/engine/winDetection';
-import { calculateScore, LIMIT_FAN } from '@/engine/scoring';
-import { AvailableClaim, ScoringResult, TileClassification, DEFAULT_MIN_FAAN } from '@/engine/types';
-import { calculatePayment } from '@/engine/scoring';
-import { getTutorAdvice } from '@/engine/tutor';
-import { computeHeatOverlays, type TileHeatOverlay } from '@/engine/shantenHeat';
+import { canPlayerWin } from '@/engine/winDetection';
+import { calculateScore, calculatePayment, LIMIT_FAN } from '@/engine/scoring';
+import { AvailableClaim, ScoringResult, DEFAULT_MIN_FAAN } from '@/engine/types';
+import type { TileHeatOverlay } from '@/engine/shantenHeat';
 import type { DisplayMode, GameSpeed } from '@/store/actions/settingsActions';
-import { projectFaan, FaanProjection } from '@/engine/faanProjection';
+import type { FaanProjection } from '@/engine/faanProjection';
 import soundManager from '@/lib/soundManager';
-import { speakTile, TileVoiceLanguage } from '@/lib/tileVoice';
-import { saveGame, loadGame, clearSavedGame, type MatchSaveSlot } from '@/lib/matchStorage';
+import type { TileVoiceLanguage } from '@/lib/tileVoice';
+import { loadGame, clearSavedGame, type MatchSaveSlot } from '@/lib/matchStorage';
+import { useMatchPersistence } from './useMatchPersistence';
+import { useLearningAids } from './useLearningAids';
+import { useTileVoiceCallouts } from './useTileVoiceCallouts';
+import { useHumanTurnTimers } from './useHumanTurnTimers';
 import { dailySeed } from '@/lib/dailyHand';
 import { NpcRosterMode } from '@/lib/rosterRotation';
 import { RosterId } from '@/lib/cosmetics';
 import * as Sentry from '@sentry/nextjs';
 import { startAiTurn } from './aiTurnRunner';
 import { launchDailyMatch, launchParlourMatch, launchStandardMatch } from './matchLaunch';
+import type { KongOption } from './KongSelector';
 
 const HUMAN_ID = 'human-player';
 
@@ -76,7 +79,6 @@ export function resolveAiDelays(
 const CLAIM_TIMEOUT_STANDARD = 10000;
 const CLAIM_TIMEOUT_TRAINING = 20000;
 const DEBOUNCE_MS = 200;
-const TURN_TIMER_TICK_MS = 100;
 
 export type TablePreset = 'standard' | 'training';
 
@@ -122,7 +124,9 @@ export interface GameController {
   /** Sort the human hand by suit and number (animated via FLIP in PlayerHand). */
   sortHand: () => void;
   /** Returns true when the kong was accepted, false when rejected. */
-  declareKong: () => boolean;
+  declareKong: (tile?: Tile) => boolean;
+  /** All legal self-kong choices on the human's discard turn (concealed + add-to-pung). */
+  kongOptions: KongOption[];
   /** Returns true when the win was accepted, false when rejected. */
   declareWin: () => boolean;
   /** Returns true when the claim was accepted, false when the engine rejected it. */
@@ -157,6 +161,43 @@ export interface WinShortfall {
   minFaan: number;
 }
 
+function computeSelfKongOptions(game: GameState | null, humanIndex: number): KongOption[] {
+  if (!game || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
+    return [];
+  }
+  const player = game.players[humanIndex];
+  if (!player) return [];
+
+  const options: KongOption[] = [];
+  const counts = new Map<string, Tile[]>();
+  for (const t of player.hand) {
+    const key = `${t.suit}_${t.number ?? t.wind ?? t.dragon}`;
+    const arr = counts.get(key) || [];
+    arr.push(t);
+    counts.set(key, arr);
+  }
+  for (const tiles of counts.values()) {
+    if (tiles.length === 4) {
+      options.push({ kind: 'concealed', tile: tiles[0], tiles });
+    }
+  }
+
+  for (const meld of player.melds) {
+    if (meld.type === 'pung' && meld.tiles.length > 0) {
+      const match = player.hand.find(t => tilesMatch(t, meld.tiles[0]));
+      if (match) {
+        options.push({
+          kind: 'addToPung',
+          tile: match,
+          tiles: [...meld.tiles, match],
+        });
+      }
+    }
+  }
+
+  return options;
+}
+
 export default function useGameController(
   initialDifficulty: 'easy' | 'medium' | 'hard',
   initialMode: GameMode = 'quick',
@@ -180,9 +221,6 @@ export default function useGameController(
   const [game, setGame] = useState<GameState | null>(null);
   const [match, setMatch] = useState<MatchState | null>(null);
   const [selectedTileId, setSelectedTileId] = useState<string | undefined>();
-  const [suggestedTileId, setSuggestedTileId] = useState<string | undefined>();
-  const [tutorAdvice, setTutorAdvice] = useState<TutorAdvice | null>(null);
-  const [tenpaiStatus, setTenpaiStatus] = useState<TenpaiStatus | null>(null);
   const [claimOptions, setClaimOptions] = useState<AvailableClaim[]>([]);
   // Mirrors claimOptions for the claim countdown below — read from a ref
   // (not React state) so a tick that fires within the same macrotask as a
@@ -199,17 +237,7 @@ export default function useGameController(
     claimTimerRef.current = value;
     setClaimTimer(value);
   }, []);
-  const [turnTimer, setTurnTimer] = useState(0);
-  const turnTimerRef = useRef(0);
-  const updateTurnTimer = useCallback((value: number) => {
-    turnTimerRef.current = value;
-    setTurnTimer(value);
-  }, []);
-  const [turnTimeout, setTurnTimeout] = useState(0);
   const [scoringResult, setScoringResult] = useState<ScoringResult | null>(null);
-  const [tileClassifications, setTileClassifications] = useState<Map<string, 'green' | 'orange' | 'red'>>(new Map());
-  const [heatOverlays, setHeatOverlays] = useState<Map<string, TileHeatOverlay>>(new Map());
-  const [faanProjection, setFaanProjection] = useState<FaanProjection | null>(null);
   const gameRef = useRef<GameState | null>(null);
   const matchRef = useRef<MatchState | null>(null);
   const processingRef = useRef(false);
@@ -230,29 +258,40 @@ export default function useGameController(
   useEffect(() => { matchRef.current = match; }, [match]);
   useEffect(() => { selectedTileIdRef.current = selectedTileId; }, [selectedTileId]);
 
-  // Debounces the discard voice-over. Declared here rather than beside its
-  // effect because `resetHandState` below clears it at the hand boundary.
-  const lastSpokenDiscardIdRef = useRef<string | undefined>(undefined);
+  const foundHumanIndex = game ? game.players.findIndex(p => p.id === HUMAN_ID) : -1;
+  const humanIndex = foundHumanIndex >= 0 ? foundHumanIndex : 0;
+
+  const {
+    suggestedTileId,
+    tutorAdvice,
+    tenpaiStatus,
+    tileClassifications,
+    heatOverlays,
+    faanProjection,
+    clearAdvice,
+    resetLearningAids,
+  } = useLearningAids({
+    game,
+    humanIndex,
+    claimOptions,
+    showTutor,
+    displayMode,
+    liveFaanMeter,
+    difficulty,
+  });
+
+  const { resetVoiceCallouts } = useTileVoiceCallouts(game, tileVoice, HUMAN_ID);
 
   const resetHandState = useCallback(() => {
     setSelectedTileId(undefined);
-    setSuggestedTileId(undefined);
-    setTutorAdvice(null);
-    setTenpaiStatus(null);
+    resetLearningAids();
     updateClaimOptions([]);
     updateClaimTimer(0);
     setScoringResult(null);
-    setTileClassifications(new Map());
-    setHeatOverlays(new Map());
-    setFaanProjection(null);
     processingRef.current = false;
     humanDiscardInFlightRef.current = false;
-    // Tile ids repeat across hands — `TileFactory.getAllTiles` regenerates the
-    // same `dot_7_3` strings every deal — so a stale id here would silently
-    // swallow the new hand's first discard if it happened to match the last
-    // one spoken, with no way for the player to recover the callout.
-    lastSpokenDiscardIdRef.current = undefined;
-  }, [updateClaimTimer, updateClaimOptions]);
+    resetVoiceCallouts();
+  }, [resetLearningAids, resetVoiceCallouts, updateClaimTimer, updateClaimOptions]);
 
   const startNewGame = useCallback((newDifficulty: 'easy' | 'medium' | 'hard', newMode?: GameMode) => {
     if (dailyMode) {
@@ -343,13 +382,7 @@ export default function useGameController(
   }, [initialDifficulty, initialMode, startNewGame, saveSlot]);
 
   // Neither saving nor finishing this table may change another table's save.
-  useEffect(() => {
-    if (match?.phase === 'finished') {
-      clearSavedGame(saveSlot);
-    } else if (match) {
-      saveGame(match, game, saveSlot);
-    }
-  }, [match, game, saveSlot]);
+  useMatchPersistence(match, game, saveSlot);
 
   const continueToNextHand = useCallback(() => {
     const currentMatch = matchRef.current;
@@ -363,22 +396,6 @@ export default function useGameController(
 
   const { draw: effectiveDrawDelay, discard: effectiveDiscardDelay } =
     resolveAiDelays(difficulty, gameSpeed);
-  // `findIndex` reports a miss as -1, which `??` does not catch — it fires only
-  // on null/undefined — so this used to leave `humanIndex` at -1 and throw a
-  // bare TypeError on the next `game.players[humanIndex].hand`.
-  //
-  // Falling back to seat 0 would be worse than the crash, not better: seat 0
-  // would be an AI, and the player would be shown its concealed hand and be
-  // able to discard, claim and pass on its behalf. `projectScene` refuses the
-  // identical condition for the identical reason ("Silently falling back to
-  // seat 0 would show one player another's hand, so this fails loudly
-  // instead"), and the two guards should not disagree. `GameErrorBoundary`
-  // catches this and shows a real message rather than a white screen.
-  const foundHumanIndex = game ? game.players.findIndex(p => p.id === HUMAN_ID) : -1;
-  if (game && foundHumanIndex === -1) {
-    throw new Error(`useGameController: no seat for "${HUMAN_ID}" in this game`);
-  }
-  const humanIndex = foundHumanIndex >= 0 ? foundHumanIndex : 0;
   const isHumanTurn = game?.currentPlayerIndex === humanIndex;
   const isGameOver = game?.phase === GamePhase.FINISHED;
   const isMatchOver = match?.phase === 'finished';
@@ -455,43 +472,19 @@ export default function useGameController(
     return true;
   }, [selectedTileId, humanIndex, doAction]);
 
-  const declareKong = useCallback((): boolean => {
+  const declareKong = useCallback((chosenTile?: Tile): boolean => {
     const current = gameRef.current;
-    if (!current || current.turnPhase !== 'discard' || current.currentPlayerIndex !== humanIndex) return false;
-    const hand = current.players[humanIndex].hand;
+    const options = computeSelfKongOptions(current, humanIndex);
+    if (options.length === 0) return false;
 
-    // Check concealed kong (4 of a kind in hand)
-    const counts = new Map<string, Tile[]>();
-    for (const t of hand) {
-      const key = `${t.suit}_${t.number ?? t.wind ?? t.dragon}`;
-      const arr = counts.get(key) || [];
-      arr.push(t);
-      counts.set(key, arr);
-    }
-    const entries = Array.from(counts.values());
-    for (const tiles of entries) {
-      if (tiles.length === 4) {
-        const next = doAction(HUMAN_ID, { type: 'DECLARE_KONG', tile: tiles[0] });
-        if (next) soundManager.play('kong');
-        return !!next;
-      }
-    }
+    const target = chosenTile
+      ? options.find(opt => tilesMatch(opt.tile, chosenTile))?.tile
+      : options[0]?.tile;
+    if (!target) return false;
 
-    // Check add-to-pung (1 matching tile in hand + existing exposed pung)
-    const melds = current.players[humanIndex].melds;
-    for (const meld of melds) {
-      if (meld.type === 'pung') {
-        const match = hand.find(t => tilesMatch(t, meld.tiles[0]));
-        if (match) {
-          const next = doAction(HUMAN_ID, { type: 'DECLARE_KONG', tile: match });
-          if (next) soundManager.play('kong');
-          return !!next;
-        }
-      }
-    }
-    // No legal kong found — the button should not have been live, so this
-    // is a rejection from the player's point of view.
-    return false;
+    const next = doAction(HUMAN_ID, { type: 'DECLARE_KONG', tile: target });
+    if (next) soundManager.play('kong');
+    return !!next;
   }, [humanIndex, doAction]);
 
   const declareWin = useCallback((): boolean => {
@@ -514,12 +507,11 @@ export default function useGameController(
     if (next) {
       updateClaimOptions([]);
       updateClaimTimer(0);
-      setTutorAdvice(null);
-      setSuggestedTileId(undefined);
+      clearAdvice();
       soundManager.play(claimType === 'win' ? 'win' : 'claim');
     }
     return !!next;
-  }, [doAction, updateClaimTimer, updateClaimOptions]);
+  }, [doAction, updateClaimTimer, updateClaimOptions, clearAdvice]);
 
   const claimBest = useCallback((): boolean => {
     const current = gameRef.current;
@@ -533,36 +525,33 @@ export default function useGameController(
     if (next) {
       updateClaimOptions([]);
       updateClaimTimer(0);
-      setTutorAdvice(null);
-      setSuggestedTileId(undefined);
+      clearAdvice();
       soundManager.play(best.claimType === 'win' ? 'win' : 'claim');
     }
     return !!next;
-  }, [doAction, humanIndex, updateClaimTimer, updateClaimOptions]);
+  }, [doAction, humanIndex, updateClaimTimer, updateClaimOptions, clearAdvice]);
 
   const submitChow = useCallback((tilesFromHand: Tile[]): boolean => {
     const next = doAction(HUMAN_ID, { type: 'CLAIM', claimType: 'chow' as ClaimType, tilesFromHand });
     if (next) {
       updateClaimOptions([]);
       updateClaimTimer(0);
-      setTutorAdvice(null);
-      setSuggestedTileId(undefined);
+      clearAdvice();
       soundManager.play('claim');
     }
     return !!next;
-  }, [doAction, updateClaimTimer, updateClaimOptions]);
+  }, [doAction, updateClaimTimer, updateClaimOptions, clearAdvice]);
 
   const pass = useCallback((): boolean => {
     const next = doAction(HUMAN_ID, { type: 'PASS' });
     if (next) {
       updateClaimOptions([]);
       updateClaimTimer(0);
-      setTutorAdvice(null);
-      setSuggestedTileId(undefined);
+      clearAdvice();
       soundManager.play('pass');
     }
     return !!next;
-  }, [doAction, updateClaimTimer, updateClaimOptions]);
+  }, [doAction, updateClaimTimer, updateClaimOptions, clearAdvice]);
 
   // Same effect as pass(), but bypasses the human double-tap debounce. Used
   // only by the claim countdown's expiry retry below: a timer firing is not
@@ -574,36 +563,16 @@ export default function useGameController(
     if (next) {
       updateClaimOptions([]);
       updateClaimTimer(0);
-      setTutorAdvice(null);
-      setSuggestedTileId(undefined);
+      clearAdvice();
       soundManager.play('pass');
     }
     return !!next;
-  }, [doAction, updateClaimTimer, updateClaimOptions]);
+  }, [doAction, updateClaimTimer, updateClaimOptions, clearAdvice]);
 
   // === Computed state ===
 
-  const canDeclareKong = (() => {
-    if (!game || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) return false;
-    const hand = game.players[humanIndex].hand;
-    const counts = new Map<string, number>();
-    for (const t of hand) {
-      const key = `${t.suit}_${t.number ?? t.wind ?? t.dragon}`;
-      counts.set(key, (counts.get(key) || 0) + 1);
-    }
-    const vals = Array.from(counts.values());
-    for (const c of vals) {
-      if (c === 4) return true;
-    }
-    // Check add-to-pung
-    const melds = game.players[humanIndex].melds;
-    for (const meld of melds) {
-      if (meld.type === 'pung') {
-        if (hand.some(t => tilesMatch(t, meld.tiles[0]))) return true;
-      }
-    }
-    return false;
-  })();
+  const kongOptions = computeSelfKongOptions(game, humanIndex);
+  const canDeclareKong = kongOptions.length > 0;
 
   // Delegate to the engine's authoritative self-draw gate (winning shape +
   // drawn tile in hand + minimum faan) rather than a bare structural check —
@@ -625,282 +594,17 @@ export default function useGameController(
     return { currentFaan: result.totalFan, minFaan: game.minFaan ?? DEFAULT_MIN_FAAN };
   })();
 
-  // === Display overlay hook ===
-  // Modes: tutor (beginner advice), shantenHeat (per-discard heatmap), off (none).
-  // Tutor mode is also gated on `showTutor` for backward compatibility and the in-game HUD toggle.
-  useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) {
-      // Overlay state is cleared imperatively by the action handlers above (see
-      // claim/discard) so stale advice vanishes the instant a move lands. That
-      // makes these four values owned by more than this derivation, so they
-      // cannot become a useMemo without losing the immediate clear.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setTutorAdvice(null);
-      setSuggestedTileId(undefined);
-      setTileClassifications(new Map());
-      setHeatOverlays(new Map());
-      return;
-    }
-
-    const isHumanDiscardTurn = game.turnPhase === 'discard' && game.currentPlayerIndex === humanIndex;
-    const isClaimPhase = game.turnPhase === 'claim' && claimOptions.length > 0;
-
-    if (displayMode === 'shantenHeat') {
-      setTutorAdvice(null);
-      setSuggestedTileId(undefined);
-      setTileClassifications(new Map());
-
-      if (isHumanDiscardTurn) {
-        const player = game.players[humanIndex];
-        setHeatOverlays(computeHeatOverlays(player.hand, player.melds));
-      } else {
-        setHeatOverlays(new Map());
-      }
-      return;
-    }
-
-    setHeatOverlays(new Map());
-
-    if (displayMode !== 'tutor' || !showTutor) {
-      setTutorAdvice(null);
-      setSuggestedTileId(undefined);
-      setTileClassifications(new Map());
-      return;
-    }
-
-    if (isHumanDiscardTurn || isClaimPhase) {
-      const advice = getTutorAdvice(game, humanIndex, claimOptions);
-      setTutorAdvice(advice);
-      setSuggestedTileId(advice?.suggestedTileId);
-      if (advice?.tileClassifications) {
-        const map = new Map<string, 'green' | 'orange' | 'red'>();
-        for (const tc of advice.tileClassifications) {
-          if (tc.color !== 'neutral') map.set(tc.tileId, tc.color);
-        }
-        setTileClassifications(map);
-      } else {
-        setTileClassifications(new Map());
-      }
-    } else {
-      setTutorAdvice(null);
-      setSuggestedTileId(undefined);
-      setTileClassifications(new Map());
-    }
-  }, [game?.turnPhase, game?.currentPlayerIndex, game?.phase, claimOptions, showTutor, displayMode, humanIndex]);
-
-  // === Voice callouts on discard ===
-  // When a tile is discarded (by any player), optionally speak it in the
-  // user's chosen language and emit a subtitle so learners see Chinese +
-  // English side by side. `lastDiscardedTile.id` debounces duplicate fires.
-  useEffect(() => {
-    if (tileVoice === 'off' || !game) return;
-    const tile = game.lastDiscardedTile;
-    const discarderId = game.lastDiscardedBy;
-    if (!tile || !discarderId) return;
-    if (lastSpokenDiscardIdRef.current === tile.id) return;
-    lastSpokenDiscardIdRef.current = tile.id;
-    const discarder = game.players.find(p => p.id === discarderId);
-    const speakerLabel = discarder
-      ? (discarder.id === HUMAN_ID ? 'You discarded' : `${discarder.name} discarded`)
-      : undefined;
-    speakTile(tile, tileVoice, speakerLabel);
-  }, [game?.lastDiscardedTile?.id, game?.lastDiscardedBy, tileVoice]);
-
-  // === Live faan projection ===
-  // Recomputes whenever the human's visible hand changes. Gated on the
-  // user-controlled `liveFaanMeter` setting (default on) so learners can
-  // see which scoring patterns they're building toward in real time.
-  //
-  // Dep array keys on stable signatures of the human's tiles/melds/flowers
-  // rather than `game.players` — otherwise the effect fires on every
-  // opponent draw/discard/claim/kong and recomputes identical projections.
-  // projectFaan iterates all 34 tile prototypes with canPlayerWin when
-  // tenpai, so this matters for perf.
-  const humanPlayerForFaan = game?.players[humanIndex];
-  const faanHandSig = humanPlayerForFaan?.hand.map(t => t.id).join(',') ?? '';
-  const faanMeldSig = humanPlayerForFaan?.melds
-    .map(m => `${m.type}:${m.tiles.map(t => t.id).join('.')}`)
-    .join('|') ?? '';
-  const faanFlowerSig = humanPlayerForFaan?.flowers.map(t => t.id).join(',') ?? '';
-  useEffect(() => {
-    if (!liveFaanMeter || !game || game.phase !== GamePhase.PLAYING) {
-      // Same ownership as the tutor overlay: resetHandState clears the
-      // projection directly, so this cannot collapse into a derived value.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setFaanProjection(null);
-      return;
-    }
-    const humanPlayer = game.players[humanIndex];
-    if (!humanPlayer) {
-      setFaanProjection(null);
-      return;
-    }
-    try {
-      const projection = projectFaan(
-        humanPlayer.hand,
-        humanPlayer.melds,
-        humanPlayer.seatWind,
-        game.prevailingWind,
-        humanPlayer.flowers,
-      );
-      setFaanProjection(projection);
-    } catch (err) {
-      // Projection is a learning aid — never block the game on a compute error.
-      // In dev, surface the failure so a regression in shanten/pattern detection
-      // doesn't silently ship.
-      if (process.env.NODE_ENV !== 'production') {
-        console.warn('[faanProjection] compute failed', err);
-      }
-      setFaanProjection(null);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- signatures below capture all inputs
-  }, [faanHandSig, faanMeldSig, faanFlowerSig, game?.phase, game?.prevailingWind, humanIndex, liveFaanMeter]);
-
-  // === Persistent tenpai badge (easy mode, all phases) ===
-  useEffect(() => {
-    if (difficulty !== 'easy' || !game || game.phase !== GamePhase.PLAYING) {
-      // Same ownership as above; resetHandState clears tenpai status directly.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setTenpaiStatus(null);
-      return;
-    }
-
-    const humanPlayer = game.players[humanIndex];
-    if (!humanPlayer) { setTenpaiStatus(null); return; }
-
-    // Quick shanten check: compute if hand is tenpai
-    // We check if removing any one tile makes the rest a winning hand
-    const hand = humanPlayer.hand;
-    const melds = humanPlayer.melds;
-    const waits: string[] = [];
-    // A hand is tenpai if it's one tile away from winning
-    // For full combined hand+melds check
-    if (canPlayerWin(hand, melds)) {
-      setTenpaiStatus({ isTenpai: true, waits: ['Already winning!'] });
-      return;
-    }
-
-    // Check which tiles, when added, make a winning hand
-    // Use a set of tile keys we've already tested to avoid duplicates
-    const tested = new Set<string>();
-    const allTiles: Tile[] = TileFactory.getAllTiles();
-
-    for (const tile of allTiles) {
-      const key = `${tile.suit}_${tile.number ?? tile.wind ?? tile.dragon}`;
-      if (tested.has(key)) continue;
-      tested.add(key);
-
-      if (canPlayerWin([...hand, tile], melds)) {
-        waits.push(tile.nameEnglish);
-      }
-    }
-
-    setTenpaiStatus(waits.length > 0 ? { isTenpai: true, waits } : null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- hand/meld signatures capture the inputs;
-    // keying on game.players would re-run this 34-prototype scan on every opponent action
-  }, [faanHandSig, faanMeldSig, game?.phase, difficulty, humanIndex]);
-
-  // === Auto-draw for human ===
-  useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) return;
-    if (game.currentPlayerIndex !== humanIndex) return;
-    if (game.turnPhase !== 'draw') return;
-
-    const timer = setTimeout(() => {
-      doAction(HUMAN_ID, { type: 'DRAW' });
-      soundManager.play('tileDraw');
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex, doAction]);
-
-  // === Discard timeout — auto-discard if human takes too long ===
-  useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) return;
-    if (game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) return;
-
-    // Release any stale mutex when a fresh discard phase begins (next hand, new turn).
-    humanDiscardInFlightRef.current = false;
-
-    const timer = setTimeout(() => {
-      // Bug #7: mutex against manual discardSelected() — whichever fires first wins.
-      if (humanDiscardInFlightRef.current) return;
-      const current = gameRef.current;
-      if (!current || current.turnPhase !== 'discard' || current.currentPlayerIndex !== humanIndex) return;
-      const hand = current.players[humanIndex].hand;
-      // Auto-discard the player's selection, then the last drawn tile, then
-      // fall back to the last tile in hand. Read the selection from a ref
-      // (not the effect deps) so re-selecting a tile never restarts this timer.
-      const selectedTileId = selectedTileIdRef.current;
-      const selected = selectedTileId
-        ? hand.find(t => t.id === selectedTileId)
-        : undefined;
-      const autoTile =
-        selected ??
-        (current.lastDrawnTile
-          ? hand.find(t => t.id === current.lastDrawnTile?.id)
-          : undefined) ??
-        hand[hand.length - 1];
-      if (autoTile) {
-        humanDiscardInFlightRef.current = true;
-        const next = doAction(HUMAN_ID, { type: 'DISCARD', tile: autoTile });
-        if (!next) {
-          humanDiscardInFlightRef.current = false;
-          return;
-        }
-        soundManager.play('tilePlace');
-        setSelectedTileId(undefined);
-      }
-    }, (game.turnTimeLimit ?? 20) * 1000);
-    return () => clearTimeout(timer);
-  }, [game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex, doAction]);
-
-  // === Turn timer reset — (re)arm the discard countdown when a fresh human
-  // discard phase begins; clear it once the phase moves on. ===
-  useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) {
-      // Arms and disarms a wall-clock countdown. A timer is external state, not
-      // something render can express.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      updateTurnTimer(0);
-      setTurnTimeout(0);
-      return;
-    }
-    if (game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
-      updateTurnTimer(0);
-      setTurnTimeout(0);
-      return;
-    }
-    const total = (game.turnTimeLimit ?? 20) * 1000;
-    setTurnTimeout(total);
-    updateTurnTimer(total);
-  }, [game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex]);
-
-  // === Turn countdown tick — ticks turnTimer down every 100ms and plays a
-  // warning sound once it crosses the 5s mark. Mirrors the claim countdown. ===
-  useEffect(() => {
-    if (turnTimer <= 0) return;
-    if (!game || game.phase !== GamePhase.PLAYING || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
-      // Stops the countdown when the phase moves on mid-tick; the interval that
-      // drives it lives in this effect.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (turnTimer !== 0) updateTurnTimer(0);
-      return;
-    }
-    const interval = setInterval(() => {
-      const live = gameRef.current;
-      if (!live || live.phase !== GamePhase.PLAYING || live.turnPhase !== 'discard' || live.currentPlayerIndex !== humanIndex) {
-        updateTurnTimer(0);
-        return;
-      }
-      const prev = turnTimerRef.current;
-      const next = Math.max(0, prev - TURN_TIMER_TICK_MS);
-      updateTurnTimer(next);
-      if (next <= 5000 && prev > 5000) {
-        soundManager.play('turnAlert');
-      }
-    }, TURN_TIMER_TICK_MS);
-    return () => clearInterval(interval);
-  }, [turnTimer > 0, game?.phase, game?.turnPhase, game?.currentPlayerIndex, humanIndex]);
+  const clearSelectedTile = useCallback(() => setSelectedTileId(undefined), []);
+  const { turnTimer, turnTimeout } = useHumanTurnTimers({
+    game,
+    gameRef,
+    humanIndex,
+    humanId: HUMAN_ID,
+    selectedTileIdRef,
+    humanDiscardInFlightRef,
+    doAction,
+    clearSelectedTile,
+  });
 
   // === AI turn processing — single in-flight chain (no draw/discard race) ===
   useEffect(() => {
@@ -1174,6 +878,13 @@ export default function useGameController(
     setMatch(advancedMatch);
   }, [game?.phase, game?.winnerId]);
 
+  // Fail loudly rather than silently falling back to seat 0 (an AI seat) if
+  // HUMAN_ID is ever absent from a game state. Checked after all hooks so
+  // React hook ordering stays unconditional.
+  if (game && foundHumanIndex === -1) {
+    throw new Error(`useGameController: no seat for "${HUMAN_ID}" in this game`);
+  }
+
   return {
     game, match, selectedTileId, suggestedTileId, tutorAdvice, tenpaiStatus,
     tileClassifications, heatOverlays, claimOptions, claimTimer, turnTimer, turnTimeout, isGameOver, isMatchOver,
@@ -1184,6 +895,6 @@ export default function useGameController(
     selectTile, discardSelected, sortHand, declareKong, declareWin,
     submitClaim, submitChow, claimBest, pass, startNewGame, continueToNextHand,
     resumeGame, clearSavedGame: clearSavedGameAndReset,
-    canDeclareKong, canDeclareWin, winShortfall,
+    canDeclareKong, kongOptions, canDeclareWin, winShortfall,
   };
 }

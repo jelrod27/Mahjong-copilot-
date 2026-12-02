@@ -7,12 +7,15 @@ import { AvailableClaim } from '@/engine/types';
 import { getBestClaimSubmission } from '@/engine/claiming';
 import type { WinShortfall } from './useGameController';
 import ChowSelector from './ChowSelector';
+import KongSelector, { type KongOption } from './KongSelector';
 import TurnTimer from './TurnTimer';
 import soundManager from '@/lib/soundManager';
 
 interface ActionBarProps {
   canDiscard: boolean;
   canDeclareKong: boolean;
+  /** Available self-kong choices; when > 1, clicking Kong opens an inline chooser. */
+  kongOptions?: KongOption[];
   canDeclareWin: boolean;
   /** Set when a complete hand is below the table's faan minimum — explains why there's no Mahjong button. */
   winShortfall?: WinShortfall | null;
@@ -22,7 +25,7 @@ interface ActionBarProps {
   selectedTileName?: string;
   /** Returns true when the discard was accepted, false when rejected. */
   onDiscard: () => boolean;
-  onKong: () => boolean;
+  onKong: (tile?: Tile) => boolean;
   onWin: () => boolean;
   /** Returns true when the claim was accepted, false when rejected. */
   onClaimBest: () => boolean;
@@ -81,6 +84,7 @@ const PASS_HINT =
 export default function ActionBar({
   canDiscard,
   canDeclareKong,
+  kongOptions = [],
   canDeclareWin,
   winShortfall,
   hasClaimOptions,
@@ -102,6 +106,18 @@ export default function ActionBar({
   turnTimeout = 0,
 }: ActionBarProps) {
   const [shakingButton, setShakingButton] = useState<ShakeTarget>(null);
+  const [pickingKong, setPickingKong] = useState(false);
+
+  const isHumanDiscardTurn = turnPhase === 'discard' && isHumanTurn;
+  const [prevHumanDiscardTurn, setPrevHumanDiscardTurn] = useState(isHumanDiscardTurn);
+  if (isHumanDiscardTurn !== prevHumanDiscardTurn) {
+    setPrevHumanDiscardTurn(isHumanDiscardTurn);
+    if (!isHumanDiscardTurn && pickingKong) {
+      setPickingKong(false);
+    }
+  }
+
+  const showKongPicker = pickingKong && isHumanDiscardTurn && kongOptions.length > 1;
 
   // Rejected actions (debounce, or a claim rotation that hasn't reached the
   // human yet) previously failed silently — no sound, no visual, nothing to
@@ -119,6 +135,22 @@ export default function ActionBar({
   };
 
   if (turnPhase === 'discard' && isHumanTurn) {
+    if (showKongPicker) {
+      return (
+        <div className="space-y-2 py-1">
+          <TurnTimer timeRemaining={turnTimer} totalTime={turnTimeout} />
+          <KongSelector
+            options={kongOptions}
+            onSelect={(tile) => {
+              setPickingKong(false);
+              handleActionResult('kong', onKong(tile));
+            }}
+            onCancel={() => setPickingKong(false)}
+          />
+        </div>
+      );
+    }
+
     const discardAria = selectedTileName
       ? `Discard ${selectedTileName}`
       : 'Discard selected tile';
@@ -162,7 +194,13 @@ export default function ActionBar({
               className={`ds-btn-highlight min-h-[48px] px-5 py-2.5 font-display text-sm font-semibold ${
                 shakingButton === 'kong' ? 'animate-screen-shake' : ''
               }`}
-              onClick={() => handleActionResult('kong', onKong())}
+              onClick={() => {
+                if (kongOptions.length > 1) {
+                  setPickingKong(true);
+                  return;
+                }
+                handleActionResult('kong', onKong(kongOptions[0]?.tile));
+              }}
             >
               Kong
             </button>

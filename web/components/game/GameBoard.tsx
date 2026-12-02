@@ -26,6 +26,7 @@ import TileFlightLayer from './TileFlightLayer';
 import { ArrowDownUp } from 'lucide-react';
 import { TutorAdvice } from '@/engine/types';
 import { TenpaiStatus, WinShortfall } from './useGameController';
+import type { KongOption } from './KongSelector';
 import { FaanProjection } from '@/engine/faanProjection';
 import type { TileHeatOverlay } from '@/engine/shantenHeat';
 // PROTOTYPE — remove with the prototype directory
@@ -64,7 +65,7 @@ interface GameBoardProps {
   /** Returns true when the discard was accepted, false when rejected. */
   onDiscard: () => boolean;
   /** Returns true when accepted, false when rejected (drives the shake cue). */
-  onKong: () => boolean;
+  onKong: (tile?: Tile) => boolean;
   /** Returns true when accepted, false when rejected (drives the shake cue). */
   onWin: () => boolean;
   /** Returns true when the claim was accepted, false when rejected. */
@@ -74,6 +75,7 @@ interface GameBoardProps {
   /** Returns true when the pass was accepted, false when rejected. */
   onPass: () => boolean;
   canDeclareKong?: boolean;
+  kongOptions?: KongOption[];
   canDeclareWin?: boolean;
   winShortfall?: WinShortfall | null;
   hasClaimOptions?: boolean;
@@ -90,7 +92,7 @@ export default function GameBoard({
   gameState, match, humanPlayerId, selectedTileId, suggestedTileId, tutorAdvice,
   tenpaiStatus, tileClassifications, heatOverlays, faanProjection,
   onTileSelect, onSortHand, onDiscard, onKong, onWin, onClaimBest, onSubmitChow, onPass,
-  canDeclareKong: canKongProp, canDeclareWin: canWinProp, winShortfall,
+  canDeclareKong: canKongProp, kongOptions = [], canDeclareWin: canWinProp, winShortfall,
   hasClaimOptions: hasClaimsProp, claimOptions = [], claimTimer,
   claimTimeoutMs = 10000, turnTimer, turnTimeoutMs = 0, npcSeatsOverride,
 }: GameBoardProps) {
@@ -246,6 +248,7 @@ export default function GameBoard({
           players={gameState.players}
           turnPhase={gameState.turnPhase}
           handNumber={match?.handNumber}
+          matchMode={match?.mode}
           playerScores={match?.playerScores}
           compact
         />
@@ -500,6 +503,7 @@ export default function GameBoard({
         <ActionBar
           canDiscard={canDiscard}
           canDeclareKong={canDeclareKong}
+          kongOptions={kongOptions}
           canDeclareWin={canDeclareWin}
           winShortfall={winShortfall}
           hasClaimOptions={hasClaimOptions}

@@ -74,7 +74,7 @@ describe('ActionBar discard state', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: /discard selected tile/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^discard choose a tile first$/i })).toBeDisabled();
     expect(screen.getByText(/select one tile from your hand/i)).toBeInTheDocument();
   });
 });

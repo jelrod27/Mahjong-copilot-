@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { getSeatWinds } from '@/engine/matchManager';
 import { getAIDecision, getAIClaimDecision } from '@/engine/ai';
 import { redactFor } from '@/engine/redaction';
@@ -99,6 +99,7 @@ function deal(room: Room, now: number) {
   // A Club Cup lasts exactly four hands, each seat deals once.
   const dealerIndex = room.cup?.completed ?? 0;
   room.game = initializeGame({
+    seed: 'room-v1:' + Buffer.from(Array.from({ length: 143 }, (_, i) => randomInt(144 - i))).toString('hex'),
     dealerIndex, seatWinds: getSeatWinds(dealerIndex, 4),
     playerNames: room.guests.map((g, i) => g && !g.waiting ? g.name : NPC_NAMES[i]),
     aiPlayers, seatIds: SEAT_IDS, humanPlayerId: SEAT_IDS[0], minFaan: 0,

@@ -86,3 +86,19 @@ export function randomSeed(): string {
   crypto.getRandomValues(buf);
   return `${buf[0].toString(36)}-${buf[1].toString(36)}`;
 }
+
+/**
+ * Online deals store all 143 Fisher-Yates choices as the replay seed. They
+ * never pass through the legacy 32-bit hash. Solo deals keep their exact
+ * historical shuffle, including the Daily Hand and in-progress saves.
+ */
+export function wallRng(seed: string): Rng {
+  if (!/^room-v1:[0-9a-f]{286}$/.test(seed)) return createRng(seed);
+  let remaining = 144;
+  return () => {
+    const offset = 8 + (144 - remaining) * 2;
+    const index = parseInt(seed.slice(offset, offset + 2), 16);
+    if (remaining < 2 || index >= remaining) throw new Error('Invalid wall replay');
+    return (index + 0.5) / remaining--;
+  };
+}

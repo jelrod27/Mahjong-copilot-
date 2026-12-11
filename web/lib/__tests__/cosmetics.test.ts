@@ -50,14 +50,15 @@ describe('TILE_PALETTES', () => {
 });
 
 describe('TABLE_FELTS', () => {
-  it('exposes 4 felts including the classic-green default', () => {
+  it('exposes 5 felts including the harbour default', () => {
     expect(Object.keys(TABLE_FELTS).sort()).toEqual([
       'bamboo-mat',
       'casino-black',
       'classic-green',
+      'harbour',
       'tournament-red',
     ]);
-    expect(DEFAULT_TABLE_FELT).toBe('classic-green');
+    expect(DEFAULT_TABLE_FELT).toBe('harbour');
   });
 
   it('every felt has a className that matches its id', () => {
@@ -91,10 +92,10 @@ describe('lookup helpers fall back to defaults on bad input', () => {
     expect(getTilePalette(null).id).toBe('bone-wood');
   });
 
-  it('getTableFelt returns classic-green for unknown id', () => {
-    expect(getTableFelt('not-a-felt' as never).id).toBe('classic-green');
-    expect(getTableFelt(undefined).id).toBe('classic-green');
-    expect(getTableFelt(null).id).toBe('classic-green');
+  it('getTableFelt returns harbour for unknown id', () => {
+    expect(getTableFelt('not-a-felt' as never).id).toBe('harbour');
+    expect(getTableFelt(undefined).id).toBe('harbour');
+    expect(getTableFelt(null).id).toBe('harbour');
   });
 
   it('getRoster returns default for unknown id', () => {

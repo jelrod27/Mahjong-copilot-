@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_SC, Noto_Serif_SC } from "next/font/google";
-import { Analytics } from "@vercel/analytics/react";
+import SiteAnalytics from "@/components/SiteAnalytics";
 import "./globals.css";
 import StoreProvider from "@/store/provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     template: `%s${TITLE_SUFFIX}`,
   },
   description:
-    'Learn Hong Kong Mahjong from scratch — tiles, sets, scoring, and how a hand actually runs — then play a full game solo against AI. Free, no account, works offline.',
+    'Learn Hong Kong Mahjong with a guided hand. Play solo offline or invite friends to a room. Free, no account required.',
   applicationName: SITE_NAME,
   alternates: { canonical: '/' },
   openGraph: {
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
     // complete social card rather than a title-less one.
     title: `${SITE_NAME} — Learn and Play Hong Kong Mahjong`,
     description:
-      'Learn Hong Kong Mahjong from scratch — tiles, sets, scoring, and how a hand actually runs — then play a full game solo against AI.',
+      'Learn Hong Kong Mahjong with a guided hand. Play solo offline or invite friends to a room.',
     siteName: SITE_NAME,
     type: 'website',
     locale: 'en_US',
@@ -70,7 +70,7 @@ export default function RootLayout({
         <StoreProvider>
           <TooltipProvider>
             {children}
-            <Analytics />
+            <SiteAnalytics />
           </TooltipProvider>
         </StoreProvider>
       </body>

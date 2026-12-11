@@ -5,26 +5,26 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --color-background: rgb(13 15 20);
-  --color-foreground: rgb(232 223 208);
-  --color-surface: rgb(30 31 34);
-  --color-elevated: rgb(61 62 61);
-  --color-muted: rgb(32 34 36);
-  --color-muted-foreground: rgb(168 155 140);
-  --color-card: rgb(37 38 40);
+  --color-background: rgb(20 19 43);
+  --color-foreground: rgb(255 248 234);
+  --color-surface: rgb(37 32 68);
+  --color-elevated: rgb(58 48 89);
+  --color-muted: rgb(44 38 75);
+  --color-muted-foreground: rgb(196 187 217);
+  --color-card: rgb(46 39 80);
   --color-card-foreground: rgb(232 223 208);
   --color-popover: rgb(86 85 82);
   --color-popover-foreground: rgb(232 223 208);
   --color-border: rgb(255 248 225 / 0.14);
   --color-input: rgb(60 72 66);
   --color-ring: rgb(201 168 76);
-  --color-accent: rgb(201 168 76);
+  --color-accent: rgb(255 210 98);
   --color-accent-foreground: rgb(26 18 8);
   --color-success: rgb(93 175 106);
   --color-success-foreground: rgb(12 28 16);
-  --color-info: rgb(91 159 168);
+  --color-info: rgb(146 202 255);
   --color-info-foreground: rgb(12 24 28);
-  --color-highlight: rgb(232 197 90);
+  --color-highlight: rgb(255 205 131);
   --color-highlight-foreground: rgb(26 18 8);
   --color-destructive: rgb(199 91 74);
   --color-destructive-foreground: rgb(255 248 240);
@@ -997,6 +997,14 @@
       inset 0 0 0 1px rgb(92 61 46 / 0.55),
       inset 0 0 0 6px rgb(46 30 22 / 0.5),
       inset 0 6px 18px rgb(0 0 0 / 0.35);
+  }
+
+  .felt-harbour {
+    background: radial-gradient(ellipse at center, #383063, #241e46 62%, #15152e);
+  }
+
+  .felt-harbour.game-table-felt::after {
+    box-shadow: inset 0 0 0 2px #b97559, inset 0 0 0 6px #482939, inset 0 4px 20px #08091c;
   }
 
   .felt-classic-green {

@@ -117,7 +117,7 @@ export function getTilePalette(id: TilePaletteId | undefined | null): TilePalett
    Table felts
    ───────────────────────────────────────── */
 
-export type TableFeltId = 'classic-green' | 'tournament-red' | 'casino-black' | 'bamboo-mat';
+export type TableFeltId = 'harbour' | 'classic-green' | 'tournament-red' | 'casino-black' | 'bamboo-mat';
 
 export interface TableFelt {
   id: TableFeltId;
@@ -128,6 +128,12 @@ export interface TableFelt {
 }
 
 export const TABLE_FELTS: Record<TableFeltId, TableFelt> = {
+  harbour: {
+    id: 'harbour',
+    label: 'Harbour at dusk',
+    description: 'Midnight indigo felt with a warm copper rail.',
+    className: 'felt-harbour',
+  },
   'classic-green': {
     id: 'classic-green',
     label: 'Classic Green',
@@ -154,7 +160,7 @@ export const TABLE_FELTS: Record<TableFeltId, TableFelt> = {
   },
 };
 
-export const DEFAULT_TABLE_FELT: TableFeltId = 'classic-green';
+export const DEFAULT_TABLE_FELT: TableFeltId = 'harbour';
 
 export function getTableFelt(id: TableFeltId | undefined | null): TableFelt {
   if (!id || !(id in TABLE_FELTS)) return TABLE_FELTS[DEFAULT_TABLE_FELT];

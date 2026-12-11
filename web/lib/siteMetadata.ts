@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
  * Canonical site identity, used by every route's metadata and by sitemap.ts.
  *
  * Every page previously inherited the root layout's title and description, so
- * a production build served `<title>16 Bit Mahjong</title>` and the same
+ * a production build served `<title>16-Bit Mahjong</title>` and the same
  * description on ~70 URLs with zero canonical tags. Google collapses
  * near-identical pages, which is why 56 lessons of real content were not
  * ranking: they all looked like one page.
@@ -32,7 +32,7 @@ export const SITE_URL = (
   /^https?:\/\//.test(RAW_SITE_URL) ? RAW_SITE_URL : `https://${RAW_SITE_URL}`
 ).replace(/\/+$/, '');
 
-export const SITE_NAME = '16 Bit Mahjong';
+export const SITE_NAME = '16-Bit Mahjong';
 
 /** Appended by Next via the root layout's title.template. */
 export const TITLE_SUFFIX = ` — ${SITE_NAME}`;

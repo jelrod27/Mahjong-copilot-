@@ -18,7 +18,7 @@ import { TOKENS } from '@/lib/designTokens';
 
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
-export const alt = '16 Bit Mahjong — Learn and Play Hong Kong Mahjong';
+export const alt = '16-Bit Mahjong — Learn and Play Hong Kong Mahjong';
 
 export default function OpenGraphImage() {
   // Derived, not typed in: a hardcoded "56 LESSONS" would go stale the next
@@ -42,7 +42,7 @@ export default function OpenGraphImage() {
         }}
       >
         <div style={{ display: 'flex', fontSize: 44, letterSpacing: 10, color: TOKENS.highlight }}>
-          16 BIT
+          16-BIT
         </div>
         <div
           style={{
@@ -63,7 +63,7 @@ export default function OpenGraphImage() {
             color: TOKENS.info,
           }}
         >
-          Learn and play Hong Kong Mahjong
+          Hong Kong Mahjong · Play solo or with friends
         </div>
         <div
           style={{

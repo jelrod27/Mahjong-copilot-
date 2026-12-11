@@ -35,7 +35,7 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
         <header className="lg:hidden flex items-center gap-3 p-3 bg-elevated border-b border-border/20">
           <SidebarTrigger />
           <span className="font-display text-[10px] text-highlight ds-text-glow-strong">
-            16 BIT MAHJONG
+            16-BIT MAHJONG
           </span>
         </header>
 

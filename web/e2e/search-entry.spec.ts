@@ -24,8 +24,15 @@ test('a mobile visitor can look up scores without playing a hand', async ({ page
   await page.goto('/reference');
   await page.getByRole('link', { name: 'Scoring calculator' }).click();
   await page.getByLabel('Final faan').selectOption('0');
-  await expect(page.getByRole('status').filter({ hasText: /Base payment/ })).toContainText('32 points');
+  const discard = page.getByRole('group', { name: 'Win on a discard' });
+  const draw = page.getByRole('group', { name: 'Win on a self-draw' });
+  await expect(discard.locator('strong')).toHaveText('32 points');
+  await expect(discard).toContainText('The discarder pays 16. The other two pay 8 each.');
+  await expect(draw).toContainText('A self-draw earns at least one faan');
   await page.getByLabel('Final faan').selectOption('3');
-  await expect(page.getByRole('status').filter({ hasText: /Base payment/ })).toContainText('384 points');
+  await expect(discard.locator('strong')).toHaveText('256 points');
+  await expect(discard).toContainText('The discarder pays 128. The other two pay 64 each.');
+  await expect(draw.locator('strong')).toHaveText('384 points');
+  await expect(draw).toContainText('All three opponents pay 128 each.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });

@@ -27,13 +27,13 @@ export function PaymentCalculator() {
       <div role="status" className="space-y-3">
         <p>Base payment of <strong>{points(1)}</strong> points</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg bg-background p-4">
-            <h3>Win on a discard</h3>
+          <div role="group" aria-labelledby="discard-title" className="rounded-lg bg-background p-4">
+            <h3 id="discard-title">Win on a discard</h3>
             <strong className="text-title-lg text-highlight">{points(discard.totalMultiplier)} points</strong>
             <p className="text-sm text-muted-foreground">The discarder pays {points(discard.discarderMultiplier)}. The other two pay {points(discard.otherMultiplier)} each.</p>
           </div>
-          <div className="rounded-lg bg-background p-4">
-            <h3>Win on a self-draw</h3>
+          <div role="group" aria-labelledby="draw-title" className="rounded-lg bg-background p-4">
+            <h3 id="draw-title">Win on a self-draw</h3>
             {faan === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">A self-draw earns at least one faan.</p>
             ) : (

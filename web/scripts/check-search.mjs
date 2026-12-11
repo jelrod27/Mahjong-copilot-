@@ -1,8 +1,8 @@
 // Check the built HTML before hydration, including pages that depend on client state.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { get } from 'node:http';
-import { setTimeout as delay } from 'node:timers/promises';
+import { once } from 'node:events';
+import { createServer, get } from 'node:http';
+import next from 'next';
 import { JSDOM } from 'jsdom';
 
 const origin = 'https://16bitmahjong.co';
@@ -81,6 +81,7 @@ async function checkSearch() {
   }
   for (const [path, card] of [
     ['/play/game?daily=1&friend=win-4', 'daily'], ['/multiplayer/game/TEST1234', 'friends'],
+    ['/play/game?daily=1&daily=0', 'daily'], ['/play/game?daily=0&daily=1', 'solo'],
     ['/settings'], ['/progress'],
   ]) {
     const { window } = new JSDOM(await (await read(path)).text());
@@ -114,15 +115,19 @@ async function checkSearch() {
   console.log(`Verified ${paths.length} reachable canonical pages, ${images.size} cards, private exclusions, host redirects and Google ownership file.`);
 }
 
-const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(port)], { stdio: 'inherit' });
+const app = next({ dev: false, hostname: '127.0.0.1', port });
+const server = createServer(app.getRequestHandler());
 try {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    assert.equal(server.exitCode, null, 'Next server stopped');
-    if (await fetch(local + '/robots.txt').catch(() => null)) break;
-    await delay(100);
-  }
+  await app.prepare();
+  server.listen(port, '127.0.0.1');
+  await once(server, 'listening');
   assert.match(await (await read('/robots.txt')).text(), /Sitemap: https:\/\/16bitmahjong\.co\/sitemap\.xml/);
   await checkSearch();
+} catch (error) {
+  // Next installs an uncaught exception handler, so fail CI explicitly.
+  console.error(error);
+  process.exitCode = 1;
 } finally {
-  server.kill();
+  server.close();
+  await app.close();
 }

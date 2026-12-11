@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
-  dailyDateKey, dailySeed, dailyChallenge, challengeLink, sharedOutcome, getDailyState, recordDailyResult, buildShareText,
+  dailyDateKey, dailySeed, finishDailyAttempt, dailyChallenge, challengeLink, sharedOutcome, getDailyState, recordDailyResult, buildShareText,
 } from '../dailyHand';
 
 const KEY = '16bit-mahjong-daily';
@@ -88,6 +88,33 @@ describe('dated challenges', () => {
     for (const date of [null, '2026-06-10', '2026-06-11', '2026-02-31', 'nonsense']) {
       expect(dailyChallenge(date, T0)).toEqual({ date: '2026-06-10', replay: false });
     }
+  });
+
+  it('still shows the attempt when storage rejects a write', () => {
+    const blocked = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => { throw new Error('Full'); });
+    try {
+      const result = { outcome: 'draw', fan: 0, points: 0, scoreChange: 0 } as const;
+      expect(finishDailyAttempt(dailyChallenge(null, T0), result)).toMatchObject({ unsaved: true, todayResult: result });
+      expect(getDailyState(T0).playedToday).toBe(false);
+    } finally {
+      blocked.mockRestore();
+    }
+  });
+
+  it('keeps the first result and shows the second tab its own attempt', () => {
+    const tabA = dailyChallenge(null, T0);
+    const tabB = dailyChallenge(null, T0);
+    const loss = { outcome: 'loss', fan: 0, points: 0, scoreChange: -32 } as const;
+    const draw = { ...loss, outcome: 'draw', scoreChange: 0 } as const;
+    expect(finishDailyAttempt(tabA, loss).replay).toBe(false);
+    expect(finishDailyAttempt(tabB, draw)).toMatchObject({ replay: true, todayResult: draw });
+    expect(getDailyState(T0).todayResult).toEqual(loss);
+  });
+
+  it('treats a second run on the same day as unscored', () => {
+    recordDailyResult({ outcome: 'loss', fan: 0, points: 0, scoreChange: -64 }, T0);
+    expect(dailyChallenge('2026-06-10', T0)).toEqual({ date: '2026-06-10', replay: true });
+    expect(getDailyState(T0).todayResult?.outcome).toBe('loss');
   });
 
   it('round trips a self-reported result without inviting a write to the record', () => {

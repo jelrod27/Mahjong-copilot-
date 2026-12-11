@@ -8,10 +8,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
-import { DailyState, buildShareText, gamStreakLine } from '@/lib/dailyHand';
+import { DailyState, buildShareText, gamStreakLine, dailyDateKey } from '@/lib/dailyHand';
 
 export default function DailyResultDialog({ state, replay = false, friend }: {
-  state: DailyState; replay?: boolean; friend?: string | null;
+  state: DailyState & { unsaved?: boolean }; replay?: boolean; friend?: string | null;
 }) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
@@ -29,6 +29,7 @@ export default function DailyResultDialog({ state, replay = false, friend }: {
   if (!result) return null;
 
   const shareText = buildShareText(state, window.location.origin);
+  const past = state.today < dailyDateKey();
 
   const onShare = async () => {
     try {
@@ -70,13 +71,14 @@ export default function DailyResultDialog({ state, replay = false, friend }: {
           {headline}
         </h2>
 
+        {state.unsaved && <p role="status" className="mt-3">Storage unavailable. This result won’t be saved on this device.</p>}
         {friend && <p className="mt-3 text-sm">Friend’s shared result · {friend}</p>}
         {replay ? <p className="mt-3">Unscored replay. Your daily streak is unchanged.</p> :
         <pre className="mt-3 whitespace-pre-wrap break-all rounded-lg border border-border/30 bg-background/60 p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
           {shareText}
         </pre>}
 
-        {!replay && <div className="mt-3 flex items-start gap-3">
+        {!replay && !state.unsaved && <div className="mt-3 flex items-start gap-3">
           <CharacterPortrait character="gam" emotion={result.outcome === 'win' ? 'smug' : 'idle'} size="sm" />
           <p className="pt-1 font-sans text-xs leading-snug text-muted-foreground">
             Uncle Gam: {gamStreakLine(state)}
@@ -87,9 +89,9 @@ export default function DailyResultDialog({ state, replay = false, friend }: {
           <button
             type="button"
             className="ds-btn-accent min-h-[44px] w-full font-display text-xs"
-            onClick={replay ? () => router.push('/play/game?daily=1') : onShare}
+            onClick={replay ? () => router.push(past ? '/play/game?daily=1' : '/progress') : onShare}
           >
-            {replay ? 'Play today’s hand' : copied ? 'Copied to clipboard' : 'Share result'}
+            {replay ? (past ? 'Play today’s hand' : 'See your original result') : copied ? 'Copied to clipboard' : 'Share result'}
           </button>
           {/* Inherits ds-btn's text-foreground: muted-foreground on this
               surface measured 3.93:1, under the 4.5:1 floor for 12px text. */}

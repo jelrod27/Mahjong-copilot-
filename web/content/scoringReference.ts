@@ -106,8 +106,8 @@ export const FAN_TABLE: FanEntry[] = [
   { name: 'Seat Wind Pung', fan: '1', description: 'A pung (or kong) of your own seat wind.' },
   { name: 'Prevailing Wind Pung', fan: '1', description: "A pung (or kong) of the round's prevailing wind. A double wind (seat = prevailing) scores both." },
   { name: 'Flower/Season', fan: '1 each', description: 'A flower or season tile that numerically matches your seat wind (e.g. East + Plum). Non-matching flowers score 0.' },
-  { name: 'All Four Flowers', fan: '2', description: 'You hold the complete set of all four flower tiles.' },
-  { name: 'All Four Seasons', fan: '2', description: 'You hold the complete set of all four season tiles.' },
+  { name: 'All Four Flowers', fan: '2', description: 'All four flowers score 2 faan total, including the seat flower.' },
+  { name: 'All Four Seasons', fan: '2', description: 'All four seasons score 2 faan total, including the seat season.' },
   { name: 'All Chows', fan: '1', description: 'All four melds are chows (sequences) — no pungs or kongs.' },
   { name: 'All Pungs', fan: '3', description: 'All four melds are pungs or kongs — no chows.' },
   { name: 'Mixed One Suit', fan: '3', description: 'All tiles from one numbered suit plus honor tiles.' },
@@ -143,8 +143,8 @@ export const LIMIT_HANDS: LimitHand[] = [
   {
     name: 'Thirteen Orphans',
     chinese: '十三幺',
-    description: 'One of each terminal (1 and 9 of each suit), one of each wind, one of each dragon, plus a pair of any of those 13 types.',
-    example: '1D 9D 1B 9B 1C 9C E S W N Red Grn Wht + pair',
+    description: 'One of each terminal (1 and 9 of each suit), one of each wind, one of each dragon, plus one duplicate of any of those 13 types.',
+    example: '1D 9D 1B 9B 1C 9C E S W N Red Grn Wht Wht',
   },
   {
     name: 'Nine Gates',

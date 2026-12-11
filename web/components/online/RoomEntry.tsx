@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { track } from '@vercel/analytics';
 import { ArrowRight, Star } from 'lucide-react';
@@ -9,7 +10,10 @@ import { Button } from '@/components/ui/button';
 import { useBrowserValue } from '@/hooks/useBrowserValue';
 import { readRooms, rememberSeat, roomTicket } from './roomStorage';
 import { RoomError, requestRoom } from './requestRoom';
-import Room from './Room';
+
+const Room = dynamic(() => import('./Room'), {
+  loading: () => <p className="night-wrap" role="status">Opening your room…</p>,
+});
 
 export default function RoomEntry({ code, casual = false }: { code?: string; casual?: boolean }) {
   const router = useRouter();
@@ -80,9 +84,9 @@ export default function RoomEntry({ code, casual = false }: { code?: string; cas
         <p className="night-label">{code ? 'Invitation · ' + code : 'Night Shift · Hong Kong rules'}</p>
         <h1>{code ? 'Join the room' : casual ? 'Find a casual hand' : 'Play with friends'}</h1>
         <p>{casual
-          ? 'Join other guests under a table nickname. After 12 seconds, NPCs fill any open seats.'
+          ? 'Join other guests for a free hand. After 12 seconds, computer players fill any open seats.'
           : code ? 'If the hand has started, you’ll join the next deal.'
-            : 'Invite up to three friends. Start anytime and let NPCs take the empty seats.'}</p>
+            : 'Invite up to three friends and play for free. No account needed. Computer players fill any empty seats.'}</p>
         <p className="night-note">{casual ? 'One hand' : 'Single hands or a four-hand Club Cup'} · No minimum faan · 20 seconds to discard · 10 seconds to claim</p>
         {expired && <p role="alert">Your seat expired. Join again or return to the lobby.</p>}
         <form onSubmit={enter}>

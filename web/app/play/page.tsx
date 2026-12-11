@@ -2,8 +2,8 @@ import { pageMetadata } from '@/lib/siteMetadata';
 import PlayClient from './PlayClient';
 
 export const metadata = pageMetadata({
-  title: 'Play Hong Kong Mahjong Solo',
-  description: 'Play a full game of Hong Kong Mahjong against AI opponents at three difficulty levels. Free, no account required, and fully playable offline.',
+  title: 'Play Hong Kong Mahjong Solo Against AI',
+  description: 'Practice Hong Kong Mahjong with three AI opponents. Start an untimed guided hand or choose a quick or full match with your own difficulty and scoring minimum.',
   path: '/play',
 });
 

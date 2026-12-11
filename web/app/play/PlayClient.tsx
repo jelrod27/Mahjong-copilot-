@@ -13,7 +13,7 @@ type Difficulty = 'easy' | 'medium' | 'hard';
 type MinFaan = 0 | 1 | 3;
 
 const MIN_FAAN_OPTIONS: { value: MinFaan; label: string; description: string }[] = [
-  { value: 3, label: 'STANDARD (3 FAAN)', description: 'HK competition rules — 3-faan minimum to win' },
+  { value: 3, label: 'STANDARD (3 FAAN)', description: 'Win with at least 3 faan' },
   { value: 1, label: 'FAMILY (1 FAAN)', description: 'Beginner-friendly — any scoring hand wins' },
   { value: 0, label: 'CASUAL (0 FAAN)', description: 'Chicken hands allowed — pure learning mode' },
 ];
@@ -22,8 +22,7 @@ export default function PlayPage() {
   const router = useRouter();
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [mode, setMode] = useState<GameMode>('quick');
-  // Beginner-friendly default: any scoring hand wins. 3-faan HK competition
-  // rules remain a one-tap opt-in (and the upper Jade Parlour floors enforce it).
+  // Family is the default. Training and guided play have their own presets.
   const [minFaan, setMinFaan] = useState<MinFaan>(1);
   const [pendingGameUrl, setPendingGameUrl] = useState<string | null>(null);
   // hasSavedGame() only checks that a blob exists; canResume() also rejects
@@ -66,14 +65,14 @@ export default function PlayPage() {
             competing document titles and muddied the heading outline. */}
         <h1 className="font-display ds-text-glow-strong mb-2 md:mb-4">
           <span className="block text-base md:text-xl text-accent mb-1 md:mb-2">
-            HONG KONG
+            SOLO HONG KONG{' '}
           </span>
           <span className="block text-xl md:text-2xl text-highlight">
             MAHJONG
           </span>
         </h1>
         <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
-          Play Hong Kong mahjong against AI, with coach hints and a review after each hand.
+          Play against three AI opponents. Try a guided hand or set your difficulty and minimum faan.
         </p>
       </div>
 
@@ -204,13 +203,16 @@ export default function PlayPage() {
 
       {/* Quick reference */}
       <div className="mt-4 md:mt-8 ds-panel p-3 w-full max-w-xs">
-        <div className="font-display text-xs text-highlight mb-2">QUICK RULES</div>
-        <div className="font-sans text-sm text-muted-foreground space-y-1">
-          <p>• Draw a tile, then discard one</p>
-          <p>• Claim opponent discards: Chow/Pung/Kong</p>
-          <p>• First to complete 4 melds + 1 pair wins</p>
-          <p>• Score based on fan (bonus patterns)</p>
-        </div>
+        <h2 className="font-display text-xs text-highlight mb-2">QUICK RULES</h2>
+        <ul className="list-disc pl-4 font-sans text-sm text-muted-foreground space-y-2">
+          <li>Draw a tile, then discard one unless you win or declare a kong.</li>
+          <li>Chow only from the player to your left. You can pung or kong from any opponent.</li>
+          <li>Build four sets and a pair, or a special hand such as Seven Pairs or Thirteen Orphans.</li>
+          <li>To win, your hand must also meet the minimum faan. Family requires one, Standard three and Casual zero.</li>
+        </ul>
+        <Link className="mt-3 inline-block text-sm text-info underline" href="/reference/rules">
+          Hong Kong Mahjong rules
+        </Link>
       </div>
 
       <Modal

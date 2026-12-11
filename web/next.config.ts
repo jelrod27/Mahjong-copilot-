@@ -12,12 +12,38 @@ const contentSecurityPolicy = buildContentSecurityPolicy({
   sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 });
 
+const legacyHost = { type: "host" as const, value: "mahjong-copilot\\.vercel\\.app" };
+
 const nextConfig: NextConfig = {
   // Playwright uses 127.0.0.1 while dev may show localhost; avoids HMR /_next cross-origin noise.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
 
+  async redirects() {
+    // The old Vercel origin owns saved matches, progress and room tickets.
+    // Keep its interactive pages, APIs and assets together on that origin.
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www\\.16bitmahjong\\.co" }],
+        destination: "https://16bitmahjong.co/:path*",
+        permanent: true,
+      },
+      ...["/", "/about", "/contact", "/credits", "/privacy", "/reference/:path*"].map(source => ({
+        source,
+        has: [legacyHost],
+        destination: "https://16bitmahjong.co" + source,
+        permanent: true,
+      })),
+    ];
+  },
+
   async headers() {
     return [
+      {
+        source: "/(.*)",
+        has: [legacyHost],
+        headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }],
+      },
       {
         source: "/(.*)",
         headers: [

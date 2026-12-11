@@ -15,6 +15,16 @@ describe('sitemap', () => {
   const entries = sitemap();
   const urls = entries.map(e => e.url);
 
+  it('includes public entry points and excludes personal or live pages', () => {
+    for (const path of ['/multiplayer/lobby', '/daily', '/about', '/credits', '/privacy',
+      '/contact', '/reference/rules', '/reference/hands', '/reference/glossary', '/reference/scoring']) {
+      expect(urls).toContain(SITE_URL + path);
+    }
+    for (const path of ['/progress', '/settings', '/play/game', '/login', '/multiplayer/ranked']) {
+      expect(urls).not.toContain(SITE_URL + path);
+    }
+  });
+
   it('lists every lesson', () => {
     // Derived from AllLevels, so adding Level 8 needs no edit here. If someone
     // replaces the derivation with a literal list, this fails.

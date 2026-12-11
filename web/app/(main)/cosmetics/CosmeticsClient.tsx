@@ -106,7 +106,7 @@ export default function CosmeticsPage() {
     <div className="min-h-screen pb-12">
       <PageHeader
         eyebrow="COSMETICS"
-        title="Style the table."
+        title="Mahjong table and tile styles"
         description="Pick a tile palette, table felt, and opponent roster. All free, all stored locally."
       />
 

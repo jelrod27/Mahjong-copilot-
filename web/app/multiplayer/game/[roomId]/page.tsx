@@ -4,6 +4,7 @@ import RoomEntry from '@/components/online/RoomEntry';
 export const metadata = pageMetadata({
   title: 'Join a Mahjong room',
   description: 'Sit down for a hand of Hong Kong Mahjong. Guests welcome.',
+  sharePath: '/multiplayer/lobby',
   noindex: true,
 });
 

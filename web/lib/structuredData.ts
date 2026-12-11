@@ -36,6 +36,8 @@ export function organizationJsonLd() {
     '@type': 'Organization',
     '@id': ORGANIZATION_ID,
     name: SITE_NAME,
+    logo: url('/apple-icon.png'),
+    sameAs: ['https://github.com/jelrod27/Mahjong-copilot-'],
     url: SITE_URL,
   };
 }
@@ -45,6 +47,7 @@ export function webSiteJsonLd() {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     '@id': WEBSITE_ID,
+    alternateName: '16 Bit Mahjong',
     name: SITE_NAME,
     url: SITE_URL,
     publisher: { '@id': ORGANIZATION_ID },

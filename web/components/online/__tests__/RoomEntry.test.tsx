@@ -60,6 +60,19 @@ it('creates a room, persists only the seat and navigates without exposing the to
   expect(readRooms()).toEqual([{ code, token: room.token, public: false, favorite: false }]);
 });
 
+it('keeps the seat without pulling the player back after leaving the lobby', async () => {
+  const { room } = fixture();
+  let respond!: (response: Response) => void;
+  fetchMock.mockReturnValueOnce(new Promise<Response>(resolve => { respond = resolve; }));
+  const page = renderRoom();
+  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Lee' } });
+  fireEvent.click(screen.getByText('Create private room'));
+  page.unmount();
+  await act(async () => { respond(Response.json(room)); });
+  await waitFor(() => expect(readRooms()[0]?.token).toBe(room.token));
+  expect(router.push).not.toHaveBeenCalled();
+});
+
 it('reports offline service errors and permits retrying a casual search', async () => {
   fetchMock.mockResolvedValueOnce(Response.json({ error: 'Service unavailable' }, { status: 503 }));
   renderRoom(undefined, true);

@@ -11,5 +11,6 @@ export const metadata = pageMetadata({
 export default async function MultiplayerLobbyPage({
   searchParams,
 }: { searchParams: Promise<{ mode?: string }> }) {
-  return <RoomEntry casual={(await searchParams).mode === 'casual'} />;
+  const casual = (await searchParams).mode === 'casual';
+  return <RoomEntry key={casual ? 'casual' : 'private'} casual={casual} />;
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
 import { AllLevels } from '@/content';
@@ -51,6 +51,20 @@ describe('public course navigation', () => {
 });
 
 describe('course credit', () => {
+  it('updates lesson eligibility when another tab completes or clears prerequisites', () => {
+    params = { levelId: '2', lessonId: '2-1' };
+    render(<LessonClient />);
+    const completion = () => screen.queryByRole('button', { name: /complete lesson/i });
+    expect(completion()).toBeNull();
+    const value = JSON.stringify(AllLevels[0].lessons.map(lesson => lesson.id));
+    localStorage.setItem(storageKey, value);
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: storageKey, newValue: value })); });
+    expect(completion()).toBeVisible();
+    localStorage.clear();
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: null })); });
+    expect(completion()).toBeNull();
+  });
+
   it('permits practice quizzes without writing progress from a direct link', async () => {
     params = { levelId: '2', lessonId: '2-2' };
     render(<LessonClient />);

@@ -5,7 +5,8 @@ import GameShell from './GameShell';
 export async function generateMetadata({
   searchParams,
 }: { searchParams: Promise<{ daily?: string | string[] }> }) {
-  const daily = (await searchParams).daily === '1';
+  const { daily: value } = await searchParams;
+  const daily = (Array.isArray(value) ? value[0] : value) === '1';
   return pageMetadata({
     title: daily ? 'Daily Mahjong Challenge' : 'Play Hong Kong Mahjong',
     description: daily

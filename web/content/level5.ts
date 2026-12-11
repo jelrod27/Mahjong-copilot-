@@ -104,8 +104,8 @@ export const Level5: Level = {
           id: "q5-3-1",
           type: "multiple-choice",
           question: "Which tiles can be in an All Terminals hand?",
-          options: ["Any 1s, 9s, and honors", "Which tiles qualify for the All Terminals limit hand in Hong Kong Mahjong? (no honors)", "Any terminals and winds", "Only 1s, 5s, and 9s"],
-          correctAnswer: "Which tiles qualify for the All Terminals limit hand in Hong Kong Mahjong? (no honors)",
+          options: ["Any 1s, 9s, and honors", "Only suited 1s and 9s (no honors)", "Any terminals and winds", "Only 1s, 5s, and 9s"],
+          correctAnswer: "Only suited 1s and 9s (no honors)",
           explanation: "Only suited 1s and 9s qualify. An honor tile rules out the All Terminals limit hand."
         }
       ]

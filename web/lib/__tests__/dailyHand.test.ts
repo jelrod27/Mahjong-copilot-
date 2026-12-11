@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  dailyDateKey, dailySeed, getDailyState, recordDailyResult, buildShareText,
+  dailyDateKey, dailySeed, dailyChallenge, challengeLink, sharedOutcome, getDailyState, recordDailyResult, buildShareText,
 } from '../dailyHand';
 
 const KEY = '16bit-mahjong-daily';
@@ -79,5 +79,23 @@ describe('share card', () => {
     recordDailyResult({ outcome: 'win', fan: 6, points: 512, scoreChange: 1024 }, T0);
     const text = buildShareText(getDailyState(T0));
     expect([...text].every(c => c === '\n' || (c.charCodeAt(0) >= 32 && c.charCodeAt(0) < 127))).toBe(true);
+  });
+});
+
+describe('dated challenges', () => {
+  it('only replays real, past UTC dates', () => {
+    expect(dailyChallenge('2026-06-09', T0)).toEqual({ date: '2026-06-09', replay: true });
+    for (const date of [null, '2026-06-10', '2026-06-11', '2026-02-31', 'nonsense']) {
+      expect(dailyChallenge(date, T0)).toEqual({ date: '2026-06-10', replay: false });
+    }
+  });
+
+  it('round trips a self-reported result without inviting a write to the record', () => {
+    const state = recordDailyResult({ outcome: 'win', fan: 4, points: 128, scoreChange: 256 }, T0);
+    const link = new URL(challengeLink(state, 'https://16bitmahjong.co'));
+    expect(link.searchParams.get('date')).toBe('2026-06-10');
+    expect(sharedOutcome(link.searchParams.get('friend'))).toBe('win · 4 faan');
+    expect(sharedOutcome('win-999')).toBeNull();
+    expect(buildShareText(state)).toContain(link.toString());
   });
 });

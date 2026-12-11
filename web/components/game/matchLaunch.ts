@@ -21,7 +21,7 @@ export interface LaunchMatchResult {
   resolvedRoster?: RosterId;
 }
 
-export function launchDailyMatch(): LaunchMatchResult {
+export function launchDailyMatch(date?: string): LaunchMatchResult {
   const seats = getRoster('default').seats;
   const match = initializeMatch({
     mode: 'single',
@@ -29,7 +29,7 @@ export function launchDailyMatch(): LaunchMatchResult {
     playerNames: ['You', NPCS[seats.right].name, NPCS[seats.top].name, NPCS[seats.left].name],
     humanPlayerId: HUMAN_ID,
     minFaan: 1,
-    seed: dailySeed(),
+    seed: dailySeed(date ? new Date(date) : undefined),
     aiSeats: [
       { index: 1, difficulty: 'medium', personality: NPCS[seats.right].personality },
       { index: 2, difficulty: 'medium', personality: NPCS[seats.top].personality },

@@ -117,9 +117,9 @@ export function gamStreakLine(state: DailyState): string {
  * Emoji-free share card. The faan bar uses plain characters so it pastes
  * cleanly anywhere.
  */
-export function buildShareText(state: DailyState): string {
+export function buildShareText(state: DailyState, origin = 'https://16bitmahjong.co'): string {
   const r = state.todayResult;
-  const lines = [`16 BIT MAHJONG - Daily Hand ${state.today}`];
+  const lines = [`16-BIT MAHJONG - Daily Hand ${state.today}`];
   if (!r) {
     lines.push('Not played yet.');
     return lines.join('\n');
@@ -133,6 +133,36 @@ export function buildShareText(state: DailyState): string {
   const filled = Math.max(0, Math.min(10, r.fan));
   lines.push(`FAAN [${'#'.repeat(filled)}${'.'.repeat(10 - filled)}] ${r.fan}/10`);
   lines.push(`Streak: ${state.streak} day${state.streak === 1 ? '' : 's'}`);
-  lines.push('16bitmahjong.co');
+  lines.push(challengeLink(state, origin));
   return lines.join('\n');
+}
+
+/** Shared links can replay past UTC deals. Future or invalid dates use today's hand. */
+export function dailyChallenge(date: string | null, now = new Date()) {
+  const today = dailyDateKey(now);
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date < today && date >= '2026-01-01') {
+    const parsed = new Date(date);
+    if (Number.isFinite(parsed.getTime()) && dailyDateKey(parsed) === date) {
+      return { date, replay: true };
+    }
+  }
+  return { date: today, replay: false };
+}
+
+/** A friend's score is self-reported. It never enters stats or standings. */
+export function sharedOutcome(value: string | null): string | null {
+  if (value === 'draw' || value === 'loss') return value;
+  const match = value?.match(/^win-(10|[0-9])$/);
+  return match ? `win · ${match[1]} faan` : null;
+}
+
+export function challengeLink(state: DailyState, origin: string): string {
+  const result = state.todayResult;
+  const link = new URL('/play/game', origin);
+  link.searchParams.set('daily', '1');
+  link.searchParams.set('date', state.today);
+  if (result) {
+    link.searchParams.set('friend', result.outcome === 'win' ? 'win-' + result.fan : result.outcome);
+  }
+  return link.toString();
 }

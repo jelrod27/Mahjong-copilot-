@@ -170,7 +170,7 @@ export default function useGameController(
   fixedNpcRoster: RosterId = 'default',
   onMatchRosterResolved?: (rosterId: RosterId) => void,
   parlourFloor?: number,
-  dailyMode: boolean = false,
+  dailyMode: boolean | { date: string; replay: boolean } = false,
   displayMode: DisplayMode = 'tutor',
   gameSpeed: GameSpeed = 'normal',
   onMatchFinished?: (match: MatchState, finalHandId: string) => void,
@@ -258,7 +258,7 @@ export default function useGameController(
 
   const startNewGame = useCallback((newDifficulty: 'easy' | 'medium' | 'hard', newMode?: GameMode) => {
     if (dailyMode) {
-      const launched = launchDailyMatch();
+      const launched = launchDailyMatch(typeof dailyMode === 'object' ? dailyMode.date : undefined);
       setDifficulty(launched.difficulty);
       setMode(launched.mode);
       setMatch(launched.match);
@@ -296,12 +296,17 @@ export default function useGameController(
   }, [initialMode, resetHandState, initialMinFaan, npcRosterMode, fixedNpcRoster, onMatchRosterResolved, parlourFloor, dailyMode]);
 
   // Guided practice is disposable. No read, write or reset may touch a saved match.
-  const saveSlot: MatchSaveSlot | null = tablePreset === 'guided' ? null : parlourFloor ? `parlour-${parlourFloor}` : dailyMode ? 'daily' : 'solo';
+  const disposable = tablePreset === 'guided' || (typeof dailyMode === 'object' && dailyMode.replay);
+  const saveSlot: MatchSaveSlot | null = disposable ? null
+    : parlourFloor ? `parlour-${parlourFloor}` : dailyMode ? 'daily' : 'solo';
   const readActiveSave = useCallback(() => {
     if (!saveSlot) return null;
     const saved = loadGame(saveSlot);
     if (!saved?.match || saved.match.phase === 'finished') return null;
-    if (dailyMode && saved.game?.seed !== dailySeed()) return null;
+    if (dailyMode) {
+      const date = typeof dailyMode === 'object' ? new Date(dailyMode.date) : undefined;
+      if (saved.game?.seed !== dailySeed(date)) return null;
+    }
     return { ...saved, match: saved.match };
   }, [saveSlot, dailyMode]);
 
@@ -342,13 +347,15 @@ export default function useGameController(
 
   /** Clear any saved match and reset to a fresh game. */
   const clearSavedGameAndReset = useCallback(() => {
-    if (saveSlot) clearSavedGame(saveSlot);
+    if (saveSlot && (saveSlot !== 'daily' || gameRef.current?.seed === dailySeed())) {
+      clearSavedGame(saveSlot);
+    }
     startNewGame(initialDifficulty, initialMode);
   }, [initialDifficulty, initialMode, startNewGame, saveSlot]);
 
   // Neither saving nor finishing this table may change another table's save.
   useEffect(() => {
-    if (!saveSlot) return;
+    if (!saveSlot || (saveSlot === 'daily' && game?.seed !== dailySeed())) return;
     if (match?.phase === 'finished') {
       clearSavedGame(saveSlot);
     } else if (match) {

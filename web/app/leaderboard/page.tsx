@@ -1,29 +1,13 @@
 import { pageMetadata } from '@/lib/siteMetadata';
-import DeferredFeaturePage from '@/components/DeferredFeaturePage';
+import ClubStandings from './ClubStandings';
 
 export const metadata = pageMetadata({
-  title: 'Leaderboard — deferred',
-  description: 'Leaderboards are deferred until online play returns. Solo progress is tracked locally.',
+  title: 'Club standings',
+  description: 'Return to your private room for standings or start a four-hand Club Cup with friends.',
   path: '/leaderboard',
   noindex: true,
 });
 
 export default function LeaderboardPage() {
-  return (
-    <main className="min-h-dvh flex items-center justify-center">
-      <DeferredFeaturePage
-        title="Leaderboards are deferred"
-        description="Leaderboards need real accounts, match validation, anti-cheat thinking, and multiplayer telemetry. Shipping a fake board now would be theater. Bad theater."
-        details={[
-          'No ranked data is collected in this release.',
-          'Competitive stats return with multiplayer.',
-          'Solo learning remains the priority.',
-        ]}
-        primaryHref="/practice"
-        primaryLabel="PRACTICE"
-        secondaryHref="/play"
-        secondaryLabel="PLAY SOLO"
-      />
-    </main>
-  );
+  return <main className="min-h-dvh"><ClubStandings /></main>;
 }

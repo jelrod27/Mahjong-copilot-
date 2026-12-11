@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Learn page', () => {
   test('shows learning path and level cards', async ({ page }) => {
     await page.goto('/learn');
-    await expect(page.getByText('LEARN MAHJONG', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Three in a row.' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Hong Kong Mahjong' })).toBeVisible();
     await expect(page.getByText('YOUR PATH')).toBeVisible();
 

@@ -1,12 +1,14 @@
-# 16 Bit Mahjong
+# 16-Bit Mahjong
 
 *(Formerly/also known as Mahjong Copilot)*
 
-A Hong Kong Mahjong learning and solo play platform. Live at [16bitmahjong.co](https://16bitmahjong.co).
+Learn Hong Kong Mahjong, play solo or share a room with friends and NPCs. Live at [16bitmahjong.co](https://16bitmahjong.co).
 
 The product centers on a deterministic, dependency-free game engine: dealing, drawing, discarding, claims (chow, pung, kong, win), Hong Kong fan scoring, and three AI difficulties. The web app adds learning paths, practice drills, an immersive solo table, cosmetics (tile palettes and table felts), tutor hints, a live faan meter, glossary tooltips, and match persistence across reloads.
 
-Auth, multiplayer, ranked play, and leaderboards are deferred (placeholder routes only). Archived Supabase SQL and Elo helpers live under `docs/archive/`.
+Start with **Play now** for an untimed guided hand or **Learn** for a playable chow lesson. Share a Daily Hand by UTC date. Replays leave your first score intact. Seasonal tiles and solo progress stay on this device.
+
+**Invite friends** opens a private room for one to four people. Play single hands, run a four-hand Club Cup or download a weekly calendar invite. **Find players** searches for guests and fills empty seats with NPCs. No account is required. Standings belong to the room. Public ratings and account recovery remain deferred.
 
 ## Stack
 
@@ -25,7 +27,9 @@ cp .env.example .env.local   # optional
 npm run dev
 ```
 
-The app runs on `localhost:3000`. The solo game runs fully offline.
+The app runs on `localhost:3000`. Solo play works offline. To try multiplayer locally, open `/multiplayer/lobby`, create a private room and open its invite in another browser profile. Without Redis, restarting the development server clears these rooms.
+
+Production rooms require both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` on the server. Use separate databases for previews and production. Without these variables, room requests return 503 and solo play remains available. See [room storage and rollout checks](docs/adr/0004-guest-rooms.md).
 
 ## Commands
 
@@ -47,7 +51,7 @@ All commands run from `web/`.
 
 Unit tests across the engine, components, hooks, and app routes run with Vitest. Engine tests live under `web/engine/__tests__/`. Playwright covers end-to-end flows under `web/e2e/`.
 
-CI runs lint, typecheck, unit tests, and build on every push and pull request (`.github/workflows/ci.yml`). Playwright against a local dev server runs on pushes to `main`. A separate workflow can run e2e against Vercel previews on demand.
+CI runs lint, typecheck, unit tests, and build on every push and pull request (`.github/workflows/ci.yml`). Playwright against a local dev server runs on PRs and pushes to `main`. A separate workflow can run e2e against Vercel previews on demand.
 
 ## Architecture
 
@@ -68,7 +72,7 @@ Core engine modules:
 - **reviewAnalyzer.ts** -- Post-hand review over turn history.
 - **ai/** -- Easy, medium, and hard opponents plus shared utilities.
 
-Routing highlights: learning and practice under `web/app/(main)/`, solo play under `web/app/play/`. Multiplayer/auth/profile/leaderboard routes are deferred placeholders.
+Routing highlights: learning and practice under `web/app/(main)/`, solo play under `web/app/play/`. Guest rooms live under `web/app/multiplayer/` with authority in `web/online/`. The leaderboard links back to private standings.
 
 ## Security and reliability tracking
 

@@ -20,3 +20,18 @@ be able to finish a hand even when nobody else is online.
 The standing production gate is a shared room store. Never route real traffic
 to independent in-memory instances. No external provisioning, repository move
 or deployment as part of the code review.
+
+## Result
+
+The guest release covers guided and offline play, Daily Hand challenges,
+seasonal tile unlocks, mixed rooms, private four-hand Club Cups and calendar
+invites. Account recovery, global ratings, a moderation queue and sustained
+capacity testing remain future work. See [ADR 0004](../docs/adr/0004-guest-rooms.md)
+for storage, guest credentials and deployment checks.
+
+Local verification included the coverage gate, production build and Chromium
+journeys. Two local production servers also shared a disposable Valkey instance
+through a local REST adapter. Six rooms with 24 guests issued 330 requests.
+In each room two concurrent copies of one discard produced one success and one
+conflict. This exercised the compare-and-set script, with hosted provider
+latency and production load still to measure.

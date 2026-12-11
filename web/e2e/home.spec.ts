@@ -7,23 +7,23 @@ test.describe('Home', () => {
     await page.goto('/');
 
     await expect(
-      page.getByRole('main').getByRole('heading', { name: /real table mahjong/i })
+      page.getByRole('main').getByRole('heading', { name: /16-bit mahjong/i })
     ).toBeVisible();
-    await expect(page.getByText(/coach hints while you play/i)).toBeVisible();
+    await expect(page.getByText(/three computer rivals/i)).toBeVisible();
     await expect(page.getByRole('link', { name: /local progress/i })).toBeVisible();
     await expect(page.getByRole('main').getByRole('link', { name: /lessons across/i })).toBeVisible();
 
     await expect(page.getByTestId('home-primary-cta')).toHaveCount(1);
   });
 
-  test('first-run visitor sees "Play your first hand"', async ({ page }) => {
+  test('first-run visitor sees "Play now"', async ({ page }) => {
     await page.addInitScript(() => window.localStorage.clear());
     await page.goto('/');
 
-    await expect(page.getByTestId('home-primary-cta')).toHaveText('Play your first hand');
+    await expect(page.getByTestId('home-primary-cta')).toHaveText('Play now');
   });
 
-  test('a saved game switches the primary CTA to "Resume your match"', async ({ page }) => {
+  test('an empty save never offers a dead resume link', async ({ page }) => {
     await page.addInitScript((key) => {
       window.localStorage.setItem(key, JSON.stringify({
         match: null,
@@ -34,7 +34,7 @@ test.describe('Home', () => {
     }, MATCH_STORAGE_KEY);
     await page.goto('/');
 
-    await expect(page.getByTestId('home-primary-cta')).toHaveText('Resume your match');
+    await expect(page.getByTestId('home-primary-cta')).toHaveAttribute('href', '/play/game?table=guided');
   });
 
   test('mobile layout still exposes core navigation', async ({ page }) => {
@@ -44,4 +44,22 @@ test.describe('Home', () => {
     await expect(page.getByRole('navigation').getByRole('link', { name: 'Learn' })).toBeVisible();
     await expect(page.getByRole('navigation').getByRole('link', { name: 'Play' })).toBeVisible();
   });
+});
+
+test('a real saved match can be resumed directly from Home', async ({ page }) => {
+  await page.goto('/play');
+  await page.getByTestId('start-game-button').click();
+  await expect(page.getByTestId('game-board-root')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByTestId('home-primary-cta')).toHaveText('Resume your match');
+  await expect(page.getByTestId('home-primary-cta')).toHaveAttribute('href', '/play/game');
+});
+
+test('Paper Club teaches suit and sequence before opening a guided hand', async ({ page }) => {
+  await page.goto('/learn');
+  await page.getByRole('button', { name: 'Four Bamboo' }).click();
+  await expect(page.getByText(/different suit/)).toBeVisible();
+  await page.getByRole('button', { name: 'Four Dots' }).click();
+  await expect(page.getByText(/Exactly. Three/)).toBeVisible();
+  await expect(page.getByRole('link', { name: /Play a guided hand/ })).toHaveAttribute('href', '/play/game?table=guided');
 });

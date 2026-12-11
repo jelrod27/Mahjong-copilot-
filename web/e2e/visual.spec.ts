@@ -90,9 +90,8 @@ test.describe('Visual regression', () => {
       await page.setViewportSize(viewport);
       await page.addInitScript(() => window.localStorage.clear());
       await page.goto('/');
-      // The server renders a generic Play label and placeholder tiles. Wait for
-      // the fresh-profile CTA before capturing the actual landing experience.
-      await expect(page.getByRole('link', { name: 'Play your first hand' })).toBeVisible();
+      await expect(page.getByText('Daily Hand', { exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Play now' })).toBeVisible();
       await waitForFonts(page);
 
       await expect(page).toHaveScreenshot(`landing-${name}.png`, {

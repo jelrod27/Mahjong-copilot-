@@ -200,6 +200,9 @@ export default function LessonPage() {
                 >
                   Quick Review
                 </button>
+                <Link href="/play/game?table=guided" className="block py-3 text-center text-sm text-info underline">
+                  Try a guided hand
+                </Link>
                 <button
                   className="w-full py-2 text-xs font-display text-muted-foreground hover:text-info transition-colors"
                   onClick={() => router.push(backToLevel)}

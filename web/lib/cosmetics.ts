@@ -8,12 +8,20 @@
 import { TileSuit } from '@/models/Tile';
 import type { NpcId } from '@/content/npcs';
 
-export type TilePaletteId = 'retro' | 'ivory' | 'neon' | 'bone-wood' | 'high-contrast';
+export type TilePaletteId = 'retro' | 'ivory' | 'neon' | 'bone-wood' | 'high-contrast'
+  | 'spring' | 'summer' | 'autumn' | 'winter';
+
+export interface CollectionProgress {
+  bestStreak: number;
+  highestCleared: number;
+}
 
 export interface TilePalette {
   id: TilePaletteId;
   label: string;
   description: string;
+  /** Seasonal souvenirs use lifetime milestones, so a broken streak never relocks a set. */
+  unlock?: { milestone: keyof CollectionProgress; target: number };
   /** Tile face background color. */
   faceBg: string;
   /** Per-suit accent color used for the symbol + top color bar. */
@@ -104,7 +112,80 @@ export const TILE_PALETTES: Record<TilePaletteId, TilePalette> = {
     },
     stripeHeight: 6,
   },
+  spring: {
+    id: 'spring',
+    label: 'Spring Blossom',
+    description: 'Blush porcelain with plum and jade stripes.',
+    unlock: { milestone: 'bestStreak', target: 1 },
+    faceBg: '#ffe0e9',
+    suitColors: {
+      [TileSuit.BAMBOO]: '#09593b',
+      [TileSuit.CHARACTER]: '#93204e',
+      [TileSuit.DOT]: '#314787',
+      [TileSuit.WIND]: '#59334c',
+      [TileSuit.DRAGON]: '#831535',
+      [TileSuit.FLOWER]: '#87275c',
+      [TileSuit.SEASON]: '#632053',
+    },
+    stripeHeight: 4,
+  },
+  summer: {
+    id: 'summer',
+    label: 'Summer Ferry',
+    description: 'Sea glass and the green of the Star Ferry.',
+    unlock: { milestone: 'highestCleared', target: 1 },
+    faceBg: '#c7f5e2',
+    suitColors: {
+      [TileSuit.BAMBOO]: '#005137',
+      [TileSuit.CHARACTER]: '#9c2031',
+      [TileSuit.DOT]: '#104081',
+      [TileSuit.WIND]: '#174951',
+      [TileSuit.DRAGON]: '#642e5a',
+      [TileSuit.FLOWER]: '#872846',
+      [TileSuit.SEASON]: '#783c12',
+    },
+    stripeHeight: 4,
+  },
+  autumn: {
+    id: 'autumn',
+    label: 'Autumn Lanterns',
+    description: 'Amber faces striped in vermilion and midnight blue.',
+    unlock: { milestone: 'bestStreak', target: 3 },
+    faceBg: '#ffda96',
+    suitColors: {
+      [TileSuit.BAMBOO]: '#244f21',
+      [TileSuit.CHARACTER]: '#8e1723',
+      [TileSuit.DOT]: '#203668',
+      [TileSuit.WIND]: '#4e342e',
+      [TileSuit.DRAGON]: '#763314',
+      [TileSuit.FLOWER]: '#6a244a',
+      [TileSuit.SEASON]: '#772415',
+    },
+    stripeHeight: 4,
+  },
+  winter: {
+    id: 'winter',
+    label: 'Winter Moon',
+    description: 'Frosted blue with indigo and cranberry accents.',
+    unlock: { milestone: 'highestCleared', target: 9 },
+    faceBg: '#d9edff',
+    suitColors: {
+      [TileSuit.BAMBOO]: '#065341',
+      [TileSuit.CHARACTER]: '#952344',
+      [TileSuit.DOT]: '#283683',
+      [TileSuit.WIND]: '#313653',
+      [TileSuit.DRAGON]: '#64255b',
+      [TileSuit.FLOWER]: '#722d58',
+      [TileSuit.SEASON]: '#482680',
+    },
+    stripeHeight: 4,
+  },
 };
+
+export function isPaletteUnlocked(palette: TilePalette, progress: CollectionProgress): boolean {
+  const { unlock } = palette;
+  return !unlock || progress[unlock.milestone] >= unlock.target;
+}
 
 export const DEFAULT_TILE_PALETTE: TilePaletteId = 'bone-wood';
 

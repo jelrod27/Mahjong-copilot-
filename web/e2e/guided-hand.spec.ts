@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-// The normal test setup skips onboarding. Exercise a real first visit here.
-test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
+test.use({ viewport: { width: 390, height: 844 } });
+
+test.beforeEach(async ({ page }) => {
+  // Undo only the seeded intro flag, preserving protected-preview cookies.
+  await page.addInitScript(() => localStorage.removeItem('mahjong_play_onboarding_v1'));
+});
 
 test('a new visitor can take an untimed turn without setup', async ({ page }) => {
   await page.goto('/');

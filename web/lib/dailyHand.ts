@@ -163,7 +163,8 @@ export function dailyChallenge(date: string | null, now = new Date()) {
 /** A friend's score is self-reported. It never enters stats or standings. */
 export function sharedOutcome(value: string | null): string | null {
   if (value === 'draw' || value === 'loss') return value;
-  const match = value?.match(/^win-(10|[0-9])$/);
+  // Payment caps at 10, but limit hands can report 13 and stacked bonuses up to 19.
+  const match = value?.match(/^win-(1?[0-9])$/);
   return match ? `win · ${match[1]} faan` : null;
 }
 

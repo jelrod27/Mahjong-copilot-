@@ -15,6 +15,20 @@ const defaultOptions: GameOptions = {
 };
 
 describe('initializeGame', () => {
+  it('keys hands and discard piles by the supplied seat identities', () => {
+    const seatIds = ['alice', 'bob', 'carol', 'dan'] as const;
+    const state = initializeGame({ ...defaultOptions, seatIds });
+    expect(state.players.map(p => p.id)).toEqual(seatIds);
+    expect(state.playerDiscards).toEqual({ alice: [], bob: [], carol: [], dan: [] });
+  });
+
+  it('keeps the original solo identities when seat IDs are omitted', () => {
+    const state = initializeGame(defaultOptions);
+    const ids = ['human-1', 'ai_1', 'ai_2', 'ai_3'];
+    expect(state.players.map(p => p.id)).toEqual(ids);
+    expect(Object.keys(state.playerDiscards)).toEqual(ids);
+  });
+
   it('creates a game in PLAYING phase', () => {
     const state = initializeGame(defaultOptions);
     expect(state.phase).toBe(GamePhase.PLAYING);

@@ -69,5 +69,8 @@ it('replays the exact online wall swaps independently of the legacy seed hash', 
   const swaps = tiles.slice(1).reverse().map(n => n.toString(16).padStart(2, '0'));
   expect(shuffleInPlace(same, wallRng('room-v1:' + swaps.join('')))).toEqual(tiles);
   expect(shuffleInPlace(same, wallRng('room-v1:' + '00'.repeat(143)))).toEqual([...tiles.slice(1), 0]);
+});
+
+it('rejects a replay swap outside the remaining wall', () => {
   expect(() => wallRng('room-v1:' + 'ff'.repeat(143))()).toThrow('Invalid wall replay');
 });

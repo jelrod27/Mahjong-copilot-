@@ -12,6 +12,7 @@ import { NPCS } from '@/content/npcs';
 import {
   PARLOUR_FLOORS, getFloor, getParlourProgress, isFloorUnlocked, ParlourProgress,
 } from '@/lib/parlour';
+import { TILE_PALETTES } from '@/lib/cosmetics';
 import { Meter } from '@/components/ui/meter';
 import { useBrowserValue } from '@/hooks/useBrowserValue';
 
@@ -22,6 +23,7 @@ export default function ParlourPage() {
   const cleared = progress?.highestCleared ?? 0;
   const litFloors = cleared;
   const nextFloor = progress ? getFloor(cleared + 1) : undefined;
+  const rival = nextFloor && NPCS[nextFloor.rival];
   const gamGreeting = cleared === 0
     ? 'The Parlour only sleeps. Wake it up. One floor at a time.'
     : cleared >= PARLOUR_FLOORS.length
@@ -58,7 +60,7 @@ export default function ParlourPage() {
         </div>
       </div>
 
-      {nextFloor && (
+      {nextFloor && rival && (
         <div className="ds-card-elevated mb-4 p-3">
           <p className="mb-2 text-sm text-muted-foreground">
             Next challenge: <span className="font-semibold text-foreground">{nextFloor.name}</span>
@@ -69,8 +71,23 @@ export default function ParlourPage() {
           >
             Continue to Floor {nextFloor.floor}
           </Link>
+          <div className="mt-3 flex items-center gap-3">
+            <CharacterPortrait character={rival.id} emotion="thinking" size="sm" />
+            <p className="text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">{rival.name} · {rival.archetype}</span>
+              <br />{rival.blurb}
+            </p>
+          </div>
         </div>
       )}
+
+      <Link href="/cosmetics#seasons" className="mb-4 block text-sm text-info underline underline-offset-4">
+        {cleared >= PARLOUR_FLOORS.length
+          ? `Equip your ${TILE_PALETTES.winter.label} tiles`
+          : cleared >= 1
+            ? `${TILE_PALETTES.summer.label} tiles earned · View collection`
+            : `Win floor 1 to earn ${TILE_PALETTES.summer.label} tiles`}
+      </Link>
 
       {/* Floors, top of the building first */}
       <div className="space-y-2">

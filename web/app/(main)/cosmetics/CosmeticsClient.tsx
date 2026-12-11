@@ -1,5 +1,9 @@
 'use client';
 
+import Link from 'next/link';
+import { useBrowserValue } from '@/hooks/useBrowserValue';
+import { getDailyState } from '@/lib/dailyHand';
+import { PARLOUR_FLOORS, getParlourProgress } from '@/lib/parlour';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
   setTilePalette,
@@ -8,10 +12,13 @@ import {
   setNpcRosterMode,
 } from '@/store/actions/settingsActions';
 import {
+  DEFAULT_TILE_PALETTE,
+  DEFAULT_TABLE_FELT,
+  DEFAULT_ROSTER,
   TILE_PALETTES,
   TABLE_FELTS,
   ROSTERS,
-  TilePaletteId,
+  isPaletteUnlocked,
   TableFeltId,
   RosterId,
   TilePalette,
@@ -32,16 +39,59 @@ const PREVIEW_TILES = [
   { id: 'preview-char', suit: TileSuit.CHARACTER, type: TileType.SUIT, number: 7, nameEnglish: '7 Character', nameChinese: '', nameJapanese: '', assetPath: '' },
 ];
 
+const emptyCollection = { bestStreak: 0, highestCleared: 0 };
+const seasonal = Object.values(TILE_PALETTES).filter(p => p.unlock);
+const standard = Object.values(TILE_PALETTES).filter(p => !p.unlock);
+
+function readCollection() {
+  return {
+    bestStreak: getDailyState().bestStreak,
+    highestCleared: getParlourProgress().highestCleared,
+  };
+}
+
 export default function CosmeticsPage() {
   const dispatch = useAppDispatch();
-  const tilePalette = useAppSelector(s => s.settings.tilePalette);
-  const tableFelt = useAppSelector(s => s.settings.tableFelt);
-  const npcRoster = useAppSelector(s => s.settings.npcRoster);
-  const npcRosterMode = useAppSelector(s => s.settings.npcRosterMode);
+  const settings = useAppSelector(s => s.settings);
+  const progress = useBrowserValue(readCollection, emptyCollection);
+  // Redux can restore preferences before this page hydrates. Match the server
+  // defaults until the browser has also read the local unlocks.
+  const { tilePalette, tableFelt, npcRoster, npcRosterMode } = progress === emptyCollection
+    ? { tilePalette: DEFAULT_TILE_PALETTE, tableFelt: DEFAULT_TABLE_FELT, npcRoster: DEFAULT_ROSTER, npcRosterMode: 'auto' }
+    : settings;
+  const collected = seasonal.filter(p => isPaletteUnlocked(p, progress)).length;
 
-  const onPickPalette = (id: TilePaletteId) => {
-    void dispatch(setTilePalette(id));
-  };
+  function paletteCard(palette: TilePalette) {
+    const { id, label, unlock } = palette;
+    const unlocked = isPaletteUnlocked(palette, progress);
+    let description = palette.description;
+    if (unlock && !unlocked) {
+      description = unlock.milestone === 'highestCleared'
+        ? `Clear floor ${unlock.target} of the Jade Parlour.`
+        : unlock.target === 1
+          ? 'Finish your first Daily Hand.'
+          : `Play the Daily Hand ${unlock.target} days in a row.`;
+    }
+
+    return (
+      <CosmeticCard
+        key={id}
+        label={label}
+        description={description}
+        active={id === tilePalette}
+        locked={!unlocked}
+        onClick={() => void dispatch(setTilePalette(id))}
+        testId={`palette-card-${id}`}
+      >
+        <div className="flex items-center justify-center gap-1 py-3 rounded bg-background" aria-hidden>
+          {PREVIEW_TILES.map(tile => (
+            <RetroTile key={tile.id} tile={tile} size="sm" paletteOverride={palette} />
+          ))}
+        </div>
+      </CosmeticCard>
+    );
+  }
+
   const onPickFelt = (id: TableFeltId) => {
     void dispatch(setTableFelt(id));
   };
@@ -59,6 +109,33 @@ export default function CosmeticsPage() {
         title="Style the table."
         description="Pick a tile palette, table felt, and opponent roster. All free, all stored locally."
       />
+
+      <section id="seasons" className="px-4 pt-6">
+        <h2 className="font-display text-xs text-highlight tracking-wider">
+          FOUR SEASONS · {collected}/{seasonal.length} collected
+        </h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Collect all four sets year-round. You keep them even if you miss a day.
+        </p>
+        <div className="my-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <Link href="/play/game?daily=1" className="text-info underline underline-offset-4">
+            Daily Hand · best streak {progress.bestStreak}
+          </Link>
+          <Link href="/parlour" className="text-info underline underline-offset-4">
+            Jade Parlour · {progress.highestCleared}/{PARLOUR_FLOORS.length} floors
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 xl:grid-cols-4 gap-3">
+          {seasonal.map(paletteCard)}
+        </div>
+      </section>
+
+      <section className="px-4 pt-8">
+        <h2 className="font-display text-xs text-highlight tracking-wider mb-3">TILE PALETTE</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {standard.map(paletteCard)}
+        </div>
+      </section>
 
       {/* NPC roster */}
       <section className="px-4 pt-6">
@@ -90,32 +167,6 @@ export default function CosmeticsPage() {
                 <RosterPreviewMember id={roster.seats.left as NpcId} />
                 <RosterPreviewMember id={roster.seats.top as NpcId} />
                 <RosterPreviewMember id={roster.seats.right as NpcId} />
-              </div>
-            </CosmeticCard>
-          ))}
-        </div>
-      </section>
-
-      {/* Tile palettes */}
-      <section className="px-4 pt-8">
-        <h2 className="font-display text-xs text-highlight tracking-wider mb-3">TILE PALETTE</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {Object.values(TILE_PALETTES).map(palette => (
-            <CosmeticCard
-              key={palette.id}
-              label={palette.label}
-              description={palette.description}
-              active={palette.id === tilePalette}
-              onClick={() => onPickPalette(palette.id)}
-              testId={`palette-card-${palette.id}`}
-            >
-              <div
-                className="flex items-center justify-center gap-1 p-3 rounded"
-                style={{ backgroundColor: palette.faceBg === '#1a1226' ? '#0a0612' : '#1a1320' }}
-              >
-                {PREVIEW_TILES.map(tile => (
-                  <PalettePreviewTile key={tile.id} tile={tile} palette={palette} />
-                ))}
               </div>
             </CosmeticCard>
           ))}
@@ -155,6 +206,7 @@ function CosmeticCard({
   label,
   description,
   active,
+  locked = false,
   onClick,
   testId,
   children,
@@ -162,6 +214,7 @@ function CosmeticCard({
   label: string;
   description: string;
   active: boolean;
+  locked?: boolean;
   onClick: () => void;
   testId: string;
   children: React.ReactNode;
@@ -169,18 +222,20 @@ function CosmeticCard({
   return (
     <button
       type="button"
+      disabled={locked}
       onClick={onClick}
       data-testid={testId}
       aria-pressed={active}
-      className={`text-left ds-card p-4 transition-all ${
+      className={`flex flex-col items-stretch text-left ds-card p-3 sm:p-4 transition-all ${
         active
           ? 'border-info bg-info/10 shadow-[0_0_18px_rgba(69,183,209,0.35)]'
-          : 'hover:border-info/50'
+          : 'enabled:hover:border-info/50 disabled:cursor-not-allowed'
       }`}
     >
       <div className="mb-3">{children}</div>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
         <p className="font-sans text-base text-foreground">{label}</p>
+        {locked && <span className="text-xs text-muted-foreground">Locked</span>}
         {active && (
           <span className="rounded bg-info/20 px-2 py-0.5 font-display text-[8px] text-info">
             ACTIVE
@@ -193,12 +248,8 @@ function CosmeticCard({
 }
 
 /* ─────────────────────────────────────────
-   Preview tiles + portraits
+   Portraits
    ───────────────────────────────────────── */
-
-function PalettePreviewTile({ tile, palette }: { tile: typeof PREVIEW_TILES[number]; palette: TilePalette }) {
-  return <RetroTile tile={tile} size="sm" paletteOverride={palette} />;
-}
 
 function RosterPreviewMember({ id }: { id: NpcId }) {
   const npc = NPCS[id];

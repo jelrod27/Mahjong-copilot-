@@ -89,9 +89,8 @@ function automated(room: Room, seat: number, now: number): boolean {
 }
 
 function deal(room: Room, now: number) {
-  for (const guest of room.guests) {
-    if (guest) guest.waiting = !present(guest, now);
-  }
+  // All reserved seats belong to this deal. Only guests arriving later wait.
+  for (const guest of room.guests) if (guest) guest.waiting = false;
   const aiPlayers = room.guests.flatMap((_, index) =>
     automated(room, index, now) ? [{ index, difficulty: 'easy' as const }] : []);
   room.humansAtDeal = 4 - aiPlayers.length;
@@ -102,7 +101,7 @@ function deal(room: Room, now: number) {
   room.game = initializeGame({
     seed: 'room-v1:' + Buffer.from(Array.from({ length: 143 }, (_, i) => randomInt(144 - i))).toString('hex'),
     dealerIndex, seatWinds: getSeatWinds(dealerIndex, 4),
-    playerNames: room.guests.map((g, i) => g && !g.waiting ? g.name : NPC_NAMES[i]),
+    playerNames: room.guests.map((g, i) => present(g, now) ? g.name : NPC_NAMES[i]),
     aiPlayers, seatIds: SEAT_IDS, humanPlayerId: SEAT_IDS[0], minFaan: 0,
   });
   step(room, dealerIndex, { type: 'DRAW' }, now);
@@ -134,7 +133,7 @@ function settle(room: Room, game: GameState) {
     }
   }
   room.guests.forEach((guest, seat) => {
-    if (!guest || guest.waiting) return;
+    if (!guest || guest.waiting || game.players[seat].isAI) return;
     guest.hands++;
     guest.points += deltas[seat];
     if (winner === seat) guest.wins++;
@@ -166,6 +165,16 @@ function tick(room: Room, now: number) {
   if (!room.game && room.public && now >= room.deadline) deal(room, now);
   const game = room.game;
   if (!game || game.phase !== GamePhase.PLAYING) return;
+  // Keep NPC cover through the end of an open claim window on reconnect.
+  // Switching only for non-winners would disclose the NPC's pending claim.
+  game.players.forEach((player, seat) => {
+    const npc = automated(room, seat, now);
+    if (npc === player.isAI || (!npc && game.turnPhase === 'claim')) return;
+    game.players[seat] = {
+      ...player, isAI: npc, aiDifficulty: npc ? 'easy' : undefined,
+      name: npc ? NPC_NAMES[seat] : room.guests[seat]!.name,
+    };
+  });
   if (game.turnPhase === 'discard') {
     const seat = game.currentPlayerIndex;
     const player = game.players[seat];
@@ -236,6 +245,7 @@ function addGuest(room: Room, name: string, now: number, ticket?: string): RoomV
   let viewer = room.guests.indexOf(null);
   if (viewer < 0) viewer = room.guests.findIndex(g => g && now - g.lastSeen >= 90_000);
   if (viewer < 0) throw new RoomError('This room is full.');
+  if (room.guests[viewer]) removeGuest(room, viewer, now);
   room.guests[viewer] = {
     name: room.public ? PUBLIC_NAMES[viewer] : name, id: randomUUID(), keyHash: digest(token),
     lastSeen: now, waiting: room.game !== null, wins: 0, hands: 0, points: 0,
@@ -243,6 +253,25 @@ function addGuest(room: Room, name: string, now: number, ticket?: string): RoomV
   selectHost(room, now);
   if (room.public && !room.game && room.guests.every(Boolean)) deal(room, now);
   return view(room, viewer, token, now);
+}
+
+function removeGuest(room: Room, seat: number, now: number) {
+  room.guests[seat] = null;
+  if (room.guests.every(g => !g)) {
+    room.locked = false;
+    room.cup = null;
+    room.lastResult = null;
+  }
+  if (room.game && !room.guests.some(g => g && !g.waiting)) {
+    // Waiting guests inherit completed Cup scores. The next deal uses
+    // cup.completed as its dealer, replaying the interrupted hand.
+    room.game = null;
+    room.scoring = null;
+    room.revision++;
+    room.deadline = room.public ? now + PUBLIC_WAIT_MS : 0;
+    for (const guest of room.guests) if (guest) guest.waiting = false;
+  }
+  selectHost(room, now);
 }
 
 /** Mutates a request-local copy. Only a successful compare-and-set publishes it. */
@@ -257,7 +286,8 @@ export function updateRoom(room: Room, input: RoomRequest, now: number): RoomVie
   if (!guest) throw new RoomError('Your seat has expired. Join again.', 403);
   if (now - guest.lastSeen >= 3_000) guest.lastSeen = now;
   selectHost(room, now);
-  tick(room, now);
+  // An abandoned hand must not settle on a due NPC turn during departure.
+  if (input.op !== 'leave' && input.op !== 'kick') tick(room, now);
   if (input.op === 'start' || input.op === 'lock' || input.op === 'kick') {
     if (viewer !== room.host) throw new RoomError('Only the host can do that.');
     if (room.public && input.op !== 'start') throw new RoomError('Private rooms only.');
@@ -282,18 +312,7 @@ export function updateRoom(room: Room, input: RoomRequest, now: number): RoomVie
       step(room, viewer, resolveIntent(room.game, viewer, input.action), now);
       break;
     case 'leave':
-      room.guests[viewer] = null;
-      if (room.guests.every(g => !g)) room.locked = false;
-      if (room.game && !room.guests.some(g => g && !g.waiting)) {
-        room.game = null;
-        room.cup = null;
-        room.lastResult = null;
-        room.scoring = null;
-        room.revision++;
-        room.deadline = room.public ? now + PUBLIC_WAIT_MS : 0;
-        for (const guest of room.guests) if (guest) guest.waiting = false;
-      }
-      selectHost(room, now);
+      removeGuest(room, viewer, now);
       break;
     case 'lock':
       room.locked = input.locked;
@@ -308,7 +327,7 @@ export function updateRoom(room: Room, input: RoomRequest, now: number): RoomVie
       const target = room.guests[index];
       if (!target || index === viewer) throw new RoomError('Choose another guest.');
       if (input.op === 'kick') {
-        room.guests[index] = null;
+        removeGuest(room, index, now);
         room.locked = true;
       } else if (!room.reports.some(r => r.author === guest.id && r.subject === target.id)) {
         room.reports.push({ author: guest.id, subject: target.id, name: target.name, reason: input.reason, at: now });

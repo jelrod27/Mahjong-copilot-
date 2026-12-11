@@ -5,6 +5,7 @@ import Link from 'next/link';
 import ChowLesson from './ChowLesson';
 import { AllLevels } from '@/content';
 import useCompletedLessons from '@/hooks/useCompletedLessons';
+import { nextForCredit } from './courseProgress';
 import { Meter } from '@/components/ui/meter';
 
 /**
@@ -22,11 +23,7 @@ export default function LearnPage() {
   const { completedLessons } = useCompletedLessons();
 
 
-  const isLevelUnlocked = (levelIndex: number) => {
-    if (levelIndex === 0) return true;
-    const prevLevel = AllLevels[levelIndex - 1];
-    return prevLevel.lessons.every(l => completedLessons.includes(l.id));
-  };
+  const next = nextForCredit(completedLessons);
 
   const getLevelProgress = (levelId: number) => {
     const level = AllLevels.find(l => l.id === levelId);
@@ -39,16 +36,17 @@ export default function LearnPage() {
     };
   };
 
-  const totalCompleted = completedLessons.length;
+  const totalCompleted = AllLevels.reduce((sum, level) => sum + getLevelProgress(level.id).completed, 0);
   const totalLessons = AllLevels.reduce((sum, l) => sum + l.lessons.length, 0);
   const overallProgress = (totalCompleted / totalLessons) * 100;
 
   return (
     <div className="min-h-screen">
-      <h1 className="mb-4 font-display text-2xl">Hong Kong Mahjong</h1>
+      <h1 className="mb-4 font-display text-2xl">Learn Hong Kong Mahjong</h1>
       <ChowLesson />
       <div className="px-4 pt-6">
         <h2 className="mb-3 font-display text-xl">Your course</h2>
+        <p className="mb-4 text-sm">Read any lesson for free. Complete lessons in order to earn course credit.</p>
         <Meter value={overallProgress} size="md" tone="highlight" label="Overall progress" />
         <p className="mt-2 text-sm text-foreground/80">
           {totalCompleted}/{totalLessons} lessons completed across {AllLevels.length} levels
@@ -64,14 +62,15 @@ export default function LearnPage() {
           </p>
         </div>
         {AllLevels.map((level, index) => {
-          const unlocked = isLevelUnlocked(index);
+          const unlocked = !next || level.id <= next.level.id;
           const progress = getLevelProgress(level.id);
           const isComplete = progress.completed === progress.total;
 
-          return unlocked ? (
+          return (
             <Link
               key={level.id}
               href={`/learn/${level.id}`}
+              prefetch={false}
               data-testid="learn-level-card"
               className={`block ds-card p-5 transition-colors ${
                 isComplete ? 'border-success/50' : 'hover:border-info/50'
@@ -85,20 +84,6 @@ export default function LearnPage() {
                 previousLevelTitle={index > 0 ? AllLevels[index - 1]?.title : undefined}
               />
             </Link>
-          ) : (
-            <div
-              key={level.id}
-              data-testid="learn-level-card"
-              className="block ds-card p-5 opacity-50"
-            >
-              <LevelCard
-                level={level}
-                progress={progress}
-                unlocked={unlocked}
-                isComplete={false}
-                previousLevelTitle={index > 0 ? AllLevels[index - 1]?.title : undefined}
-              />
-            </div>
           );
         })}
       </div>
@@ -157,7 +142,7 @@ function LevelCard({
         <p className={`text-[17px] font-sans mb-0.5 ${!unlocked ? 'text-muted-foreground' : 'text-foreground'}`}>
           {level.title}
         </p>
-        <p className={`text-sm font-sans mb-1 ${!unlocked ? 'text-muted-foreground/50' : 'text-muted-foreground'}`}>
+        <p className="text-sm font-sans mb-1 text-muted-foreground">
           {level.description}
         </p>
         {unlocked && level.recommendedAction && (
@@ -168,10 +153,10 @@ function LevelCard({
             {level.recommendedAction}
           </p>
         )}
-        <p className={`text-xs font-sans mb-2 ${!unlocked ? 'text-muted-foreground/50' : 'text-highlight'}`}>
+        <p className={`text-xs font-sans mb-2 ${!unlocked ? 'text-muted-foreground' : 'text-highlight'}`}>
           {unlocked
             ? `${level.lessons.length} lessons · ~${minutes} min`
-            : `Locked — complete “${previousLevelTitle}” to unlock.`}
+            : `Credit Locked — complete “${previousLevelTitle}” to unlock.`}
         </p>
 
         {/* Progress bar */}
@@ -195,7 +180,7 @@ function LevelCard({
         {unlocked ? (
           <span className="text-3xl text-info font-light">›</span>
         ) : (
-          <span className="text-lg">🔒</span>
+          <span className="text-sm text-info">Read →</span>
         )}
       </div>
     </div>

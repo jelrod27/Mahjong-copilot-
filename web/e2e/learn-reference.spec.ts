@@ -8,13 +8,18 @@ test.describe('Learn page', () => {
     await expect(page.getByText('YOUR PATH')).toBeVisible();
 
     const levelCards = page.getByTestId('learn-level-card');
-    // Derived, not hardcoded: this asserted exactly 6 and broke when Level 7
-    // shipped, which told us nothing about whether the page works. The real
-    // invariant is that a fresh profile has every level but the first locked.
+    // A fresh profile can read ahead while course credit stays sequential.
     await expect(levelCards.first()).toContainText('Know Your Tiles', { timeout: 10_000 });
     const levelCount = await levelCards.count();
     expect(levelCount).toBeGreaterThanOrEqual(7);
-    await expect(levelCards.filter({ hasText: /Locked — complete/ })).toHaveCount(levelCount - 1);
+    await expect(levelCards.filter({ hasText: /Credit Locked/ })).toHaveCount(levelCount - 1);
+    await levelCards.last().click();
+    await expect(page.getByRole('progressbar', { name: 'Level progress' })).toBeVisible();
+    await page.getByRole('link', { name: /Read →/ }).last().click();
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /continue with Welcome to Mahjong/i })).toBeVisible();
+    await page.goto('/learn');
+    await expect(page.getByText(/^0\/\d+ lessons completed/)).toBeVisible();
   });
 
   test('clicking first level expands to show lessons', async ({ page }) => {

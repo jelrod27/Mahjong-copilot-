@@ -14,17 +14,10 @@ export const Level5: Level = {
     {
       id: "5-1",
       title: "What are Limit Hands?",
-      subtitle: "The holy grails of mahjong",
+      subtitle: "How rare hand patterns reach the scoring limit",
       content: [
-        "Limit hands (also called Yakuman in Japanese) are extremely rare patterns.",
-        "",
-        "They're worth MAXIMUM points — often the entire game's stake.",
-        "",
-        "Characteristics:",
-        "• Extremely specific requirements",
-        "• Nearly impossible to get intentionally",
-        "• Most players never see one in their lifetime",
-        "• Instant game-winners when achieved",
+        "In this Hong Kong Mahjong ruleset, a limit hand reaches the maximum base payment of 8,192 points.",
+        "You can reach it with a named pattern or a total of at least 10 faan. A limit hand wins this hand, and the match can continue.",
         "",
         "But knowing them matters because:",
         "• You might accidentally be one tile away",
@@ -49,14 +42,16 @@ export const Level5: Level = {
     {
       id: "5-2",
       title: "All Honors (字一色)",
-      subtitle: "Every tile is a Wind or Dragon",
+      subtitle: "Build a hand with winds and dragons and see how to count a kong",
       content: [
-        "ALL HONORS: The entire hand (all 14 tiles) consists of Winds and Dragons.",
+        "Every tile in All Honors must be a wind or a dragon.",
         "",
-        "Requirements:",
+        "Standard shape:",
         "• 4 Pungs/Kongs of Winds/Dragons",
         "• 1 Pair of Winds/Dragons",
         "• NO suit tiles at all",
+        "",
+        "Seven Pairs also qualifies for All Honors. Collect a pair of each of the four winds and three dragons.",
         "",
         "Example hand:",
         "• Pung of East Winds",
@@ -65,9 +60,7 @@ export const Level5: Level = {
         "• Pung of White Dragons",
         "• Pair of Green Dragons",
         "",
-        "This is a YAKUMAN (limit hand) in Riichi Mahjong.",
-        "",
-        "The odds? About 1 in 20,000+ hands.",
+        "The kong in this example is one set, so the finished hand contains 15 tiles.",
         "If you see someone collecting honor tiles like crazy... watch out!"
       ],
       tiles: ["wind-east", "wind-east", "wind-east", "wind-south", "wind-south", "wind-south", "dragon-red", "dragon-red", "dragon-red", "dragon-red", "dragon-white", "dragon-white", "dragon-white", "dragon-green", "dragon-green"],
@@ -83,23 +76,15 @@ export const Level5: Level = {
       ]
     },
 
-    // LESSON 3: All Terminals (清老頭 / 混老頭)
+    // LESSON 3: All Terminals (清老頭)
     {
       id: "5-3",
-      title: "All Terminals (清老頭 / 混老頭)",
-      subtitle: "Only 1s and 9s",
+      title: "All Terminals (清老頭)",
+      subtitle: "Which tiles qualify for the All Terminals limit hand in Hong Kong Mahjong?",
       content: [
-        "ALL TERMINALS: Every tile is a 1 or 9 (the ends of each suit).",
+        "Each tile must be a 1 or 9 of a suit.",
         "",
-        "There are two versions:",
-        "",
-        "PURE TERMINALS (清老頭 / Chinroutou):",
-        "• Only 1s and 9s of suits",
-        "• No honor tiles",
-        "",
-        "MIXED TERMINALS (混老頭 / Honroutou):",
-        "• 1s, 9s, AND honor tiles",
-        "• No 2-8 tiles",
+        "A wind or dragon would break this pattern. A hand with terminals and honors can earn other bonuses, but it cannot score All Terminals here.",
         "",
         "Example (Pure):",
         "• Pung of 1-Dots",
@@ -119,9 +104,9 @@ export const Level5: Level = {
           id: "q5-3-1",
           type: "multiple-choice",
           question: "Which tiles can be in an All Terminals hand?",
-          options: ["Any 1s, 9s, and honors", "Only 1s and 9s (no honors)", "Any terminals and winds", "Only 1s, 5s, and 9s"],
-          correctAnswer: "Any 1s, 9s, and honors",
-          explanation: "Mixed Terminals allows 1s, 9s, AND honors. Pure Terminals is 1s and 9s only. The question asked generally, so Mixed is the broader answer."
+          options: ["Any 1s, 9s, and honors", "Which tiles qualify for the All Terminals limit hand in Hong Kong Mahjong? (no honors)", "Any terminals and winds", "Only 1s, 5s, and 9s"],
+          correctAnswer: "Which tiles qualify for the All Terminals limit hand in Hong Kong Mahjong? (no honors)",
+          explanation: "Only suited 1s and 9s qualify. An honor tile rules out the All Terminals limit hand."
         }
       ]
     },
@@ -130,9 +115,9 @@ export const Level5: Level = {
     {
       id: "5-4",
       title: "Nine Gates (九蓮宝燈)",
-      subtitle: "The ultimate suit hand",
+      subtitle: "How to recognize the nine-sided wait in one suit",
       content: [
-        "NINE GATES: The rarest non-honor limit hand.",
+        "Nine Gates needs an unexposed hand of 14 tiles in a single suit.",
         "",
         "Requirements (ALL in ONE suit):",
         "• 1-1-1 of the suit",
@@ -148,13 +133,8 @@ export const Level5: Level = {
         "• 9-Dot, 9-Dot, 9-Dot",
         "• Plus one extra (say, another 5-Dot)",
         "",
-        "If you have this, you can win on ANY Dot tile!",
-        "• Draw 1? Make a Kong of 1s",
-        "• Draw 5? Make a Pung of 5s",
-        "• Draw 9? Make a Kong of 9s",
-        "",
-        "Odds: About 1 in 25,000+ hands.",
-        "The holy grail of suit hands!"
+        "Before adding the extra tile, the 13-tile shape 1112345678999 waits on any number in the suit.",
+        "For example, add a 5 and arrange the hand as 111, 234, 55, 678, 999. The two 5s form your pair."
       ],
       quiz: [
         {
@@ -172,15 +152,15 @@ export const Level5: Level = {
     {
       id: "5-5",
       title: "Thirteen Orphans (国士無双)",
-      subtitle: "The most beautiful hand",
+      subtitle: "How to win with terminals and honors instead of sets",
       content: [
-        "THIRTEEN ORPHANS: The most famous limit hand.",
+        "Thirteen Orphans includes all 13 different terminals and honors plus one duplicate.",
         "",
         "Requirements:",
         "• One of each terminal (1 and 9 of each suit) = 6 tiles",
         "• One of each Wind (East, South, West, North) = 4 tiles",
         "• One of each Dragon (Red, Green, White) = 3 tiles",
-        "• Plus a PAIR of any ONE of those 13 tiles",
+        "• One extra copy of any of those 13 tiles to make a pair",
         "",
         "That's 13 unique tiles + 1 duplicate = 14 tiles.",
         "",
@@ -192,13 +172,7 @@ export const Level5: Level = {
         "• Red, Green, White",
         "• PLUS another White Dragon (the pair)",
         "",
-        "This hand is beautiful because:",
-        "• It uses exactly one of every 'orphan' tile",
-        "• It's recognizable even to non-players",
-        "• It appears in every mahjong anime ever!",
-        "",
-        "Odds: About 1 in 15,000+ hands.",
-        "The crown jewel of mahjong hands."
+        "With one of each of the 13 tiles, any duplicate completes the hand. If you already have a pair, you need the missing terminal or honor."
       ],
       tiles: ["dot-1", "dot-9", "bamboo-1", "bamboo-9", "character-1", "character-9", "wind-east", "wind-south", "wind-west", "wind-north", "dragon-red", "dragon-green", "dragon-white", "dragon-white"],
       quiz: [
@@ -217,9 +191,9 @@ export const Level5: Level = {
     {
       id: "5-6",
       title: "Four Concealed Pungs (四暗刻)",
-      subtitle: "Secret triplets",
+      subtitle: "When can you win Four Concealed Pungs using another player’s discard?",
       content: [
-        "FOUR CONCEALED PUNGS: All Pungs hand... but harder.",
+        "A discard can complete the pair if your four pungs are already concealed.",
         "",
         "Requirements:",
         "• 4 Pungs + 1 Pair",
@@ -233,8 +207,7 @@ export const Level5: Level = {
         "• You can't rely on claiming discards",
         "• Pure luck + patience required",
         "",
-        "This is one of the most common Yakuman hands.",
-        "Still rare (1 in 5,000+), but achievable with good play!"
+        "If a discard completes your fourth pung, that pung no longer qualifies as concealed for this limit hand."
       ],
       quiz: [
         {
@@ -252,9 +225,9 @@ export const Level5: Level = {
     {
       id: "5-7",
       title: "Big Three Dragons (大三元)",
-      subtitle: "Collect them all",
+      subtitle: "Learn which sets of red, green and white dragons make a limit hand",
       content: [
-        "BIG THREE DRAGONS: Pungs of all 3 Dragons.",
+        "Big Three Dragons requires a pung or kong of each dragon.",
         "",
         "Requirements:",
         "• Pung of Red Dragons",
@@ -269,10 +242,7 @@ export const Level5: Level = {
         "• Chow: 2-3-4 of Dots",
         "• Pair of 8-Bamboo",
         "",
-        "This is the EASIEST limit hand to achieve!",
-        "• Odds: About 1 in 1,500 hands",
-        "• You can claim dragon tiles from discards",
-        "• Everyone discards dragons early (usually safe)",
+        "You can claim discards to complete the dragon sets. A kong also counts in place of any of the three pungs.",
         "",
         "Pro tip: If you have 2 pairs of dragons early, consider going for this!"
       ],
@@ -281,10 +251,10 @@ export const Level5: Level = {
         {
           id: "q5-7-1",
           type: "multiple-choice",
-          question: "Why is Big Three Dragons easier than other limit hands?",
-          options: ["You can claim discards", "Dragons are often discarded early", "You only need 3 Pungs", "All of the above"],
-          correctAnswer: "All of the above",
-          explanation: "Big Three Dragons is easiest because you can claim discards, dragons are commonly discarded, and you only need those 3 specific Pungs."
+          question: "Which dragon sets qualify for Big Three Dragons?",
+          options: ["Three pairs", "Any two dragon pungs", "A pung or kong of each dragon", "Three different dragons together"],
+          correctAnswer: "A pung or kong of each dragon",
+          explanation: "Red, Green and White each need a set of three or four identical tiles."
         }
       ]
     },
@@ -292,23 +262,23 @@ export const Level5: Level = {
     // LESSON 8: Summary & Recognition
     {
       id: "5-8",
-      title: "Level 5 Complete!",
-      subtitle: "You know the legends",
+      title: "Mahjong Limit Hands Quiz",
+      subtitle: "Practice recognizing All Honors, Nine Gates, Thirteen Orphans and Big Three Dragons",
       content: [
         "🎉 You now know the most famous limit hands!",
         "",
         "Quick Reference:",
         "• All Honors — Only Winds/Dragons",
-        "• All Terminals — Only 1s, 9s, maybe honors",
+        "• All Terminals — Only suited 1s and 9s",
         "• Nine Gates — One suit, specific 1-9 pattern",
-        "• Thirteen Orphans — One of every terminal/honor + pair",
+        "• Thirteen Orphans — Every terminal and honor plus one duplicate",
         "• Four Concealed Pungs — Self-drawn Pungs only",
         "• Big Three Dragons — Pungs of all 3 Dragons",
         "",
         "Key Takeaways:",
         "• Limit hands are rare but worth knowing",
         "• Watch for opponents collecting unusual tiles",
-        "• Big Three Dragons is the 'achievable' Yakuman",
+        "• You can claim a discard to build Big Three Dragons",
         "• Thirteen Orphans is the most famous",
         "",
         "Up next in Level 6: Strategy and gameplay!"
@@ -317,10 +287,10 @@ export const Level5: Level = {
         {
           id: "q5-8-1",
           type: "multiple-choice",
-          question: "Which limit hand is considered the 'easiest' to achieve?",
+          question: "Which limit hand requires one set of each dragon?",
           options: ["Thirteen Orphans", "Nine Gates", "Big Three Dragons", "Four Concealed Pungs"],
           correctAnswer: "Big Three Dragons",
-          explanation: "Big Three Dragons is easiest because you can claim discards, dragons are commonly discarded, and everyone discards them early as 'safe' tiles."
+          explanation: "Big Three Dragons needs a pung or kong of Red, Green and White Dragons."
         },
         {
           id: "q5-8-2",

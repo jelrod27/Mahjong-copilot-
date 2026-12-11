@@ -13,8 +13,8 @@ export const Level2: Level = {
     // LESSON 1: Introduction to Sets
     {
       id: "2-1",
-      title: "Building Blocks",
-      subtitle: "The three types of sets",
+      title: "Mahjong Sets and How to Build Them",
+      subtitle: "How to spot a pung, chow or kong",
       content: [
         "In mahjong, you win by collecting tiles into valid combinations called 'sets'.",
         "There are only THREE types of sets you need to learn:",
@@ -23,8 +23,8 @@ export const Level2: Level = {
         "2. CHOW (吃) — Three consecutive numbers in the same suit",
         "3. KONG (槓) — Four identical tiles (basically a Pung + 1)",
         "",
-        "A winning hand needs 4 sets + 1 pair (2 identical tiles).",
-        "That's it! Every winning hand follows this pattern.",
+        "A standard hand needs 4 sets and 1 pair. To win, it must meet the minimum faan at your table.",
+        "Seven Pairs and Thirteen Orphans are special shapes that follow different rules.",
         "Let's look at each set type in detail..."
       ]
     },
@@ -32,7 +32,7 @@ export const Level2: Level = {
     // LESSON 2: PUNG (Three of a Kind)
     {
       id: "2-2",
-      title: "PUNG (碰)",
+      title: "What Is a Pung in Mahjong? (碰)",
       subtitle: "Three identical tiles",
       content: [
         "A PUNG is simply three copies of the same tile.",
@@ -73,8 +73,8 @@ export const Level2: Level = {
     // LESSON 3: CHOW (Sequence)
     {
       id: "2-3",
-      title: "CHOW (吃)",
-      subtitle: "Three consecutive numbers",
+      title: "What Is a Chow in Mahjong? (吃)",
+      subtitle: "How to spot a run and claim a discard",
       content: [
         "A CHOW is a sequence of three consecutive numbers in the same suit.",
         "",
@@ -89,7 +89,7 @@ export const Level2: Level = {
         "• Only works with SUIT tiles (Dots, Bamboo, Characters)",
         "• Winds and Dragons CANNOT form Chows",
         "",
-        "Think of it like a straight in poker — sequential cards in the same suit."
+        "You can claim a discard for a chow only from the player immediately before you, on your left."
       ],
       tiles: ["dot-1", "dot-2", "dot-3", "bamboo-4", "bamboo-5", "bamboo-6"],
       quiz: [
@@ -115,8 +115,8 @@ export const Level2: Level = {
     // LESSON 4: KONG (Four of a Kind)
     {
       id: "2-4",
-      title: "KONG (槓)",
-      subtitle: "Four identical tiles = bonus",
+      title: "What Is a Kong in Mahjong? (槓)",
+      subtitle: "Four identical tiles and a replacement draw",
       content: [
         "A KONG is four identical tiles — basically a Pung with an extra copy.",
         "",
@@ -126,9 +126,9 @@ export const Level2: Level = {
         "• Four North Winds",
         "",
         "Why make a Kong?",
-        "• It's worth more points than a Pung",
+        "• A kong counts as one set, just like a pung",
         "• You draw a replacement tile (extra chance to improve your hand)",
-        "• In some variants, it affects the Dora (bonus tile)",
+        "• A win on a kong replacement draw can earn extra faan",
         "",
         "Kong rule:",
         "If you have 3 tiles and someone discards the 4th, you can call 'Kong!'",
@@ -161,7 +161,7 @@ export const Level2: Level = {
       title: "The Pair (將 / 眼)",
       subtitle: "You need a pair to win",
       content: [
-        "A winning hand = 4 sets + 1 pair.",
+        "A standard complete hand has 4 sets and 1 pair.",
         "",
         "The pair (also called 'eyes' or 'head') is two identical tiles.",
         "",
@@ -173,19 +173,19 @@ export const Level2: Level = {
         "Rules for the pair:",
         "• Must be exactly 2 tiles (not 1, not 3)",
         "• Can be ANY tile except Bonus tiles",
-        "• Some special hands don't need a pair (rare)",
+        "• Seven Pairs uses seven pairs instead of the standard shape",
         "",
-        "Finding your pair is crucial — once you have 4 sets, you just need to complete the pair to win!"
+        "After you complete your pair, check that your hand earns enough faan to win."
       ],
       tiles: ["dot-8", "dot-8", "wind-south", "wind-south"],
       quiz: [
         {
           id: "q2-5-1",
           type: "multiple-choice",
-          question: "A winning hand needs how many sets + pair?",
+          question: "How many sets and pairs make a standard complete hand?",
           options: ["3 sets + 1 pair", "4 sets + 1 pair", "5 sets + 1 pair", "4 sets + 2 pairs"],
           correctAnswer: "4 sets + 1 pair",
-          explanation: "Standard mahjong hand: 4 sets (Pungs, Chows, or Kongs) + 1 pair. Total: 14 tiles."
+          explanation: "Four sets and a pair use 14 tiles, plus one extra tile for each kong."
         }
       ]
     },
@@ -194,7 +194,7 @@ export const Level2: Level = {
     {
       id: "2-6",
       title: "Build Your First Sets",
-      subtitle: "Interactive practice",
+      subtitle: "Build a pung, chow or kong by choosing tiles from a practice hand",
       content: [
         "Time to practice building sets!",
         "",
@@ -233,7 +233,7 @@ export const Level2: Level = {
     {
       id: "2-7",
       title: "Complete Hand Example",
-      subtitle: "Putting it all together",
+      subtitle: "See how two pungs, two chows and a pair make a complete 14-tile hand",
       content: [
         "Here's a complete winning hand breakdown:",
         "",
@@ -246,7 +246,7 @@ export const Level2: Level = {
         "Pair:",
         "• Two 8-Bamboo",
         "",
-        "That's 4 sets + 1 pair = 14 tiles = WIN!",
+        "These 14 tiles form a complete hand. You can win when it meets the minimum faan.",
         "",
         "This hand has:",
         "• 2 Pungs (honor tiles)",
@@ -261,17 +261,17 @@ export const Level2: Level = {
     // LESSON 8: Summary & Next Steps
     {
       id: "2-8",
-      title: "Level 2 Complete!",
-      subtitle: "You know the building blocks",
+      title: "Mahjong Sets and Pairs Quiz",
+      subtitle: "Test your knowledge of pungs, chows, kongs and pairs in Hong Kong Mahjong",
       content: [
         "🎉 You now understand how mahjong hands are built!",
         "",
         "Quick recap:",
         "• PUNG = 3 identical tiles",
         "• CHOW = 3 consecutive suit tiles",
-        "• KONG = 4 identical tiles (bonus!)",
+        "• KONG = 4 identical tiles and a replacement draw",
         "• PAIR = 2 identical tiles (the 'eyes')",
-        "• Winning hand = 4 sets + 1 pair (14 tiles)",
+        "• Standard shape = 4 sets + 1 pair (14 tiles plus one per kong)",
         "",
         "Up next in Level 3: Scoring and special hands.",
         "Learn which hands are worth more points and why!"
@@ -288,7 +288,7 @@ export const Level2: Level = {
         {
           id: "q2-8-2",
           type: "multiple-choice",
-          question: "How many tiles total in a winning hand?",
+          question: "How many tiles are in a standard complete hand without kongs?",
           options: ["12", "13", "14", "16"],
           correctAnswer: "14",
           explanation: "4 sets × 3 tiles = 12, plus 1 pair × 2 tiles = 2, total 14 tiles."

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { track } from '@vercel/analytics';
@@ -13,6 +13,11 @@ import Room from './Room';
 
 export default function RoomEntry({ code, casual = false }: { code?: string; casual?: boolean }) {
   const router = useRouter();
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const seats = useBrowserValue(readRooms, null);
   const requestId = useRef<string | null>(null);
   const [name, setName] = useState('');
@@ -56,11 +61,14 @@ export default function RoomEntry({ code, casual = false }: { code?: string; cas
         ? { op: 'join', name: name.trim(), code, ticket }
         : { op: casual ? 'find' : 'create', name: casual ? 'Guest' : name.trim(),
             ticket, requestId: requestId.current ??= crypto.randomUUID() });
+      // The room may already exist even if the player has since left this page.
       rememberSeat(room);
+      if (!active.current) return;
       track('Room entered', { method: code ? 'invite' : casual ? 'casual' : 'host' });
       if (code) setJoined(room.token);
       else router.push('/multiplayer/game/' + room.code);
     } catch (err) {
+      if (!active.current) return;
       setError(err instanceof RoomError ? err.message : 'Unable to reach the room. Check your connection and try again.');
       setBusy(false);
     }

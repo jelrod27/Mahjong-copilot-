@@ -85,3 +85,15 @@ test('casual matching deals with NPCs even with one guest', async ({ page }) => 
   await secondTab.close();
   await expect(page.getByTestId('human-hand-tile').first()).toBeVisible({ timeout: 25_000 });
 });
+
+test('Club Cup hosts can schedule a repeat meeting and deal a tournament', async ({ page }) => {
+  await create(page);
+  await page.getByText('Plan a weekly Mahjong night').click();
+  await page.getByLabel('First meeting').fill('2027-02-10T18:00');
+  const href = await page.getByRole('link', { name: /Download weekly/ }).getAttribute('href');
+  expect(decodeURIComponent(href!)).toContain('RRULE:FREQ=WEEKLY');
+  expect(decodeURIComponent(href!)).toContain(page.url());
+  await page.getByRole('button', { name: /four-hand Club Cup/ }).click();
+  await expect(page.getByText(/Cup 1\/4/)).toBeVisible();
+  await expect(page.getByTestId('human-hand-tile')).toHaveCount(14);
+});

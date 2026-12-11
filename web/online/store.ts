@@ -4,7 +4,7 @@ import type { RoomRequest, RoomView } from './protocol';
 import { hasTicket, newRoom, PUBLIC_WAIT_MS, type Room, updateRoom } from './room';
 import { RoomError } from './requests';
 
-const WEEK = 7 * 24 * 60 * 60;
+const ROOM_TTL = 8 * 24 * 60 * 60;
 const PREFIX = 'mahjong:rooms:v1:';
 const QUEUE = PREFIX + 'casual';
 
@@ -127,7 +127,7 @@ export async function serveRoom(input: RoomRequest, store: Store): Promise<RoomV
     }
     const response = updateRoom(room, input, now);
     const value = JSON.stringify(room);
-    if (value !== raw && !await store.swap(key, raw, value, WEEK)) continue;
+    if (value !== raw && !await store.swap(key, raw, value, ROOM_TTL)) continue;
     if (assignment && !assigned) await store.swap(assignment, null, code, 120);
     return response;
   }

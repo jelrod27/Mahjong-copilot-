@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { getSeatWinds } from '@/engine/matchManager';
 import { getAIDecision, getAIClaimDecision } from '@/engine/ai';
 import { redactFor } from '@/engine/redaction';
 import { calculateScore, calculatePayment } from '@/engine/scoring';
@@ -31,6 +32,9 @@ interface Guest {
 }
 
 export interface Room {
+  cup: RoomView['cup'];
+  lastCup: RoomView['lastCup'];
+  lastResult: RoomView['lastResult'];
   code: string;
   public: boolean;
   createdAt: number;
@@ -48,7 +52,7 @@ export interface Room {
 
 export function newRoom(code: string, isPublic: boolean, now: number): Room {
   return {
-    code, public: isPublic, createdAt: now, host: 0, locked: false, guests: [null, null, null, null],
+    cup: null, lastCup: null, lastResult: null, code, public: isPublic, createdAt: now, host: 0, locked: false, guests: [null, null, null, null],
     reports: [], revision: 0, handNumber: 0, humansAtDeal: 0, game: null, scoring: null,
     deadline: isPublic ? now + PUBLIC_WAIT_MS : 0,
   };
@@ -92,11 +96,14 @@ function deal(room: Room, now: number) {
   room.humansAtDeal = 4 - aiPlayers.length;
   room.handNumber++;
   room.scoring = null;
+  // A Club Cup lasts exactly four hands, each seat deals once.
+  const dealerIndex = room.cup?.completed ?? 0;
   room.game = initializeGame({
+    dealerIndex, seatWinds: getSeatWinds(dealerIndex, 4),
     playerNames: room.guests.map((g, i) => g && !g.waiting ? g.name : NPC_NAMES[i]),
     aiPlayers, seatIds: SEAT_IDS, humanPlayerId: SEAT_IDS[0], minFaan: 0,
   });
-  step(room, 0, { type: 'DRAW' }, now);
+  step(room, dealerIndex, { type: 'DRAW' }, now);
 }
 
 function settle(room: Room, game: GameState) {
@@ -111,6 +118,17 @@ function settle(room: Room, game: GameState) {
     for (const payment of score.payment.payments) {
       deltas[payment.fromPlayerIndex] -= payment.amount;
       deltas[payment.toPlayerIndex] += payment.amount;
+    }
+  }
+  room.lastResult = {
+    hand: room.handNumber, winner: game.players[winner]?.name ?? null,
+    faan: room.scoring?.totalFan ?? 0, changes: [...deltas],
+  };
+  if (room.cup) {
+    room.cup.completed++;
+    room.cup.points = room.cup.points.map((score, seat) => score + deltas[seat]);
+    if (room.cup.completed === 4) {
+      room.lastCup = { names: game.players.map(p => p.name), points: [...room.cup.points] };
     }
   }
   room.guests.forEach((guest, seat) => {
@@ -192,6 +210,7 @@ function view(room: Room, viewer: number, token: string, now: number): RoomView 
   const phase = !room.game ? 'lobby' : room.game.phase === GamePhase.PLAYING ? 'playing' : 'finished';
   return {
     code: room.code, public: room.public, host: room.host, viewer, token, locked: room.locked,
+    cup: room.cup, lastCup: room.lastCup, lastResult: room.lastResult,
     createdAt: room.createdAt, revision: room.revision, handNumber: room.handNumber,
     humansAtDeal: room.humansAtDeal, remainingMs: Math.max(0, room.deadline - now), phase, game,
     seats: room.guests.map((g, i) => ({
@@ -246,6 +265,12 @@ export function updateRoom(room: Room, input: RoomRequest, now: number): RoomVie
       if (room.revision !== input.revision || room.game?.phase === GamePhase.PLAYING) {
         throw new RoomError('A hand has already started.');
       }
+      if (input.cup) {
+        if (room.public || (room.cup && room.cup.completed < 4)) throw new RoomError('Cannot start another cup.');
+        room.cup = { completed: 0, points: [0, 0, 0, 0] };
+      } else if (room.cup?.completed === 4) {
+        room.cup = null;
+      }
       deal(room, now);
       break;
     case 'act':
@@ -259,6 +284,8 @@ export function updateRoom(room: Room, input: RoomRequest, now: number): RoomVie
       if (room.guests.every(g => !g)) room.locked = false;
       if (room.game && !room.guests.some(g => g && !g.waiting)) {
         room.game = null;
+        room.cup = null;
+        room.lastResult = null;
         room.scoring = null;
         room.revision++;
         room.deadline = room.public ? now + PUBLIC_WAIT_MS : 0;

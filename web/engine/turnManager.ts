@@ -11,7 +11,7 @@ import {
 } from '@/models/GameState';
 import { TileFactory } from '@/models/Tile';
 import { GameAction, ScoringContext, ScoringResult, WinMethod, DEFAULT_MIN_FAAN } from './types';
-import { createRng, shuffleInPlace, randomSeed } from './rng';
+import { wallRng, shuffleInPlace, randomSeed } from './rng';
 import { isWinningHand, canPlayerWin, isTenpai } from './winDetection';
 import { getAvailableClaims, resolveClaimRequests, isChow, isPung, isKong } from './claiming';
 import { meetsMinFaan, calculateScore } from './scoring';
@@ -192,7 +192,7 @@ export interface GameOptions {
 export function initializeGame(options: GameOptions): GameState {
   const seed = options.seed ?? randomSeed();
   const tiles = TileFactory.getAllTiles();
-  shuffleInPlace(tiles, createRng(seed));
+  shuffleInPlace(tiles, wallRng(seed));
 
   const dealerIndex = options.dealerIndex ?? 0;
   const winds: WindTile[] = options.seatWinds ?? [WindTile.EAST, WindTile.SOUTH, WindTile.WEST, WindTile.NORTH];

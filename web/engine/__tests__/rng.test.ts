@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createRng, deterministicNoise, shuffleInPlace, randomSeed } from '../rng';
+import { wallRng, createRng, deterministicNoise, shuffleInPlace, randomSeed } from '../rng';
 
 describe('randomSeed', () => {
   it('is available in this runtime', () => {
@@ -61,4 +61,13 @@ describe('seeded determinism still holds', () => {
   it('deterministicNoise separates different parts', () => {
     expect(deterministicNoise('a', 1)).not.toBe(deterministicNoise('a', 2));
   });
+});
+
+it('replays the exact online wall swaps independently of the legacy seed hash', () => {
+  const tiles = Array.from({ length: 144 }, (_, i) => i);
+  const same = [...tiles];
+  const swaps = tiles.slice(1).reverse().map(n => n.toString(16).padStart(2, '0'));
+  expect(shuffleInPlace(same, wallRng('room-v1:' + swaps.join('')))).toEqual(tiles);
+  expect(shuffleInPlace(same, wallRng('room-v1:' + '00'.repeat(143)))).toEqual([...tiles.slice(1), 0]);
+  expect(() => wallRng('room-v1:' + 'ff'.repeat(143))()).toThrow('Invalid wall replay');
 });

@@ -1,14 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { randomInt } from 'node:crypto';
 import { POST } from '@/app/api/rooms/route';
 import { resetRateLimits } from '@/lib/apiRateLimit';
 import { isHiddenTile, TileFactory, TileSuit } from '@/models/Tile';
+import { initializeGame } from '@/engine/turnManager';
 import { GamePhase } from '@/models/GameState';
 import { newRoom, updateRoom, PUBLIC_WAIT_MS } from '../room';
 import { memoryStore, roomStore, serveRoom } from '../store';
 import { parseRequest } from '../requests';
 import type { RoomRequest, RoomView } from '../protocol';
 
+vi.mock('node:crypto', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:crypto')>();
+  return { ...actual, randomInt: vi.fn(actual.randomInt) };
+});
+
+function fixedDeal() {
+  // A repeatable legal sequence of Fisher-Yates swaps for full-hand tests.
+  vi.mocked(randomInt).mockImplementation((max: number) => Math.floor(max / 2));
+}
+
 beforeEach(() => {
+  vi.mocked(randomInt).mockReset();
   vi.useFakeTimers();
   vi.setSystemTime(1_000_000);
   vi.stubEnv('UPSTASH_REDIS_REST_URL', undefined);
@@ -43,6 +56,11 @@ describe('room authority', () => {
     const { room, seats, send } = lobby(count);
     send(start(seats[0]));
     const whole = room.game!;
+    expect(whole.seed).toMatch(/^room-v1:[a-f0-9]{286}$/);
+    const replay = initializeGame({
+      playerNames: whole.players.map(p => p.name), humanPlayerId: 'east', aiPlayers: [], seed: whole.seed,
+    });
+    expect(replay.players[1].hand).toEqual(whole.players[1].hand);
     expect(whole.players.map(p => p.id)).toEqual(['east', 'south', 'west', 'north']);
     expect(whole.players.filter(p => p.isAI)).toHaveLength(4 - count);
     for (const [index, seat] of seats.entries()) {
@@ -100,8 +118,7 @@ describe('room authority', () => {
   });
 
   it('handles a real hand to completion, records standings, admits the next guest and starts fresh', () => {
-    // Use a fixed deal and force deadlines without relying on real clocks.
-    vi.spyOn(crypto, 'getRandomValues').mockImplementation(buffer => buffer);
+    fixedDeal();
     const { room, seats: [host], send } = lobby(1);
     let state = send(start(host));
     const late = send(join(host.code));
@@ -268,7 +285,7 @@ it('returns an abandoned private hand to the lobby for late arrivals', () => {
 });
 
 it('runs a four-hand Club Cup, rotates the dealer and retains the last recap', () => {
-  vi.spyOn(crypto, 'getRandomValues').mockImplementation(buffer => buffer);
+  fixedDeal();
   const { seats: [host, other], send } = lobby(2);
   expect(() => send({ ...start(other), cup: true })).toThrow(/host/);
   let state = send({ ...start(host), cup: true });

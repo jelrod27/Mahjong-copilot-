@@ -9,15 +9,32 @@ async function expectGameBoardReady(page: Page) {
   await expect(page.getByTestId('game-phase-banner')).toBeVisible({ timeout: 60_000 });
 }
 
-async function expectDialogContrast(page: Page) {
+async function expectContrast(page: Page, selector: string) {
   const results = await new AxeBuilder({ page })
-    .include('[role="dialog"]')
+    .include(selector)
     .withRules(['color-contrast'])
     .analyze();
   expect(results.violations).toEqual([]);
 }
 
 test.describe('Solo play', () => {
+  test('selected options stay readable at rest, with keyboard focus and on hover', async ({ page }) => {
+    await page.goto('/play');
+    await page.getByText('Customize game', { exact: true }).click();
+    const selected = 'details button[aria-pressed="true"]';
+    await expect(page.locator(selected)).toHaveCount(3);
+    await expectContrast(page, selected);
+
+    const quick = page.getByRole('button', { name: /QUICK GAME/ });
+    await page.keyboard.press('Tab');
+    await expect(quick).toBeFocused();
+    await quick.hover();
+    await quick.evaluate(async button => {
+      await Promise.all(button.getAnimations().map(animation => animation.finished));
+    });
+    await expectContrast(page, selected);
+  });
+
   test('play lobby: pick difficulty and open live game', async ({ page }) => {
     await page.goto('/play');
     await expect(page.getByRole('heading', { name: 'HONG KONG' })).toBeVisible();
@@ -56,13 +73,13 @@ test.describe('Solo play', () => {
       const dialog = page.getByRole('dialog', { name: /replace.*saved match/i });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
-      await expectDialogContrast(page);
+      await expectContrast(page, '[role="dialog"]');
       const replace = dialog.getByRole('button', { name: 'Replace saved match' });
       await replace.hover();
       await replace.evaluate(async button => {
         await Promise.all(button.getAnimations().map(animation => animation.finished));
       });
-      await expectDialogContrast(page);
+      await expectContrast(page, '[role="dialog"]');
       await page.screenshot({ path: testInfo.outputPath('saved-match-confirmation.png') });
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();

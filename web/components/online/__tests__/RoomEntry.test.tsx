@@ -1,0 +1,178 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { store } from '@/store';
+import { newRoom, updateRoom } from '@/online/room';
+import type { RoomView } from '@/online/protocol';
+import RoomEntry from '../RoomEntry';
+import OnlineHand from '../OnlineHand';
+import { readRooms, rememberSeat, roomTicket } from '../roomStorage';
+
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('@vercel/analytics', () => ({ track: vi.fn() }));
+
+const code = 'ABC12345';
+const fetchMock = vi.fn();
+
+function fixture() {
+  const state = newRoom(code, false, 0);
+  const host = updateRoom(state, { op: 'create', name: 'Lee' }, 0);
+  const guest = updateRoom(state, { op: 'join', name: 'Zoe', code }, 1);
+  const room = updateRoom(state, { op: 'poll', token: host.token, code }, 2);
+  return { room, state, guest };
+}
+
+function renderRoom(code?: string, casual = false) {
+  return render(<Provider store={store}><RoomEntry code={code} casual={casual} /></Provider>);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it('accepts codes from the lobby, validating pasted input and never including seat credentials', () => {
+  renderRoom();
+  const open = screen.getByRole('button', { name: 'Open invitation' });
+  expect(open).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(/room code/), { target: { value: 'aBc 12345' } });
+  fireEvent.click(open);
+  expect(router.push).toHaveBeenCalledWith('/multiplayer/game/' + code);
+});
+
+it('creates a room, persists only the seat and navigates without exposing the token', async () => {
+  const { room } = fixture();
+  fetchMock.mockResolvedValueOnce(Response.json(room));
+  renderRoom();
+  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: ' Lee ' } });
+  fireEvent.click(screen.getByText('Create private room'));
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith('/multiplayer/game/' + code));
+  const request = JSON.parse(fetchMock.mock.calls[0][1].body);
+  expect(request).toEqual({ op: 'create', name: 'Lee', ticket: roomTicket(), requestId: expect.any(String) });
+  expect(request.ticket).not.toBe(request.requestId);
+  expect(readRooms()).toEqual([{ code, token: room.token, public: false, favorite: false }]);
+});
+
+it('reports offline service errors and permits retrying a casual search', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ error: 'Service unavailable' }, { status: 503 }));
+  renderRoom(undefined, true);
+  fireEvent.click(screen.getByText('Find a match'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Service unavailable');
+  expect(screen.getByText('Find a match')).toBeEnabled();
+});
+
+it('joins an invitation with a viewer-specific seat, and hides host privileges', async () => {
+  const { guest } = fixture();
+  fetchMock.mockImplementation(async () => Response.json(guest));
+  renderRoom(code);
+  expect(fetchMock).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Zoe' } });
+  fireEvent.click(screen.getByText('Join room'));
+  expect(await screen.findByText('Zoe (you)')).toBeVisible();
+  expect(screen.queryByText(/Deal now/)).toBeNull();
+  expect(screen.getByText(/Waiting for Lee/)).toBeVisible();
+});
+
+it('restores a private seat, favorites the room and starts a hand using a revision', async () => {
+  const { room, state } = fixture();
+  rememberSeat(room);
+  const started = updateRoom(state, { code, token: room.token, op: 'start', revision: room.revision }, 100);
+  fetchMock.mockResolvedValueOnce(Response.json(room)).mockResolvedValueOnce(Response.json(started));
+  renderRoom(code);
+  await screen.findByRole('list', { name: 'Seat list' });
+  fireEvent.click(screen.getByRole('button', { name: 'Favorite room' }));
+  expect(readRooms()[0].favorite).toBe(true);
+  fireEvent.click(screen.getByText(/Deal now/));
+  expect(await screen.findByText('Choose a discard')).toBeVisible();
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+    code, token: room.token, op: 'start', revision: room.revision,
+  });
+  const tiles = screen.getAllByTestId('human-hand-tile');
+  expect(tiles).toHaveLength(14);
+  const discard = screen.getByRole('button', { name: 'Discard' });
+  expect(discard).toBeDisabled();
+  fireEvent.click(within(tiles[0]).getByRole('button'));
+  fetchMock.mockResolvedValueOnce(Response.json({ error: 'Turn ended' }, { status: 409 }));
+  fireEvent.click(discard);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Turn ended');
+  expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
+    code, token: room.token, op: 'act', revision: started.revision,
+    action: { type: 'DISCARD', tileId: tiles[0].dataset.flightTile },
+  });
+});
+
+it('forgets an expired seat and offers a fresh join', async () => {
+  rememberSeat(fixture().room);
+  fetchMock.mockResolvedValueOnce(Response.json({ error: 'Expired' }, { status: 403 }));
+  renderRoom(code);
+  expect(await screen.findByRole('alert')).toHaveTextContent('seat expired');
+  expect(screen.getByText('Join room')).toBeDisabled();
+  expect(readRooms()).toEqual([]);
+});
+
+it('retries a failed poll without repeating mutations', async () => {
+  vi.useFakeTimers();
+  const { room } = fixture();
+  rememberSeat(room);
+  fetchMock.mockRejectedValueOnce(new Error('No network')).mockResolvedValueOnce(Response.json(room));
+  renderRoom(code);
+  await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+  expect(screen.getByRole('alert')).toHaveTextContent('Reconnecting');
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  expect(screen.getByText('Lee (you)')).toBeVisible();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it('offers several chow combinations and submits only the permitted tile IDs', () => {
+  const { room, state } = fixture();
+  const view = updateRoom(state, { code, token: room.token, op: 'start', revision: room.revision }, 200);
+  const game = view.game!;
+  const player = game.players[0];
+  const choices = [player.hand.slice(0, 2), player.hand.slice(2, 4)];
+  const claiming: RoomView = {
+    ...view,
+    game: { ...game, turnPhase: 'claim', claimablePlayers: [player.id] },
+    claims: [
+      { playerId: player.id, claimType: 'chow', priority: 1, tilesFromHand: choices },
+      { playerId: player.id, claimType: 'win', priority: 4, tilesFromHand: [player.hand] },
+    ],
+  };
+  const act = vi.fn();
+  render(<Provider store={store}><OnlineHand room={claiming} disabled={false} act={act} /></Provider>);
+  fireEvent.click(screen.getAllByText(/Chow /)[1]);
+  expect(act).toHaveBeenCalledWith({ type: 'CLAIM', claimType: 'chow', tileIds: choices[1].map(t => t.id) });
+  fireEvent.click(screen.getByText('win'));
+  expect(act).toHaveBeenCalledWith({ type: 'CLAIM', claimType: 'win', tileIds: [] });
+  fireEvent.click(screen.getByText('Pass'));
+  expect(act).toHaveBeenCalledWith({ type: 'PASS' });
+});
+
+it('reuses one browser ticket and one request id when room creation is retried', async () => {
+  const { room } = fixture();
+  fetchMock.mockRejectedValueOnce(new Error('Response lost')).mockResolvedValueOnce(Response.json(room));
+  renderRoom();
+  fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Lee' } });
+  fireEvent.click(screen.getByText('Create private room'));
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByText('Create private room'));
+  await waitFor(() => expect(router.push).toHaveBeenCalled());
+  const [first, second] = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
+  expect(first.ticket).toEqual(roomTicket());
+  expect(first.requestId).toEqual(expect.any(String));
+  expect(first).toEqual(second);
+});
+
+it('shows the service error with an offline alternative while keeping the current seat', async () => {
+  rememberSeat(fixture().room);
+  fetchMock.mockResolvedValueOnce(Response.json({ error: 'Room service unavailable.' }, { status: 503 }));
+  renderRoom(code);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Room service unavailable');
+  expect(screen.getByRole('link', { name: 'Play solo' })).toHaveAttribute('href', '/play');
+  expect(readRooms()).toHaveLength(1);
+});

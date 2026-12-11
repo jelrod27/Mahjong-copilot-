@@ -23,7 +23,7 @@ export function AppSidebar() {
       <SidebarHeader className="p-4 border-b border-border/20">
         <Link href="/" className="block">
           <h1 className="font-display text-sm text-highlight ds-text-glow-strong leading-relaxed">
-            16 BIT
+            16-BIT
             <br />
             MAHJONG
           </h1>
@@ -64,10 +64,10 @@ export function AppSidebar() {
       <SidebarFooter className="p-4 border-t border-border/10 bg-elevated/50 backdrop-blur-xs group-data-[collapsible=icon]:hidden">
         <div className="rounded-sm border border-info/20 bg-info/5 p-3 text-center">
           <p className="font-display text-[9px] text-info tracking-tighter">
-            LOCAL MODE
+            GUEST PLAY
           </p>
           <p className="mt-2 font-sans text-xs text-muted-foreground leading-relaxed">
-            Progress stays on this device. Accounts return with multiplayer.
+            Solo progress stays on this device. Invite a friend as a guest.
           </p>
         </div>
       </SidebarFooter>

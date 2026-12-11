@@ -11,11 +11,11 @@
  * so the duplication cannot drift silently.
  */
 export const TOKENS = {
-  background: 'rgb(13, 15, 20)',
-  foreground: 'rgb(232, 223, 208)',
-  mutedForeground: 'rgb(168, 155, 140)',
-  info: 'rgb(91, 159, 168)',
-  highlight: 'rgb(232, 197, 90)',
+  background: 'rgb(20, 19, 43)',
+  foreground: 'rgb(255, 248, 234)',
+  mutedForeground: 'rgb(196, 187, 217)',
+  info: 'rgb(146, 202, 255)',
+  highlight: 'rgb(255, 205, 131)',
 } as const;
 
 /** The `--color-*` custom property each token mirrors. */

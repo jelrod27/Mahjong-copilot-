@@ -1,28 +1,15 @@
 import { pageMetadata } from '@/lib/siteMetadata';
-import DeferredFeaturePage from '@/components/DeferredFeaturePage';
+import RoomEntry from '@/components/online/RoomEntry';
 
 export const metadata = pageMetadata({
-  title: 'Paused feature',
-  description: 'This feature is paused while solo play, learning, and reference ship first.',
+  title: 'Play Mahjong with friends',
+  description: 'Invite a friend, join a private room or find a casual hand. NPCs fill any open seats.',
   path: '/multiplayer/lobby',
   noindex: true,
 });
 
-export default function MultiplayerLobbyPage() {
-  return (
-    <DeferredFeaturePage
-      title="Online Mahjong is coming later"
-      eyebrow="MULTIPLAYER LATER"
-      description="Online lobbies are intentionally out of scope while the app focuses on solo gameplay, learning flow, accessibility, and local developer reliability."
-      details={[
-        'No login wall for the current release.',
-        'No Supabase room service in the app shell.',
-        'Multiplayer returns when competition is fully scoped.',
-      ]}
-      primaryHref="/play"
-      primaryLabel="PLAY SOLO"
-      secondaryHref="/practice"
-      secondaryLabel="PRACTICE"
-    />
-  );
+export default async function MultiplayerLobbyPage({
+  searchParams,
+}: { searchParams: Promise<{ mode?: string }> }) {
+  return <RoomEntry casual={(await searchParams).mode === 'casual'} />;
 }

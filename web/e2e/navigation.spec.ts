@@ -10,7 +10,7 @@ const mainRoutes: { path: string; expectText: string | RegExp }[] = [
   { path: '/login', expectText: 'Accounts are paused' },
   { path: '/signup', expectText: 'Account creation is paused' },
   { path: '/profile', expectText: 'Profiles are deferred' },
-  { path: '/multiplayer/lobby', expectText: 'Online Mahjong is coming later' },
+  { path: '/multiplayer/lobby', expectText: 'Play with friends' },
 ];
 
 test.describe('Main app routes', () => {

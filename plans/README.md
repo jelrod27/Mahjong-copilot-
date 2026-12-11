@@ -1,6 +1,10 @@
 # Implementation Plans
 
-Four rounds are recorded here.
+## Harbour Arcade
+
+| Plan | Title | Status |
+|------|-------|--------|
+| 038 | [First discard to a shared room](038-harbour-arcade.md) | **IN PROGRESS** |
 
 ## Solo polish — 2026-11-14
 

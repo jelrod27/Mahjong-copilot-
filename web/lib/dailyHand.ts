@@ -103,6 +103,17 @@ export function recordDailyResult(result: DailyResult, now: Date = new Date()): 
   return getDailyState(now);
 }
 
+// Recheck at completion in case another tab posted today's result first.
+export function finishDailyAttempt(challenge: ReturnType<typeof dailyChallenge>, result: DailyResult) {
+  const date = new Date(challenge.date);
+  if (challenge.replay || getDailyState(date).playedToday) {
+    return { replay: true, today: challenge.date, playedToday: true, todayResult: result, streak: 0, bestStreak: 0 };
+  }
+  const state = recordDailyResult(result, date);
+  if (!state.todayResult) return { ...state, todayResult: result, unsaved: true, replay: false };
+  return { ...state, replay: false };
+}
+
 /** Mentor greeting for the current streak (story bible: Gam is the voice). */
 export function gamStreakLine(state: DailyState): string {
   if (state.playedToday && state.streak >= 7) return `${state.streak} days straight. The regulars are asking about you.`;
@@ -146,7 +157,7 @@ export function dailyChallenge(date: string | null, now = new Date()) {
       return { date, replay: true };
     }
   }
-  return { date: today, replay: false };
+  return { date: today, replay: getDailyState(now).playedToday };
 }
 
 /** A friend's score is self-reported. It never enters stats or standings. */

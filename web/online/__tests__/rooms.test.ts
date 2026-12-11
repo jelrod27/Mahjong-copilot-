@@ -51,6 +51,20 @@ function lobby(count: number) {
   return { room, send, seats };
 }
 
+function winningTiles() {
+  const dots = TileFactory.getAllTiles().filter(tile => tile.suit === TileSuit.DOT);
+  const hand = [1, 2, 3, 4].flatMap(n => dots.filter(tile => tile.number === n).slice(0, 3));
+  hand.push(...dots.filter(tile => tile.number === 5).slice(0, 2));
+  return hand;
+}
+
+function giveDealerWinningDraw(room: ReturnType<typeof newRoom>) {
+  const game = room.game!;
+  const hand = winningTiles();
+  game.players[game.currentPlayerIndex].hand = hand;
+  game.lastDrawnTile = hand[13];
+}
+
 describe('room authority', () => {
   it.each([1, 2, 3, 4])('keeps identities independent of the %i active guests and redacts each seat', count => {
     const { room, seats, send } = lobby(count);
@@ -143,29 +157,104 @@ describe('room authority', () => {
     expect(() => send(start(state))).toThrow();
   });
 
-  it('enforces lock, host privileges, reaction cooldown, reports and guest revocation', () => {
+  it('allows only the host to deal', () => {
+    const { seats: [, guest], send } = lobby(2);
+    expect(() => send(start(guest))).toThrow(/host/);
+  });
+
+  it('keeps one report per guest pair and omits reports from the room view', () => {
     const { seats: [a, b], send, room } = lobby(2);
-    const guestId = b.seats[1].guestId!;
-    expect(() => send(start(b))).toThrow();
-    const report = { ...auth(a), op: 'report', reason: 'name', guestId } as const;
+    const report = { ...auth(a), op: 'report', reason: 'name', guestId: b.seats[1].guestId! } as const;
     send(report);
     send(report);
     expect(room.reports).toHaveLength(1);
     expect(send(poll(b))).not.toHaveProperty('reports');
+  });
+
+  it('expires reactions after four seconds and prevents repeats during that window', () => {
+    const { seats: [a, b], send } = lobby(2);
     const react = { ...auth(b), op: 'react', reaction: 'Hello' } as const;
     send(react);
     expect(send(poll(a)).seats[1].reaction).toBe('Hello');
     expect(() => send(react)).toThrow();
     advance(4_000);
     expect(send(poll(a)).seats[1].reaction).toBeNull();
+  });
+
+  it('revokes a removed guest’s credentials and locks the room', () => {
+    const { seats: [a, b], send } = lobby(2);
+    const guestId = b.seats[1].guestId!;
     send({ ...auth(a), op: 'kick', guestId });
-    expect(() => send(poll(b))).toThrow();
-    expect(() => send(join(a.code))).toThrow();
+    expect(() => send(poll(b))).toThrow(/expired/);
+    expect(send(poll(a)).locked).toBe(true);
     send({ ...auth(a), op: 'lock', locked: false });
-    const replacement = send(join(a.code));
-    expect(replacement.seats[1].guestId).not.toBe(guestId);
+    expect(send(join(a.code)).seats[1].guestId).not.toBe(guestId);
+  });
+
+  it('rejects new arrivals until the host unlocks the room', () => {
+    const { seats: [a], send } = lobby(1);
+    send({ ...auth(a), op: 'lock', locked: true });
+    expect(() => send(join(a.code))).toThrow(/locked/);
+    send({ ...auth(a), op: 'lock', locked: false });
+    expect(send(join(a.code)).viewer).toBe(1);
+  });
+
+  it('hands hosting to a remaining guest on departure', () => {
+    const { seats: [a, b], send } = lobby(2);
     send({ ...auth(a), op: 'leave' });
-    expect(send(poll(replacement)).host).toBe(1);
+    expect(send(poll(b)).host).toBe(1);
+  });
+
+  it('restores the hand and legal actions for an occupant absent at the deal', () => {
+    const { room, seats: [dealer, host], send } = lobby(2);
+    advance(16_000);
+    const startView = send(start(host));
+    expect(startView.humansAtDeal).toBe(1);
+    expect(startView.seats[0]).toMatchObject({ disconnected: true, npc: true });
+    const late = send(join(room.code));
+    const back = send(poll(dealer));
+    expect(back.game?.players[0]).toMatchObject({ name: 'Sam', isAI: false, hand: room.game!.players[0].hand });
+    expect(back.humansAtDeal).toBe(1);
+    expect(back.seats[0]).toMatchObject({ disconnected: false, npc: false, waiting: false });
+    const tileId = back.game!.players[0].hand[0].id;
+    send({ ...auth(dealer), op: 'act', revision: back.revision, action: { type: 'DISCARD', tileId } });
+    expect(room.game!.turnHistory[0].tile?.id).toBe(tileId);
+    expect(send(poll(late)).game).toBeNull();
+  });
+
+  it('keeps a pending NPC win private and credits the NPC if the guest reconnects mid-claim', () => {
+    const { room, seats: [host, away, peer], send } = lobby(3);
+    advance(16_000);
+    send(poll(host));
+    send(poll(peer));
+    const initial = send(start(host));
+    const game = room.game!;
+    const hand = winningTiles();
+    const discard = hand.pop()!;
+    game.players[0].hand = [discard];
+    game.players[1].hand = hand;
+    game.players[2].hand = TileFactory.getAllTiles().filter(t => t.suit === TileSuit.DOT && t.number === 5).slice(2);
+    game.players[3].hand = [];
+    send({ ...auth(host), op: 'act', revision: initial.revision, action: { type: 'DISCARD', tileId: discard.id } });
+    send(poll(away));
+    const pending = send(poll(peer));
+    expect(pending.game!.pendingClaims).toEqual([]);
+    const result = send({ ...auth(peer), op: 'act', revision: pending.revision, action: { type: 'PASS' } });
+    expect(result.lastResult?.winner).toBe('Mei');
+    expect(result.seats[1].wins).toBe(0);
+  });
+
+  it.each(['before', 'after'])('scores an NPC win for the Cup seat only when a guest disconnected %s the deal', when => {
+    const { room, seats: [dealer, peer], send } = lobby(2);
+    if (when === 'before') advance(16_000);
+    send({ ...start(when === 'before' ? peer : dealer), cup: true });
+    giveDealerWinningDraw(room);
+    advance(16_000);
+    const result = send(poll(peer));
+    expect(result.lastResult?.winner).toBe('Riko');
+    expect(result.cup!.points[0]).toBeGreaterThan(0);
+    expect(result.seats[0]).toMatchObject({ hands: 0, points: 0, wins: 0 });
+    expect(send(poll(dealer)).seats[0].wins).toBe(0);
   });
 });
 
@@ -313,4 +402,66 @@ it('runs a four-hand Club Cup, rotates the dealer and retains the last recap', (
   expect(late.game).toBeNull();
   expect(late.lastCup?.names[late.viewer]).toBe('Hana');
   expect(late.lastCup?.points).toEqual(totals);
+});
+
+it('promotes a waiting host and redeals the interrupted Cup hand without losing prior seat scores', () => {
+  const { room, seats: [host], send } = lobby(1);
+  const first = send({ ...start(host), cup: true });
+  giveDealerWinningDraw(room);
+  const finished = send({ ...auth(host), op: 'act', revision: first.revision, action: { type: 'DECLARE_WIN' } });
+  const points = [...finished.cup!.points];
+  expect(points[0]).toBeGreaterThan(0);
+  const interrupted = send(start(finished));
+  const late = send(join(room.code));
+  // A due NPC turn must not settle an abandoned hand on the last player's way out.
+  giveDealerWinningDraw(room);
+  advance(1_000);
+  send({ op: 'leave', ...auth(host) });
+  const promoted = send(poll(late));
+  expect(promoted.phase).toBe('lobby');
+  expect(promoted.host).toBe(late.viewer);
+  expect(promoted.cup).toEqual({ completed: 1, points });
+  expect(promoted.lastResult).toEqual(finished.lastResult);
+  const redealt = send(start(promoted));
+  expect(redealt.game!.currentPlayerIndex).toBe(interrupted.game!.currentPlayerIndex);
+  expect(redealt.game!.players[1]).toMatchObject({ isDealer: true, isAI: false });
+  expect(redealt.cup).toEqual({ completed: 1, points });
+});
+
+it('lets a waiting host redeal when removing the last participant during a Cup', () => {
+  const { room, seats: [host], send } = lobby(1);
+  send({ ...start(host), cup: true });
+  giveDealerWinningDraw(room);
+  advance(16_000);
+  const waiting = send(join(room.code));
+  expect(waiting.host).toBe(waiting.viewer);
+  const promoted = send({ ...auth(waiting), op: 'kick', guestId: host.seats[0].guestId! });
+  expect(promoted.phase).toBe('lobby');
+  expect(promoted.locked).toBe(true);
+  expect(promoted.cup).toEqual({ completed: 0, points: [0, 0, 0, 0] });
+  expect(send(start(promoted)).game!.players[waiting.viewer].isAI).toBe(false);
+});
+
+it('redeals for waiting guests when a full room replaces its last stale participant', () => {
+  const { room, seats: [host], send } = lobby(1);
+  send({ ...start(host), cup: true });
+  for (let i = 0; i < 3; i++) expect(send(join(room.code)).game).toBeNull();
+  advance(90_000);
+  const replacement = send(join(room.code));
+  expect(replacement.viewer).toBe(host.viewer);
+  expect(replacement.phase).toBe('lobby');
+  expect(replacement.seats.every(seat => !seat.waiting)).toBe(true);
+  expect(replacement.cup).toEqual({ completed: 0, points: [0, 0, 0, 0] });
+  expect(() => send(poll(host))).toThrow(/expired/);
+  expect(send(start(replacement)).game).not.toBeNull();
+});
+
+it('drops the active Cup when the last guest leaves an empty private room', () => {
+  const { seats: [host], send } = lobby(1);
+  send({ ...start(host), cup: true });
+  send({ op: 'leave', ...auth(host) });
+  const next = send(join(host.code));
+  expect(next.cup).toBeNull();
+  expect(next.lastResult).toBeNull();
+  expect(send(start(next)).game!.players[0].isDealer).toBe(true);
 });

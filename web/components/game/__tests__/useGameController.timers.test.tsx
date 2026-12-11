@@ -192,6 +192,47 @@ describe('useGameController timer race / leak fixes', () => {
     vi.useRealTimers();
   });
 
+  it('starts the full clock only when a welcome dialog has closed', () => {
+    const game = makeGame();
+    initializeMatchMock.mockReturnValue(makeMatch(game));
+    applyActionMock.mockReturnValue(game);
+    const { result, rerender } = renderHook((paused: boolean) => useGameController(
+      'easy', 'quick', true, true, undefined, 'off', 'standard', 'auto', 'default',
+      undefined, undefined, false, 'tutor', 'normal', undefined, paused,
+    ), { initialProps: true });
+
+    act(() => { vi.advanceTimersByTime(30_000); });
+    expect(result.current.turnTimer).toBe(0);
+    expect(applyActionMock).not.toHaveBeenCalled();
+    rerender(false);
+    expect(result.current.turnTimer).toBe(20_000);
+    act(() => { vi.advanceTimersByTime(20_000); });
+    expect(discardsByHuman()).toHaveLength(1);
+  });
+
+  it('does not pass a guided claim even after a minute of reading', () => {
+    const game = makeGame({
+      turnPhase: 'claim',
+      currentPlayerIndex: 1,
+      lastDiscardedBy: 'ai1',
+      lastDiscardedTile: makeTile('d1'),
+      claimablePlayers: [HUMAN_ID],
+    });
+    initializeMatchMock.mockReturnValue(makeMatch(game));
+    getAvailableClaimsMock.mockReturnValue([
+      { claimType: 'pung', tilesFromHand: [game.players[0].hand], priority: 2 },
+    ]);
+    applyActionMock.mockReturnValue({ ...game, turnPhase: 'draw' });
+
+    const { result } = renderHook(() => useGameController('easy', 'single', true, false, 0, 'off', 'guided'));
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(result.current.claimOptions).toHaveLength(1);
+    expect(result.current.claimTimer).toBe(0);
+    expect(passesByHuman()).toHaveLength(0);
+    act(() => { expect(result.current.pass()).toBe(true); });
+    expect(passesByHuman()).toHaveLength(1);
+  });
+
   it('Bug #7: two rapid discardSelected() calls only produce one applyAction', () => {
     const game = makeGame();
     initializeMatchMock.mockReturnValue(makeMatch(game));

@@ -177,6 +177,26 @@ describe('HandResultScreen review section', () => {
     expect(screen.getByTestId('uncle-gam-post-hand-coach')).toBeInTheDocument();
   });
 
+  it('ends a guided hand with its draw settlement, review and replay choices', () => {
+    const match = makeMatch('easy');
+    match.mode = 'single';
+    match.phase = 'finished';
+    match.handResults[0].winnerId = null;
+    render(
+      <HandResultScreen
+        gameState={{ ...makeGameState(), winnerId: undefined }}
+        match={match}
+        scoringResult={null}
+        onContinue={() => {}}
+      />,
+    );
+    expect(screen.getByText(/one tile away from winning receive points/i)).toBeInTheDocument();
+    expect(screen.queryByText(/scores stay put|next up/i)).toBeNull();
+    expect(screen.getByText('Another guided hand')).toBeInTheDocument();
+    expect(screen.getByText('Invite friends')).toHaveAttribute('href', '/multiplayer/lobby');
+    expect(screen.getByText('Play menu')).toHaveAttribute('href', '/play');
+  });
+
   it('caps the rendered list at 5 insights', () => {
     mocks.insights = Array.from({ length: 8 }, (_, i) => ({
       type: 'info' as const,

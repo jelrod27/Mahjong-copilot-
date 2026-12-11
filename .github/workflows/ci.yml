@@ -50,6 +50,9 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Crawl production HTML and verify search metadata
+        run: npm run test:search
+
   # Playwright against a local dev server, on pushes to main and on pull requests.
   e2e-local:
     name: E2E (local dev server)

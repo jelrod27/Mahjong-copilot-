@@ -2,10 +2,10 @@
 
 
 import Link from 'next/link';
+import ChowLesson from './ChowLesson';
 import { AllLevels } from '@/content';
 import useCompletedLessons from '@/hooks/useCompletedLessons';
 import { Meter } from '@/components/ui/meter';
-import { PageHeader } from '@/components/ui/page-header';
 
 /**
  * Top-level path visualization, derived from level data so it cannot drift.
@@ -45,22 +45,15 @@ export default function LearnPage() {
 
   return (
     <div className="min-h-screen">
-      {/* Header */}
-      <PageHeader
-        eyebrow="LEARN MAHJONG"
-        title="Hong Kong Mahjong"
-        description={`Master the game from tiles to strategy across ${AllLevels.length} levels.`}
-        descriptionSpacing
-      >
-
-        {/* Overall Progress */}
-        <div className="mt-2">
-          <Meter value={overallProgress} size="md" tone="highlight" label="Overall progress" />
-          <p className="mt-2 text-sm text-foreground/80 font-sans">
-            {totalCompleted}/{totalLessons} lessons completed
-          </p>
-        </div>
-      </PageHeader>
+      <h1 className="mb-4 font-display text-2xl">Hong Kong Mahjong</h1>
+      <ChowLesson />
+      <div className="px-4 pt-6">
+        <h2 className="mb-3 font-display text-xl">Your course</h2>
+        <Meter value={overallProgress} size="md" tone="highlight" label="Overall progress" />
+        <p className="mt-2 text-sm text-foreground/80">
+          {totalCompleted}/{totalLessons} lessons completed across {AllLevels.length} levels
+        </p>
+      </div>
 
       {/* Level Grid */}
       <div className="p-4 space-y-3">

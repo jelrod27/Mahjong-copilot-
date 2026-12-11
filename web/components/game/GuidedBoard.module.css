@@ -1,0 +1,51 @@
+.paper {
+  --color-background: #f7f3e9;
+  --color-foreground: #28282b;
+  --color-elevated: #f1e2c4;
+  --color-surface: #ead4af;
+  --color-border: #9d8163;
+  --color-muted-foreground: #604f45;
+  --color-accent: #a43e2e;
+  --color-accent-foreground: white;
+  --color-info: #514079;
+  --color-highlight: #742615;
+  --color-success: #235640;
+  --color-success-foreground: white;
+  --tile-base-w: clamp(28px, 4vw, 42px);
+  min-height: 100dvh;
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+.paper :global(.game-hand-row) {
+  container-type: inline-size;
+  gap: 14px 4px;
+}
+
+/* Fit seven or fourteen tiles with room for the gap before the draw. */
+.paper :global(.tile-size-lg) {
+  --tile-w: min(59px, calc((100cqw - 32px) / 7));
+}
+
+@media (min-width: 640px) {
+  .paper :global(.tile-size-lg) {
+    --tile-w: min(65px, calc((100cqw - 68px) / 14));
+  }
+}
+
+.paper :global(.is-suggested) {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: 1px;
+  animation: none;
+}
+
+.paper :global(.is-selected) {
+  outline: 3px solid var(--color-info);
+  transform: translateY(-6px);
+  animation: none;
+}
+
+.paper button:focus-visible, .paper a:focus-visible {
+  outline: 3px solid #164d92;
+  outline-offset: 3px;
+}

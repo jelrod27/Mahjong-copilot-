@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { Star, Crown } from 'lucide-react';
 import { GameState } from '@/models/GameState';
 import { MatchState } from '@/models/MatchState';
@@ -134,7 +135,7 @@ export default function HandResultScreen({
           )}
           <p className="max-w-sm font-sans text-xs text-muted-foreground md:text-sm">
             {isDraw
-              ? 'The wall ran out with no winner. Scores stay put for this hand.'
+              ? 'The wall ran out with no winner.'
               : humanWon
                 ? 'Nice finish — here is how the table settled up.'
                 : 'Hand is sealed. Review scoring and your coach notes below.'}
@@ -143,7 +144,9 @@ export default function HandResultScreen({
 
         {isDraw && (
           <div className="mb-4 rounded-lg border border-border/30 bg-surface/40 p-3 text-center font-sans text-sm text-muted-foreground">
-            No winning hand was declared.
+            {lastResult?.scoreChanges.some(change => change !== 0)
+              ? 'Players one tile away from winning receive points from the other players.'
+              : 'Scores stay put for this hand.'}
           </div>
         )}
 
@@ -321,20 +324,28 @@ export default function HandResultScreen({
 
         <HandReplayScrubber gameState={gameState} />
 
-        <div className="mb-5 rounded-lg border border-border/25 bg-surface/35 p-3 text-center font-sans text-xs text-muted-foreground md:text-sm">
-          Next up: {match.currentRound.toUpperCase()} round, hand {match.handNumber}
-          {lastResult && lastResult.dealerIndex === match.currentDealerIndex
-            ? ' — same dealer.'
-            : ` — ${match.playerNames[match.currentDealerIndex]} deals.`}
-        </div>
+        {match.mode !== 'single' && (
+          <div className="mb-5 rounded-lg border border-border/25 bg-surface/35 p-3 text-center font-sans text-xs text-muted-foreground md:text-sm">
+            Next up: {match.currentRound.toUpperCase()} round, hand {match.handNumber}
+            {lastResult && lastResult.dealerIndex === match.currentDealerIndex
+              ? ' — same dealer.'
+              : ` — ${match.playerNames[match.currentDealerIndex]} deals.`}
+          </div>
+        )}
 
-        <div className="flex justify-center safe-area-pb">
+        <div className="flex flex-wrap justify-center gap-2 safe-area-pb">
+          {match.mode === 'single' && (
+            <>
+              <Link href="/play" className="ds-btn min-h-11">Play menu</Link>
+              <Link href="/multiplayer/lobby" className="ds-btn min-h-11">Invite friends</Link>
+            </>
+          )}
           <button
             type="button"
             className="ds-btn-success min-h-[44px] px-8 font-display text-xs md:text-sm"
             onClick={onContinue}
           >
-            Next hand
+            {match.mode === 'single' ? 'Another guided hand' : 'Next hand'}
           </button>
         </div>
       </GameResultsSheet>

@@ -78,9 +78,10 @@ const CLAIM_TIMEOUT_TRAINING = 20000;
 const DEBOUNCE_MS = 200;
 const TURN_TIMER_TICK_MS = 100;
 
-export type TablePreset = 'standard' | 'training';
+export type TablePreset = 'standard' | 'training' | 'guided';
 
 function claimTimeoutForPreset(preset: TablePreset): number {
+  if (preset === 'guided') return 0;
   return preset === 'training' ? CLAIM_TIMEOUT_TRAINING : CLAIM_TIMEOUT_STANDARD;
 }
 
@@ -173,6 +174,7 @@ export default function useGameController(
   displayMode: DisplayMode = 'tutor',
   gameSpeed: GameSpeed = 'normal',
   onMatchFinished?: (match: MatchState, finalHandId: string) => void,
+  paused = false,
 ): GameController {
   const claimTimeoutMs = claimTimeoutForPreset(tablePreset);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>(initialDifficulty);
@@ -293,8 +295,10 @@ export default function useGameController(
     resetHandState();
   }, [initialMode, resetHandState, initialMinFaan, npcRosterMode, fixedNpcRoster, onMatchRosterResolved, parlourFloor, dailyMode]);
 
-  const saveSlot: MatchSaveSlot = parlourFloor ? `parlour-${parlourFloor}` : dailyMode ? 'daily' : 'solo';
+  // Guided practice is disposable. No read, write or reset may touch a saved match.
+  const saveSlot: MatchSaveSlot | null = tablePreset === 'guided' ? null : parlourFloor ? `parlour-${parlourFloor}` : dailyMode ? 'daily' : 'solo';
   const readActiveSave = useCallback(() => {
+    if (!saveSlot) return null;
     const saved = loadGame(saveSlot);
     if (!saved?.match || saved.match.phase === 'finished') return null;
     if (dailyMode && saved.game?.seed !== dailySeed()) return null;
@@ -338,12 +342,13 @@ export default function useGameController(
 
   /** Clear any saved match and reset to a fresh game. */
   const clearSavedGameAndReset = useCallback(() => {
-    clearSavedGame(saveSlot);
+    if (saveSlot) clearSavedGame(saveSlot);
     startNewGame(initialDifficulty, initialMode);
   }, [initialDifficulty, initialMode, startNewGame, saveSlot]);
 
   // Neither saving nor finishing this table may change another table's save.
   useEffect(() => {
+    if (!saveSlot) return;
     if (match?.phase === 'finished') {
       clearSavedGame(saveSlot);
     } else if (match) {
@@ -384,9 +389,8 @@ export default function useGameController(
   const isMatchOver = match?.phase === 'finished';
 
   // Apply an action and update state (with rapid-click debouncing for human).
-  // `bypassDebounce` is for the claim countdown's forced auto-pass retry — a
-  // timer expiry is not a human double-tap, so it must not be swallowed by
-  // the same guard that protects against one.
+  // Machine-driven draws and forced passes must neither use up the player's
+  // first tap nor be rejected by a previous one.
   const doAction = useCallback((playerId: string, action: any, opts?: { bypassDebounce?: boolean }): GameState | null => {
     // Debounce human actions
     if (playerId === HUMAN_ID) {
@@ -802,24 +806,25 @@ export default function useGameController(
 
   // === Auto-draw for human ===
   useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) return;
+    if (paused || !game || game.phase !== GamePhase.PLAYING) return;
     if (game.currentPlayerIndex !== humanIndex) return;
     if (game.turnPhase !== 'draw') return;
 
     const timer = setTimeout(() => {
-      doAction(HUMAN_ID, { type: 'DRAW' });
+      doAction(HUMAN_ID, { type: 'DRAW' }, { bypassDebounce: true });
       soundManager.play('tileDraw');
     }, 300);
     return () => clearTimeout(timer);
-  }, [game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex, doAction]);
+  }, [paused, game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex, doAction]);
 
   // === Discard timeout — auto-discard if human takes too long ===
   useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) return;
+    if (paused || !game || game.phase !== GamePhase.PLAYING) return;
     if (game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) return;
 
     // Release any stale mutex when a fresh discard phase begins (next hand, new turn).
     humanDiscardInFlightRef.current = false;
+    if (tablePreset === 'guided') return;
 
     const timer = setTimeout(() => {
       // Bug #7: mutex against manual discardSelected() — whichever fires first wins.
@@ -852,12 +857,12 @@ export default function useGameController(
       }
     }, (game.turnTimeLimit ?? 20) * 1000);
     return () => clearTimeout(timer);
-  }, [game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex, doAction]);
+  }, [paused, tablePreset, game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex, doAction]);
 
   // === Turn timer reset — (re)arm the discard countdown when a fresh human
   // discard phase begins; clear it once the phase moves on. ===
   useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) {
+    if (paused || !game || game.phase !== GamePhase.PLAYING) {
       // Arms and disarms a wall-clock countdown. A timer is external state, not
       // something render can express.
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -865,7 +870,7 @@ export default function useGameController(
       setTurnTimeout(0);
       return;
     }
-    if (game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
+    if (tablePreset === 'guided' || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
       updateTurnTimer(0);
       setTurnTimeout(0);
       return;
@@ -873,13 +878,13 @@ export default function useGameController(
     const total = (game.turnTimeLimit ?? 20) * 1000;
     setTurnTimeout(total);
     updateTurnTimer(total);
-  }, [game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex]);
+  }, [paused, tablePreset, game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex]);
 
   // === Turn countdown tick — ticks turnTimer down every 100ms and plays a
   // warning sound once it crosses the 5s mark. Mirrors the claim countdown. ===
   useEffect(() => {
     if (turnTimer <= 0) return;
-    if (!game || game.phase !== GamePhase.PLAYING || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
+    if (paused || !game || game.phase !== GamePhase.PLAYING || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
       // Stops the countdown when the phase moves on mid-tick; the interval that
       // drives it lives in this effect.
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -900,11 +905,11 @@ export default function useGameController(
       }
     }, TURN_TIMER_TICK_MS);
     return () => clearInterval(interval);
-  }, [turnTimer > 0, game?.phase, game?.turnPhase, game?.currentPlayerIndex, humanIndex]);
+  }, [paused, turnTimer > 0, game?.phase, game?.turnPhase, game?.currentPlayerIndex, humanIndex]);
 
   // === AI turn processing — single in-flight chain (no draw/discard race) ===
   useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) {
+    if (paused || !game || game.phase !== GamePhase.PLAYING) {
       aiCancelRef.current?.();
       aiCancelRef.current = null;
       processingRef.current = false;
@@ -985,11 +990,11 @@ export default function useGameController(
       getGame: () => gameRef.current,
       onComplete: releaseAiChain,
     });
-  }, [game?.currentPlayerIndex, game?.turnPhase, game?.phase, game?.passedPlayers?.length, game?.pendingClaims?.length, doAction, effectiveDrawDelay, effectiveDiscardDelay, aiEpoch]);
+  }, [paused, game?.currentPlayerIndex, game?.turnPhase, game?.phase, game?.passedPlayers?.length, game?.pendingClaims?.length, doAction, effectiveDrawDelay, effectiveDiscardDelay, aiEpoch]);
 
   // === Claim detection: show options immediately when claim phase starts (don't wait for currentPlayerIndex) ===
   useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) return;
+    if (paused || !game || game.phase !== GamePhase.PLAYING) return;
     if (game.turnPhase !== 'claim') {
       // Claim options are armed from a phase transition and cleared here when it
       // ends, so the window closes on the same edge that opened it.
@@ -1027,7 +1032,7 @@ export default function useGameController(
     if (claims.length > 0) {
       updateClaimOptions(claims);
       // Only start timer if not already running
-      if (claimTimerRef.current <= 0) updateClaimTimer(claimTimeoutMs);
+      if (claimTimeoutMs && claimTimerRef.current <= 0) updateClaimTimer(claimTimeoutMs);
       soundManager.play('turnAlert');
     } else if (canActInClaimWindow(game, HUMAN_ID)) {
       // The human is admitted to the window but holds nothing to claim, so
@@ -1045,6 +1050,7 @@ export default function useGameController(
       }
     }
   }, [
+    paused,
     game?.turnPhase,
     game?.lastDiscardedTile?.id,
     game?.lastDiscardedBy,
@@ -1064,8 +1070,8 @@ export default function useGameController(
     // Bug #8: stop ticking as soon as the hand ends (robbing-the-kong win, wall
     // exhaustion, etc.) or the claim opportunity is gone — otherwise the
     // interval keeps calling pass() against a FINISHED state.
-    if (claimOptions.length === 0) return;
-    if (!game || game.phase !== GamePhase.PLAYING || game.turnPhase !== 'claim') {
+    if (!claimTimeoutMs || claimOptions.length === 0) return;
+    if (paused || !game || game.phase !== GamePhase.PLAYING || game.turnPhase !== 'claim') {
       // Reset timer synchronously so lingering UI also clears.
       // Bug #8 guard: stops the claim countdown the moment the hand ends, which
       // is a transition rather than a value.
@@ -1110,7 +1116,7 @@ export default function useGameController(
       }
     }, 100);
     return () => clearInterval(interval);
-  }, [claimOptions.length > 0 && game?.turnPhase === 'claim', game?.phase, humanIndex, forcePass]);
+  }, [paused, claimTimeoutMs, claimOptions.length > 0 && game?.turnPhase === 'claim', game?.phase, humanIndex, forcePass]);
 
   // === Scoring on hand over ===
   useEffect(() => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GameMode } from '@/models/MatchState';
 import { canResume as hasResumableGame, clearSavedGame } from '@/lib/matchStorage';
@@ -87,16 +88,22 @@ export default function PlayPage() {
             Resume saved game
           </button>
         )}
+        <Link href="/play/game?table=guided" className="ds-btn-accent my-2 min-h-12 font-semibold">
+          Play a guided hand
+        </Link>
+        <p className="mb-3 text-center text-xs text-muted-foreground">
+          One untimed hand with Copilot. Your saved match stays safe.
+        </p>
         <button
           type="button"
           data-testid="training-table-button"
           onClick={handleTrainingTable}
-          className="ds-btn-accent min-h-12 px-4 py-3 font-display text-sm font-semibold md:text-base"
+          className="ds-btn min-h-12 px-4 py-3 font-display text-sm font-semibold md:text-base"
         >
           Training table
         </button>
         <p className="mb-3 mt-1 max-w-xs text-center font-sans text-[11px] text-muted-foreground">
-          Easy AI, 0-faan wins, 20s claim window — best for your first few hands.
+          Easy AI, 0-faan wins, 20s claim window.
         </p>
         {/* Start button */}
         <button
@@ -108,6 +115,10 @@ export default function PlayPage() {
           Start game
         </button>
       </div>
+
+      <Link href="/multiplayer/lobby" className="ds-btn mt-2 min-h-12 w-full max-w-xs font-semibold">
+        Play with friends
+      </Link>
 
       <details className="mt-3 w-full max-w-xs">
         <summary className="ds-panel min-h-11 cursor-pointer px-3 py-3 font-display text-sm text-info">
@@ -189,11 +200,6 @@ export default function PlayPage() {
       </button>
       <p className="mt-1 max-w-xs text-center font-sans text-[11px] text-muted-foreground">
         Story mode — climb nine floors of rivals and wake the house.
-      </p>
-
-      {/* Multiplayer */}
-      <p className="mt-3 max-w-xs text-center font-sans text-[11px] text-muted-foreground">
-        Online play is coming after solo polish.
       </p>
 
       {/* Quick reference */}

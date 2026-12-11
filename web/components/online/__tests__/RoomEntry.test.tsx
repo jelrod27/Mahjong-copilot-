@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { store } from '@/store';
 import { newRoom, updateRoom } from '@/online/room';
 import type { RoomView } from '@/online/protocol';
-import { calendarLink } from '@/components/community/RoomClub';
+import { calendarLink } from '@/components/community/CalendarInvite';
 import RoomEntry from '../RoomEntry';
 import OnlineHand from '../OnlineHand';
 import { readRooms, rememberSeat, roomTicket } from '../roomStorage';
@@ -192,7 +192,21 @@ it('shows the service error with an offline alternative while keeping the curren
 });
 
 it('anchors a weekly club night to local time across the daylight saving transition', () => {
-  const invite = decodeURIComponent(calendarLink(code, '2027-03-10T19:30', 'https://example.org', 'America/New_York'));
+  const invite = decodeURIComponent(calendarLink(code, '2027-03-10T19:30', 'https://example.org', 'America/New_York')!);
   expect(invite).toContain('DTSTART;TZID=America/New_York:20270310T193000\r\n');
   expect(invite).toContain('RRULE:FREQ=WEEKLY');
+  expect(invite).toContain('BEGIN:VTIMEZONE\r\nTZID:America/New_York');
+  expect(invite).toContain('BEGIN:DAYLIGHT');
+  expect(invite).toContain('TZOFFSETTO:-0400');
+  expect(invite).toContain('RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU');
+  expect(invite).toContain('BEGIN:STANDARD');
+  expect(invite).toContain('TZOFFSETTO:-0500');
+  expect(invite).toContain('RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU');
+});
+
+it('uses the same canonical zone in the definition and the meeting for a time zone alias', () => {
+  const invite = decodeURIComponent(calendarLink(code, '2027-03-10T19:30', 'https://example.org', 'Asia/Calcutta')!);
+  expect(invite).toContain('TZID:Asia/Kolkata\r\n');
+  expect(invite).toContain('DTSTART;TZID=Asia/Kolkata:20270310T193000');
+  expect(invite).toContain('TZOFFSETTO:+0530');
 });

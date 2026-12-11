@@ -1,7 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { RoomView } from '@/online/protocol';
+
+// Load the timezone database only when preparing a calendar download.
+const CalendarInvite = lazy(() => import('./CalendarInvite'));
 
 export default function RoomClub({ room }: { room: RoomView }) {
   const [start, setStart] = useState('');
@@ -45,22 +48,11 @@ export default function RoomClub({ room }: { room: RoomView }) {
             className="mt-1 block max-w-full rounded-md bg-white p-2 text-black" />
         </label>
         {start && Number.isFinite(Date.parse(start)) && (
-          <a className="mt-3 inline-block underline" download="mahjong-night.ics"
-            href={calendarLink(room.code, start, window.location.origin)}>Download weekly calendar invite</a>
+          <Suspense fallback={<p>Preparing calendar…</p>}>
+            <CalendarInvite code={room.code} start={start} />
+          </Suspense>
         )}
       </details>
     </section>
   );
-}
-
-export function calendarLink(code: string, start: string, origin: string, zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
-  const invite = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//16-Bit Mahjong//Club//EN', 'BEGIN:VEVENT',
-    'UID:' + code + '-' + start.replace(/[-:]/g, '') + '@16bitmahjong.co',
-    'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z',
-    'DTSTART;TZID=' + zone + ':' + start.slice(0, 16).replace(/[-:]/g, '') + '00',
-    'DURATION:PT1H', 'RRULE:FREQ=WEEKLY', 'SUMMARY:16-Bit Mahjong night',
-    'URL:' + origin + '/multiplayer/game/' + code, 'END:VEVENT', 'END:VCALENDAR', '',
-  ];
-  return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(invite.join('\r\n'));
 }

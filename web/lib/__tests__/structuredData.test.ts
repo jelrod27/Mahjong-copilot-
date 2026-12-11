@@ -16,6 +16,16 @@ describe('site entity', () => {
     expect(organizationJsonLd()['@id']).toBe(ORGANIZATION_ID);
   });
 
+  it('identifies the public game consistently with the verified project link', () => {
+    expect(organizationJsonLd()).toMatchObject({
+      name: '16-Bit Mahjong',
+      url: 'https://16bitmahjong.co',
+      logo: 'https://16bitmahjong.co/apple-icon.png',
+      sameAs: ['https://github.com/jelrod27/Mahjong-copilot-'],
+    });
+    expect(webSiteJsonLd().name).toBe(organizationJsonLd().name);
+  });
+
   it('attributes the website to the organization', () => {
     expect(webSiteJsonLd().publisher).toEqual({ '@id': ORGANIZATION_ID });
   });

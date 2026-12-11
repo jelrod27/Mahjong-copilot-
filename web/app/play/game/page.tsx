@@ -1,17 +1,21 @@
 import { pageMetadata } from '@/lib/siteMetadata';
 import GameShell from './GameShell';
 
-/**
- * noindex: this is the live game surface, not a page with readable content,
- * and it is reached with query params (?difficulty=, ?table=, ?minFaan=) that
- * would otherwise present Google with many near-duplicate URLs of one screen.
- */
-export const metadata = pageMetadata({
-  title: 'Playing',
-  description: 'A game of Hong Kong Mahjong in progress.',
-  path: '/play/game',
-  noindex: true,
-});
+// Never put challenge results or a saved match identifier in a preview.
+export async function generateMetadata({
+  searchParams,
+}: { searchParams: Promise<{ daily?: string | string[] }> }) {
+  const daily = (await searchParams).daily === '1';
+  return pageMetadata({
+    title: daily ? 'Daily Mahjong Challenge' : 'Play Hong Kong Mahjong',
+    description: daily
+      ? 'Play the same deal as a friend and compare your Daily Hand results.'
+      : 'Play a hand of Hong Kong Mahjong against computer opponents.',
+    path: '/play/game',
+    sharePath: daily ? '/daily' : '/play',
+    noindex: true,
+  });
+}
 
 export default function Page() {
   return <GameShell />;

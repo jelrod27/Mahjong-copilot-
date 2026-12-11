@@ -118,9 +118,6 @@ export default function ActionBar({
   };
 
   if (turnPhase === 'discard' && isHumanTurn) {
-    const discardAria = selectedTileName
-      ? `Discard ${selectedTileName}`
-      : 'Discard selected tile';
     return (
       <div className="space-y-3 py-1 md:space-y-0 md:py-1">
         {/* The phase pill on the table already carries this guidance on desktop */}
@@ -141,14 +138,13 @@ export default function ActionBar({
           <button
             type="button"
             data-testid="discard-tile-button"
-            aria-label={discardAria}
             className={`ds-btn-accent min-h-[48px] min-w-[140px] flex-col gap-0.5 px-6 py-2.5 md:min-w-[180px] ${
               shakingButton === 'discard' ? 'animate-screen-shake' : ''
             }`}
             onClick={() => handleActionResult('discard', onDiscard())}
             disabled={!canDiscard}
           >
-            <span className="font-display text-sm font-bold tracking-wide">Discard</span>
+            <span className="font-display text-sm font-bold tracking-wide">Discard</span>{' '}
             {selectedTileName ? (
               <span className="max-w-[220px] truncate font-sans text-[11px] font-normal text-white/85">
                 {selectedTileName}

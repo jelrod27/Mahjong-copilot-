@@ -371,8 +371,8 @@ test.describe('Daily Hand — tab order baseline', () => {
       'Discard pool',
       'Discard tip',
       'Ask Uncle Gam why',
-      'Expand faan meter',
-      'Expand discard reading',
+      expect.stringMatching(/^Expand faan\s*\d+\s*→\s*\d+\s*(?:tenpai|\d+-away)/i),
+      expect.stringMatching(/^Expand discard reading\s*Nothing yet/i),
       'Sort hand by suit and number',
     ]);
   });
@@ -423,6 +423,7 @@ test.describe('Daily Hand — tab order baseline', () => {
     await expect(discard).toBeVisible();
     // Visible but disabled, so it is deliberately not a tab stop yet.
     await expect(discard).toBeDisabled();
+    await expect(discard).toHaveAccessibleName('Discard Choose a tile first');
 
     const stops = await walkBoardTabOrder(page);
     expect(stops.some((s) => s.testid === 'discard-tile-button')).toBe(false);

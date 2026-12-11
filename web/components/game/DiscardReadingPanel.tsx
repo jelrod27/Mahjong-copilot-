@@ -56,12 +56,12 @@ export default function DiscardReadingPanel({ game, humanPlayerId, compact = fal
       onClick={() => setExpanded(v => !v)}
       className="w-full flex items-center justify-between gap-2 px-2 py-1 hover:bg-background/40 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-info/50 rounded-sm"
       aria-expanded={expanded}
-      aria-label={expanded ? 'Collapse discard reading' : 'Expand discard reading'}
     >
+      <span className="sr-only">{expanded ? 'Collapse' : 'Expand'} discard</span>{' '}
       <span className="flex items-center gap-1 font-display text-[8px] md:text-[10px] text-info tracking-widest uppercase">
         <Eye size={12} className="text-info" aria-hidden />
         Reading
-      </span>
+      </span>{' '}
       <span className="flex items-center gap-2 font-sans text-[11px] text-muted-foreground">
         <span className="truncate max-w-[140px]">{insight.summary}</span>
         {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}

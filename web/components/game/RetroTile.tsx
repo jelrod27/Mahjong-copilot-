@@ -55,7 +55,10 @@ function RetroTile({
     tutorLabel ? `Beginner Assist: ${tutorLabel}` : null,
     heatOverlay?.ariaLabel ?? null,
   ].filter(Boolean).join(', ');
-  const tileAriaLabel = `Mahjong tile: ${tile.nameEnglish}${accessibilityState ? `. ${accessibilityState}.` : ''}`;
+  const showRank = showNumerals && tile.type === TileType.SUIT && tile.number !== undefined;
+  // Use the printed digit for voice control without announcing the rank twice.
+  const tileName = onClick && showRank ? `${tile.number} ${tile.suit}` : tile.nameEnglish;
+  const tileAriaLabel = `Mahjong tile: ${tileName}${accessibilityState ? `. ${accessibilityState}.` : ''}`;
 
   const scaleRootClass = `tile-scale-root tile-size-${size}`;
 
@@ -135,7 +138,7 @@ function RetroTile({
           --tile-w so it tracks every tile size, and parked in the top corner
           clear of the artwork, which is centred. aria-hidden because the
           tile's name already speaks the rank. */}
-      {showNumerals && tile.type === TileType.SUIT && tile.number !== undefined && (
+      {showRank && (
         <span className="mahjong-tile-numeral" style={{ color: suitColor }} aria-hidden>
           {tile.number}
         </span>

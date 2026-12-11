@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useBrowserValue } from '@/hooks/useBrowserValue';
 import Link from 'next/link';
-import { AllLevels } from '@/content';
+import Image from 'next/image';
 import { MahjongTile } from '@/components/MahjongTile';
 import { track } from '@vercel/analytics';
 import styles from './home.module.css';
@@ -52,7 +52,7 @@ function readHomeSnapshot(): HomeSnapshot {
   };
 }
 
-export default function HomePage() {
+export default function HomePage({ totalLessons, levelCount }: { totalLessons: number; levelCount: number }) {
   const { completedLessons } = useCompletedLessons();
   const { randomTile, rank, floorsLit, daily, hasSaved, gamesPlayed } =
     useBrowserValue(readHomeSnapshot, HOME_PLACEHOLDER);
@@ -70,7 +70,6 @@ export default function HomePage() {
     }
   }, []);
 
-  const totalLessons = AllLevels.reduce((sum, level) => sum + level.lessons.length, 0);
   const lessonsDone = completedLessons.length;
   const learnProgress = totalLessons > 0 ? (lessonsDone / totalLessons) * 100 : 0;
 
@@ -105,9 +104,15 @@ export default function HomePage() {
       )}
 
       <section className={styles.hero} aria-label="Harbour Arcade">
+        <picture className={styles.artwork}>
+          <source media="(max-width: 760px)" srcSet="/harbour/mobile.png" />
+          <Image src="/harbour/night.png" width={540} height={295} alt="" unoptimized loading="eager" fetchPriority="high" />
+        </picture>
         <div className={styles.intro}>
-          <p className={styles.eyebrow}>Hong Kong rules · Four seats</p>
-          <h1 className={styles.title}><span className="sr-only">16-Bit Mahjong</span></h1>
+          <h1>
+            <span className={styles.eyebrow}>Play Hong Kong Mahjong online</span>{' '}
+            <span className={styles.title}><span className="sr-only">16-Bit Mahjong</span></span>
+          </h1>
           <p className={styles.pitch}>
             {hasSaved ? 'Your solo match is saved. Pick up where you left off.'
               : gamesPlayed > 0 ? 'Welcome back. Play a relaxed hand or bring your friends.'
@@ -221,7 +226,7 @@ export default function HomePage() {
                     )}
                   </div>
                   <p className="text-base font-medium text-foreground font-sans">
-                    {lessonsDone}/{totalLessons} lessons across {AllLevels.length} levels
+                    {lessonsDone}/{totalLessons} lessons across {levelCount} levels
                   </p>
                   <Meter
                     className="mt-2"
@@ -278,6 +283,8 @@ export default function HomePage() {
       </div>
 
       <nav aria-label="More ways to play" className="flex flex-wrap justify-center gap-x-8 gap-y-4 text-sm font-semibold text-highlight">
+        <Link href="/reference/rules" className="underline underline-offset-4">Hong Kong Mahjong rules</Link>
+        <Link href="/daily" className="underline underline-offset-4">How the Daily Hand works</Link>
         <Link href="/leaderboard" className="underline underline-offset-4">Club Cups &amp; standings</Link>
         <Link href="/cosmetics" className="underline underline-offset-4">Seasonal tile collection</Link>
       </nav>

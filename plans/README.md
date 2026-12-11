@@ -4,7 +4,7 @@
 
 | Plan | Title | Status |
 |------|-------|--------|
-| 038 | [First discard to a shared room](038-harbour-arcade.md) | **IN PROGRESS** |
+| 038 | [First discard to a shared room](038-harbour-arcade.md) | **DONE** |
 
 ## Solo polish — 2026-11-14
 

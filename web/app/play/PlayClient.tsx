@@ -266,16 +266,12 @@ function SelectableButton({
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`ds-btn text-left w-full ${
-        selected
-          ? 'bg-accent text-white border-highlight'
-          : 'bg-elevated'
-      }`}
+      className={`text-left w-full focus-visible:ring-accent ${selected ? 'ds-btn-accent' : 'ds-btn'}`}
     >
       <div className="flex items-start gap-2">
         <span
           className={`font-display text-xs mt-0.5 shrink-0 ${
-            selected ? 'text-success' : 'text-muted-foreground'
+            selected ? 'text-accent-foreground' : 'text-muted-foreground'
           }`}
           aria-hidden
         >
@@ -284,12 +280,14 @@ function SelectableButton({
         <div className="flex-1 min-w-0">
           <div>{primary}</div>
           {secondary && (
-            <div className="font-sans text-xs text-muted-foreground mt-0.5">{secondary}</div>
+            <div className={`mt-0.5 font-sans text-xs font-normal ${
+              selected ? 'text-accent-foreground' : 'text-muted-foreground'
+            }`}>{secondary}</div>
           )}
         </div>
         {selected && (
           <span
-            className="font-display text-[8px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-success/25 text-success shrink-0"
+            className="font-display text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent-foreground text-accent shrink-0"
             data-testid="selected-badge"
           >
             Selected

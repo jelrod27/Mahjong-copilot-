@@ -10,7 +10,9 @@ import { useRouter } from 'next/navigation';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
 import { DailyState, buildShareText, gamStreakLine } from '@/lib/dailyHand';
 
-export default function DailyResultDialog({ state }: { state: DailyState }) {
+export default function DailyResultDialog({ state, replay = false, friend }: {
+  state: DailyState; replay?: boolean; friend?: string | null;
+}) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -26,7 +28,7 @@ export default function DailyResultDialog({ state }: { state: DailyState }) {
 
   if (!result) return null;
 
-  const shareText = buildShareText(state);
+  const shareText = buildShareText(state, window.location.origin);
 
   const onShare = async () => {
     try {
@@ -35,7 +37,7 @@ export default function DailyResultDialog({ state }: { state: DailyState }) {
         return;
       }
     } catch {
-      // fall through to clipboard
+      // Fall through to clipboard
     }
     try {
       await navigator.clipboard.writeText(shareText);
@@ -62,30 +64,32 @@ export default function DailyResultDialog({ state }: { state: DailyState }) {
       aria-label="Daily Hand result"
       data-testid="daily-result-dialog"
     >
-      <div className="ds-card-elevated w-full max-w-md animate-slide-up p-5">
+      <div className="ds-card-elevated max-h-[90dvh] overflow-y-auto w-full max-w-md animate-slide-up p-5">
         <p className="font-display text-[10px] tracking-widest text-info">DAILY HAND · {state.today}</p>
         <h2 className={`mt-1 font-display text-lg ${result.outcome === 'win' ? 'text-success' : 'text-foreground'}`}>
           {headline}
         </h2>
 
-        <pre className="mt-3 overflow-x-auto rounded-lg border border-border/30 bg-background/60 p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+        {friend && <p className="mt-3 text-sm">Friend’s shared result · {friend}</p>}
+        {replay ? <p className="mt-3">Unscored replay. Your daily streak is unchanged.</p> :
+        <pre className="mt-3 whitespace-pre-wrap break-all rounded-lg border border-border/30 bg-background/60 p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
           {shareText}
-        </pre>
+        </pre>}
 
-        <div className="mt-3 flex items-start gap-3">
+        {!replay && <div className="mt-3 flex items-start gap-3">
           <CharacterPortrait character="gam" emotion={result.outcome === 'win' ? 'smug' : 'idle'} size="sm" />
           <p className="pt-1 font-sans text-xs leading-snug text-muted-foreground">
             Uncle Gam: {gamStreakLine(state)}
           </p>
-        </div>
+        </div>}
 
         <div className="mt-4 flex flex-col gap-2">
           <button
             type="button"
             className="ds-btn-accent min-h-[44px] w-full font-display text-xs"
-            onClick={onShare}
+            onClick={replay ? () => router.push('/play/game?daily=1') : onShare}
           >
-            {copied ? 'Copied to clipboard' : 'Share result'}
+            {replay ? 'Play today’s hand' : copied ? 'Copied to clipboard' : 'Share result'}
           </button>
           {/* Inherits ds-btn's text-foreground: muted-foreground on this
               surface measured 3.93:1, under the 4.5:1 floor for 12px text. */}
@@ -95,6 +99,9 @@ export default function DailyResultDialog({ state }: { state: DailyState }) {
             onClick={() => router.push('/')}
           >
             Back home
+          </button>
+          <button className="ds-btn min-h-[44px] w-full" onClick={() => router.push('/multiplayer/lobby')}>
+            Invite friends to a room
           </button>
         </div>
       </div>

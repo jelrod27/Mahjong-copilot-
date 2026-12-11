@@ -26,7 +26,7 @@ import musicEngine from '@/lib/musicEngine';
 import { GamePhase } from '@/models/GameState';
 import { getFloor, floorSupportCast, isFloorUnlocked, recordFloorAttempt, recordFloorWin } from '@/lib/parlour';
 import DailyResultDialog from '@/components/daily/DailyResultDialog';
-import { recordDailyResult, DailyState } from '@/lib/dailyHand';
+import { dailyChallenge, sharedOutcome, recordDailyResult, DailyState, DailyResult } from '@/lib/dailyHand';
 import { recordCompletedMatch } from '@/lib/completedMatchStats';
 import { computeFinalRankings } from '@/engine/matchManager';
 import { useEffect, useRef } from 'react';
@@ -88,6 +88,8 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
     : undefined;
   // Daily Hand: ?daily=1 — one seeded single hand, same for everyone today
   const dailyMode = !floorDef && searchParams.get('daily') === '1';
+  const [challenge] = useState(() => dailyChallenge(searchParams.get('date')));
+  const friend = challenge.date === searchParams.get('date') ? sharedOutcome(searchParams.get('friend')) : null;
   const guided = !dailyMode && !floorDef && searchParams.get('table') === 'guided';
   const tablePreset: TablePreset = guided ? 'guided' : searchParams.get('table') === 'training' ? 'training' : 'standard';
   const isTrainingTable = tablePreset === 'training';
@@ -137,7 +139,7 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
     npcRoster,
     guided ? undefined : onMatchRosterResolved,
     floorDef?.floor,
-    dailyMode,
+    dailyMode ? challenge : false,
     guided ? 'tutor' : displayMode,
     gameSpeed,
     dailyMode || guided ? undefined : recordCompletedMatch,
@@ -172,13 +174,15 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
     const hand = controller.match!.handResults[0];
     const humanWon = hand?.winnerId === 'human-player';
     const scoreChange = hand?.scoreChanges?.[0] ?? 0;
-    const next = recordDailyResult({
+    const result: DailyResult = {
       outcome: humanWon ? 'win' : hand?.winnerId ? 'loss' : 'draw',
       fan: humanWon ? (hand?.scoringResult?.totalFan ?? 0) : 0,
       points: humanWon ? (hand?.scoringResult?.totalPoints ?? 0) : 0,
       scoreChange,
-    });
-    setDailyState(next);
+    };
+    setDailyState(challenge.replay
+      ? { today: challenge.date, playedToday: true, todayResult: result, streak: 0, bestStreak: 0 }
+      : recordDailyResult(result, new Date(challenge.date)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dailyMatchOver]);
 
@@ -291,6 +295,11 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
       {showOnboarding && (
         <PlayOnboardingDialog onDone={() => setShowOnboarding(false)} />
       )}
+      {dailyMode && challenge.replay && !dailyMatchOver && (
+        <p className="pointer-events-none fixed inset-x-0 top-1 z-40 mx-auto w-fit rounded bg-background px-3 py-1 text-xs">
+          Unscored replay · {challenge.date}
+        </p>
+      )}
       {isTrainingTable && (
         <div
           className="pointer-events-none fixed left-0 right-0 top-0 z-55 flex justify-center px-3 pt-[max(0.5rem,env(safe-area-inset-top))]"
@@ -341,7 +350,7 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
       )}
 
       {/* Daily Hand result — replaces the match-over flow */}
-      {dailyMatchOver && dailyState && <DailyResultDialog state={dailyState} />}
+      {dailyMatchOver && dailyState && <DailyResultDialog state={dailyState} replay={challenge.replay} friend={friend} />}
 
       {/* Parlour: rival greets you before the first tile */}
       {floorDef && showPreMatch && !controller.isMatchOver && (

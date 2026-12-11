@@ -1,12 +1,5 @@
-# Security advisories are delivered by Dependabot alerts (enabled in repo
-# settings); this file only schedules routine version updates and decides how
-# they are bundled.
-#
-# Every update belongs to exactly one group, so a normal week produces a handful
-# of reviewable PRs rather than one per package. Groups default to
-# applies-to: version-updates — security updates are a separate stream and need
-# their own group, which is why enabling them first produced five PRs in forty
-# seconds despite the groups below already existing.
+# Bundle weekly web upgrades together. Dependabot groups urgent security
+# updates separately so they can arrive before the next scheduled run.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -14,42 +7,15 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
     groups:
       security:
         applies-to: security-updates
         patterns: ["*"]
 
-      dev-tooling:
-        patterns:
-          - "@types/*"
-          - "@testing-library/*"
-          - "@vitejs/*"
-          - eslint*
-          - vitest
-          - jsdom
-          - typescript
-        update-types: [minor, patch]
-
-      production:
+      web-dependencies:
+        applies-to: version-updates
         patterns: ["*"]
-        exclude-patterns:
-          - "@types/*"
-          - "@testing-library/*"
-          - "@vitejs/*"
-          - eslint*
-          - vitest
-          - jsdom
-          - typescript
-        update-types: [minor, patch]
-
-      # Majors land together too. They still need a human deciding when, but
-      # arriving as one PR makes that a single decision rather than one per
-      # package — and reviewing them side by side surfaces the ones that move
-      # together, like react and react-dom.
-      majors:
-        patterns: ["*"]
-        update-types: [major]
 
     ignore:
       # Both verified broken against this codebase on 2026-08-19, by upgrading

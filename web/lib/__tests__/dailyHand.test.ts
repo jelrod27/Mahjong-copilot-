@@ -117,12 +117,18 @@ describe('dated challenges', () => {
     expect(getDailyState(T0).todayResult?.outcome).toBe('loss');
   });
 
-  it('round trips a self-reported result without inviting a write to the record', () => {
-    const state = recordDailyResult({ outcome: 'win', fan: 4, points: 128, scoreChange: 256 }, T0);
+  it.each([0, 4, 10, 11, 13, 19])('round trips a self-reported %i-faan win', fan => {
+    const points = 8 * 2 ** Math.min(fan, 10);
+    const state = recordDailyResult({ outcome: 'win', fan, points, scoreChange: points * 2 }, T0);
     const link = new URL(challengeLink(state, 'https://16bitmahjong.co'));
     expect(link.searchParams.get('date')).toBe('2026-06-10');
-    expect(sharedOutcome(link.searchParams.get('friend'))).toBe('win · 4 faan');
-    expect(sharedOutcome('win-999')).toBeNull();
+    expect(sharedOutcome(link.searchParams.get('friend'))).toBe(`win · ${fan} faan`);
     expect(buildShareText(state)).toContain(link.toString());
+  });
+
+  it('rejects malformed and out-of-range shared results', () => {
+    for (const value of [null, 'win-999', 'win-20', 'win-04', 'win--1', 'win-1.5', 'win-13x']) {
+      expect(sharedOutcome(value)).toBeNull();
+    }
   });
 });

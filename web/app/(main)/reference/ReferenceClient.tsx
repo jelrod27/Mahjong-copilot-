@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { GLOSSARY, type GlossaryEntry } from '@/content/glossary';
-import { FAN_TABLE, LIMIT_HANDS, LIMIT_FAN, MAX_PAYMENT, paymentForFan } from '@/content/scoringReference';
+import { GLOSSARY } from '@/content/glossary';
+import { FAN_TABLE, LIMIT_HANDS } from '@/content/scoringReference';
+import { ScoringTab, HandsTab, GlossaryTab } from './Sections';
+import { GuideLinks } from './GuideLinks';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 
@@ -26,7 +28,7 @@ export default function ReferencePage() {
       <PageHeader
         eyebrow="REFERENCE"
         title="Quick Reference"
-        description="Everything you need at a glance."
+        description="Browse all 144 tiles or look up a scoring pattern, hand or Mahjong term."
         descriptionSpacing
       >
         <label className="sr-only" htmlFor="reference-search">Search reference</label>
@@ -38,6 +40,7 @@ export default function ReferencePage() {
           placeholder="Search tiles, scoring, hands, glossary..."
           className="w-full rounded-lg border-2 border-border/30 bg-elevated px-3 py-3 font-sans text-sm text-foreground placeholder:text-muted-foreground focus:border-info focus:outline-hidden"
         />
+        <GuideLinks />
       </PageHeader>
 
       {/* Tab Bar — the active tab was conveyed by colour and a bottom border
@@ -184,7 +187,7 @@ function TilesTab() {
       {/* Suit tiles */}
       {SUIT_TILES.map(group => (
         <div key={group.suit}>
-          <h3 className="font-display text-xs text-info mb-3">{group.suit.toUpperCase()}</h3>
+          <h2 className="font-display text-xs text-info mb-3">{group.suit.toUpperCase()}</h2>
           <p className="text-xs text-muted-foreground font-sans mb-2">9 tiles, 4 copies each (36 total)</p>
           <div className="flex flex-wrap gap-2">
             {group.tiles.map(tile => (
@@ -196,7 +199,7 @@ function TilesTab() {
 
       {/* Honor tiles */}
       <div>
-        <h3 className="font-display text-xs text-info mb-3">HONOR TILES</h3>
+        <h2 className="font-display text-xs text-info mb-3">HONOR TILES</h2>
         <p className="text-xs text-muted-foreground font-sans mb-2">7 types, 4 copies each (28 total)</p>
         <div className="flex flex-wrap gap-2">
           {HONOR_TILES.map(tile => (
@@ -211,7 +214,7 @@ function TilesTab() {
 
       {/* Bonus tiles */}
       <div>
-        <h3 className="font-display text-xs text-info mb-3">BONUS TILES</h3>
+        <h2 className="font-display text-xs text-info mb-3">BONUS TILES</h2>
         <p className="text-xs text-muted-foreground font-sans mb-2">8 unique tiles (1 copy each)</p>
         <div className="flex flex-wrap gap-2">
           {BONUS_TILES.map(tile => (
@@ -219,139 +222,6 @@ function TilesTab() {
           ))}
         </div>
       </div>
-    </div>
-  );
-}
-
-/* ─────────────────────────────────────────
-   Scoring Tab
-   ───────────────────────────────────────── */
-
-const PAYMENT_TABLE = [
-  { fan: '0', payment: paymentForFan(0).toLocaleString(), label: 'Chicken Hand' },
-  { fan: '1', payment: paymentForFan(1).toLocaleString(), label: '' },
-  { fan: '2', payment: paymentForFan(2).toLocaleString(), label: '' },
-  { fan: '3', payment: paymentForFan(3).toLocaleString(), label: 'All Pungs / Mixed' },
-  { fan: '4', payment: paymentForFan(4).toLocaleString(), label: 'Seven Pairs' },
-  { fan: `${LIMIT_FAN}+`, payment: MAX_PAYMENT.toLocaleString(), label: 'Limit (cap)' },
-];
-
-function ScoringTab() {
-  return (
-    <div className="space-y-6">
-      {/* Formula */}
-      <div className="ds-card p-4 border-l-4 border-highlight">
-        <p className="font-display text-[10px] text-highlight tracking-wider mb-2">PAYMENT FORMULA</p>
-        <p className="text-lg font-sans text-info font-bold">
-          Payment = 8 x 2<sup>fan</sup>
-        </p>
-        <p className="text-sm font-sans text-muted-foreground mt-1">
-          Capped at {MAX_PAYMENT.toLocaleString()} points (limit hand) before the win-method multiplier below.
-        </p>
-      </div>
-
-      {/* Fan Table */}
-      <div>
-        <h3 className="font-display text-xs text-info mb-3">FAN TABLE</h3>
-        <div className="space-y-1">
-          {FAN_TABLE.map(entry => (
-            <div key={entry.name} className="ds-card p-3 flex items-start gap-3">
-              <span className="shrink-0 bg-highlight/20 text-highlight px-2 py-0.5 rounded text-sm font-sans font-bold min-w-[55px] text-center">
-                {entry.fan}
-              </span>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-sans text-foreground font-bold">{entry.name}</p>
-                <p className="text-xs font-sans text-muted-foreground leading-relaxed">{entry.description}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Payment Table */}
-      <div>
-        <h3 className="font-display text-xs text-info mb-3">BASE PAYMENT TABLE</h3>
-        <div className="ds-card overflow-hidden">
-          <table className="w-full text-sm font-sans">
-            <thead>
-              <tr className="bg-elevated text-muted-foreground">
-                <th className="text-left p-2">Fan</th>
-                <th className="text-right p-2">Points</th>
-                <th className="text-right p-2">Note</th>
-              </tr>
-            </thead>
-            <tbody>
-              {PAYMENT_TABLE.map(row => (
-                <tr key={row.fan} className="border-t border-border/10">
-                  <td className="p-2 text-highlight font-bold">{row.fan}</td>
-                  <td className="p-2 text-right text-foreground">{row.payment}</td>
-                  <td className="p-2 text-right text-muted-foreground text-xs">{row.label}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="text-xs font-sans text-muted-foreground mt-2">
-          Win by discard: the discarder pays double, the other two pay the base. Self-draw: all 3 opponents pay double.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/* ─────────────────────────────────────────
-   Hands Tab
-   ───────────────────────────────────────── */
-
-function HandsTab() {
-  return (
-    <div className="space-y-4">
-      <div className="ds-card p-4 border-l-4 border-accent">
-        <p className="font-display text-[10px] text-accent tracking-wider mb-1">LIMIT HANDS</p>
-        <p className="text-sm font-sans text-muted-foreground">
-          Worth maximum points ({MAX_PAYMENT.toLocaleString()} base). These are {LIMIT_FAN}+ fan or special patterns.
-        </p>
-      </div>
-
-      {LIMIT_HANDS.map(hand => (
-        <div key={hand.name} className="ds-card p-4">
-          <div className="flex items-center gap-2 mb-1">
-            <h4 className="text-base font-sans text-foreground font-bold">{hand.name}</h4>
-            <span className="text-sm text-highlight font-sans">{hand.chinese}</span>
-          </div>
-          <p className="text-sm font-sans text-muted-foreground leading-relaxed mb-2">
-            {hand.description}
-          </p>
-          <div className="bg-elevated rounded px-3 py-1.5">
-            <p className="text-xs font-sans text-info">{hand.example}</p>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ─────────────────────────────────────────
-   Glossary Tab
-   ───────────────────────────────────────── */
-
-function GlossaryTab() {
-  return (
-    <div className="space-y-2">
-      <p className="text-sm font-sans text-muted-foreground mb-4">
-        {GLOSSARY.length} terms — common Hong Kong Mahjong vocabulary.
-      </p>
-      {GLOSSARY.map(entry => (
-        <div key={entry.term} className="ds-card p-3">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-base font-sans text-info font-bold">{entry.term}</span>
-            <span className="text-sm text-highlight font-sans">{entry.chinese}</span>
-          </div>
-          <p className="text-sm font-sans text-muted-foreground leading-relaxed">
-            {entry.definition}
-          </p>
-        </div>
-      ))}
     </div>
   );
 }
@@ -425,7 +295,7 @@ function SearchResults({ query, results }: { query: string; results: ReferenceSe
         results.map(result => (
           <div key={`${result.category}-${result.title}`} className="ds-card p-4">
             <div className="flex items-center gap-2 mb-1">
-              <h3 className="font-sans text-base text-foreground font-bold">{result.title}</h3>
+              <h2 className="font-sans text-base text-foreground font-bold">{result.title}</h2>
               <span className="rounded bg-info/10 px-2 py-0.5 font-display text-[8px] text-info">
                 {result.category}
               </span>

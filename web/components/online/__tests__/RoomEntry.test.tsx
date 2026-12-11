@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { store } from '@/store';
 import { newRoom, updateRoom } from '@/online/room';
 import type { RoomView } from '@/online/protocol';
+import { calendarLink } from '@/components/community/RoomClub';
 import RoomEntry from '../RoomEntry';
 import OnlineHand from '../OnlineHand';
 import { readRooms, rememberSeat, roomTicket } from '../roomStorage';
@@ -175,4 +176,10 @@ it('shows the service error with an offline alternative while keeping the curren
   expect(await screen.findByRole('alert')).toHaveTextContent('Room service unavailable');
   expect(screen.getByRole('link', { name: 'Play solo' })).toHaveAttribute('href', '/play');
   expect(readRooms()).toHaveLength(1);
+});
+
+it('anchors a weekly club night to local time across the daylight saving transition', () => {
+  const invite = decodeURIComponent(calendarLink(code, '2027-03-10T19:30', 'https://example.org', 'America/New_York'));
+  expect(invite).toContain('DTSTART;TZID=America/New_York:20270310T193000\r\n');
+  expect(invite).toContain('RRULE:FREQ=WEEKLY');
 });

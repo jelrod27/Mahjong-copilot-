@@ -266,3 +266,34 @@ it('returns an abandoned private hand to the lobby for late arrivals', () => {
   expect(ready.host).toBe(late.viewer);
   expect(send(start(ready)).phase).toBe('playing');
 });
+
+it('runs a four-hand Club Cup, rotates the dealer and retains the last recap', () => {
+  vi.spyOn(crypto, 'getRandomValues').mockImplementation(buffer => buffer);
+  const { seats: [host, other], send } = lobby(2);
+  expect(() => send({ ...start(other), cup: true })).toThrow(/host/);
+  let state = send({ ...start(host), cup: true });
+  const totals = [0, 0, 0, 0];
+  for (let i = 0; i < 4; i++) {
+    expect(state.game!.players[i].isDealer).toBe(true);
+    expect(state.game!.currentPlayerIndex).toBe(i);
+    expect(state.cup?.completed).toBe(i);
+    for (let step = 0; step < 500 && state.phase === 'playing'; step++) {
+      advance(5_000);
+      state = send(poll(host));
+    }
+    expect(state.phase).toBe('finished');
+    expect(state.lastResult?.hand).toBe(i + 1);
+    state.lastResult!.changes.forEach((change, seat) => { totals[seat] += change; });
+    expect(state.cup).toEqual({ completed: i + 1, points: totals });
+    expect(totals.reduce((sum, n) => sum + n, 0)).toBe(0);
+    if (i < 3) expect(() => send({ ...start(state), cup: true })).toThrow(/another cup/);
+    state = send(start(state));
+    expect(state.lastResult?.hand).toBe(i + 1);
+  }
+  expect(state.cup).toBeNull();
+  expect(state.lastCup?.points).toEqual(totals);
+  const late = send(join(host.code));
+  expect(late.game).toBeNull();
+  expect(late.lastCup?.names[late.viewer]).toBe('Hana');
+  expect(late.lastCup?.points).toEqual(totals);
+});

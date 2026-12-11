@@ -18,11 +18,26 @@ export type RoomRequest =
       | { op: 'kick'; guestId: string }
       | { op: 'report'; guestId: string; reason: 'name' | 'conduct' }
       | { op: 'react'; reaction: Reaction }
-      | { op: 'start'; revision: number }
+      | { op: 'start'; revision: number; cup?: boolean }
       | { op: 'act'; revision: number; action: Intent }
     ));
 
+export interface ClubCup {
+  completed: number;
+  points: number[];
+}
+
+export interface HandSummary {
+  hand: number;
+  winner: string | null;
+  faan: number;
+  changes: number[];
+}
+
 export interface RoomView {
+  cup: ClubCup | null;
+  lastCup: { names: string[]; points: number[] } | null;
+  lastResult: HandSummary | null;
   code: string;
   token: string;
   public: boolean;

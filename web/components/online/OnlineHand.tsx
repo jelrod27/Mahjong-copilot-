@@ -47,9 +47,16 @@ export default function OnlineHand({ room, act, disabled }: Props) {
       <TileDisplayProvider showNumerals>
         <section className="night-hand">
           <header>
-            <h1 className="night-label">Hand {room.handNumber} · {game.wall.length} in wall</h1>
+            <h1 className="night-label">{room.cup ? 'Cup ' + (room.cup.completed + 1) + '/4' : 'Hand ' + room.handNumber} · {game.wall.length} in wall</h1>
             <span className="night-note">{room.humansAtDeal} human{room.humansAtDeal === 1 ? '' : 's'} · {4 - room.humansAtDeal} NPC{room.humansAtDeal === 3 ? '' : 's'} at deal</span>
           </header>
+          {room.lastResult && (
+            <p className="night-note">
+              Hand {room.lastResult.hand} · {room.lastResult.winner
+                ? room.lastResult.winner + ' won with ' + room.lastResult.faan + ' faan' : 'Draw'}
+              {' · Seat change '}{room.lastResult.changes[viewer]} pts
+            </p>
+          )}
           <div className="night-board">
             {game.players.map((p, i) => (
               <div key={p.id} className="night-row" aria-current={i === game.currentPlayerIndex && game.turnPhase !== 'claim'}>

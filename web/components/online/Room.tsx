@@ -13,7 +13,6 @@ import { rememberSeat } from './roomStorage';
 import { useRoom, type RoomCommand } from './useRoom';
 
 const portraits = ['riko', 'mei', 'hana', 'yuki'] as const;
-const winds = ['East', 'South', 'West', 'North'];
 
 function Roster({ room }: { room: RoomView }) {
   return (
@@ -26,7 +25,7 @@ function Roster({ room }: { room: RoomView }) {
               : seat.name[0]}
           </div>
           <b>{seat.name}{i === room.viewer && ' (you)'}</b>
-          <small>{winds[i]} · {seat.disconnected ? 'NPC cover' : !seat.guestId ? 'NPC' : i === room.host ? 'Host' : 'Guest'}</small>
+          <small>Seat {i + 1} · {seat.disconnected ? 'NPC cover' : !seat.guestId ? 'NPC' : i === room.host ? 'Host' : 'Guest'}</small>
         </li>
       ))}
     </ol>
@@ -90,7 +89,7 @@ function SocialControls({ room, send, busy }: {
           const silent = muted.includes(guestId);
           return (
             <div key={guestId} className="night-actions">
-              <strong>{name} · {winds[i]}</strong>
+              <strong>{name} · Seat {i + 1}</strong>
               <Button className="night-secondary" onClick={() => setMuted(silent
                 ? muted.filter(id => id !== guestId) : [...muted, guestId])}>
                 {silent ? 'Unmute' : 'Mute'}
@@ -119,6 +118,7 @@ export default function Room({ code, token, initialFavorite, onExpired }: {
   const { room, send, busy, message, offline } = useRoom(code, token, onExpired);
   const [favorite, setFavorite] = useState(initialFavorite);
   const [invite, setInvite] = useState('');
+  const inCup = room?.cup && room.cup.completed < 4;
   const playing = room?.phase === 'playing';
   const disabled = busy || !!offline;
 
@@ -160,13 +160,20 @@ export default function Room({ code, token, initialFavorite, onExpired }: {
           <>
             <RoomSummary room={room} />
             <Roster room={room} />
-            <p className="night-note">One hand · No minimum faan · 20 seconds to discard · 10 seconds to claim</p>
+            <p className="night-note">{inCup ? 'Club Cup' : 'One hand'} · No minimum faan · 20 seconds to discard · 10 seconds to claim</p>
             {!playing && <div className="night-actions">
               {room.viewer === room.host ?
                 <Button className="night-primary" disabled={disabled}
                   onClick={() => send({ op: 'start', revision: room.revision })}>
-                  {room.phase === 'lobby' ? 'Deal now' : 'Rematch'} →
+                  {inCup && room.cup ? 'Deal hand ' + (room.cup.completed + 1) + ' of 4'
+                    : room.phase === 'lobby' ? 'Deal now' : 'Rematch'} →
                 </Button> : <p>Waiting for {room.seats[room.host].name} to deal.</p>}
+              {!room.public && !inCup && room.viewer === room.host && (
+                <Button className="night-secondary" disabled={disabled}
+                  onClick={() => send({ op: 'start', revision: room.revision, cup: true })}>
+                  Start a four-hand Club Cup
+                </Button>
+              )}
             </div>}
             {!playing && !room.public && <RoomClub room={room} />}
           </>

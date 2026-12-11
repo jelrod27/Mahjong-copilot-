@@ -63,7 +63,8 @@ export function parseRequest(value: unknown): RoomRequest {
         if (Number.isSafeInteger(input.revision) && validIntent(input.action)) return input;
         break;
       case 'start':
-        if (Number.isSafeInteger(input.revision)) return input;
+        if (Number.isSafeInteger(input.revision) &&
+            (input.cup === undefined || typeof input.cup === 'boolean')) return input;
         break;
     }
   }

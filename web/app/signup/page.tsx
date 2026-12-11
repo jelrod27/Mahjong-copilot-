@@ -3,7 +3,7 @@ import DeferredFeaturePage from '@/components/DeferredFeaturePage';
 
 export const metadata = pageMetadata({
   title: 'Sign up — paused',
-  description: 'Account creation is paused while solo play, learning, and reference ship first. No account is required to play.',
+  description: 'Choose a nickname and invite friends to a private room. NPCs fill the remaining seats, so you can start right away.',
   path: '/signup',
   noindex: true,
 });
@@ -13,16 +13,12 @@ export default function SignupPage() {
     <main className="min-h-dvh flex items-center justify-center">
       <DeferredFeaturePage
         title="Account creation is paused"
-        description="Accounts are intentionally out of scope while the game, learning flow, UI, and player experience get tightened. No login wall. No fake plumbing."
-        details={[
-          'Solo gameplay works without an account.',
-          'Learning and practice remain available offline.',
-          'Competitive profiles return with the future multiplayer scope.',
-        ]}
-        primaryHref="/learn"
-        primaryLabel="START LEARNING"
-        secondaryHref="/play"
-        secondaryLabel="PLAY SOLO"
+        eyebrow="GUEST PLAY"
+        description="Choose a nickname and invite friends to a private room. NPCs fill the remaining seats, so you can start right away."
+        primaryHref="/multiplayer/lobby"
+        primaryLabel="PLAY WITH FRIENDS"
+        secondaryHref="/learn"
+        secondaryLabel="START LEARNING"
       />
     </main>
   );

@@ -277,7 +277,10 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Local-mode note — demoted from the old header's "LOCAL PROGRESS" badge */}
+      <nav aria-label="More ways to play" className="flex flex-wrap justify-center gap-x-8 gap-y-4 text-sm font-semibold text-highlight">
+        <Link href="/leaderboard" className="underline underline-offset-4">Club Cups &amp; standings</Link>
+        <Link href="/cosmetics" className="underline underline-offset-4">Seasonal tile collection</Link>
+      </nav>
       <p className="text-center">
         <Link
           href="/progress"

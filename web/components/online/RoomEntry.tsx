@@ -75,7 +75,7 @@ export default function RoomEntry({ code, casual = false }: { code?: string; cas
           ? 'Join other guests under a table nickname. After 12 seconds, NPCs fill any open seats.'
           : code ? 'If the hand has started, you’ll join the next deal.'
             : 'Invite up to three friends. Start anytime and let NPCs take the empty seats.'}</p>
-        <p className="night-note">One hand · No minimum faan · 20 seconds to discard · 10 seconds to claim</p>
+        <p className="night-note">{casual ? 'One hand' : 'Single hands or a four-hand Club Cup'} · No minimum faan · 20 seconds to discard · 10 seconds to claim</p>
         {expired && <p role="alert">Your seat expired. Join again or return to the lobby.</p>}
         <form onSubmit={enter}>
           {!casual && (

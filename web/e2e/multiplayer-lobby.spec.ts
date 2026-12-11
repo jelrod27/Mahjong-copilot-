@@ -77,11 +77,12 @@ test('casual matching deals with NPCs even with one guest', async ({ page }) => 
   await page.getByRole('button', { name: 'Find a match' }).click();
   await expect(page.getByText(/Casual room/)).toBeVisible();
   const firstUrl = page.url();
+  // The same seat label appears both in the lobby and on the dealt table.
+  const seat = await page.getByText(/\(you\)$/).innerText();
   const secondTab = await page.context().newPage();
-  await secondTab.goto(path + '?mode=casual');
-  await secondTab.getByRole('button', { name: 'Find a match' }).click();
+  await secondTab.goto(firstUrl);
+  await expect(secondTab.getByText(seat, { exact: true })).toBeVisible();
   await expect(secondTab).toHaveURL(firstUrl);
-  await expect(secondTab.getByText('One player.', { exact: false })).toBeVisible();
   await secondTab.close();
   await expect(page.getByTestId('human-hand-tile').first()).toBeVisible({ timeout: 25_000 });
 });

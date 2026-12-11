@@ -8,9 +8,16 @@ const ROOM_TTL = 8 * 24 * 60 * 60;
 const PREFIX = 'mahjong:rooms:v1:';
 const QUEUE = PREFIX + 'casual';
 
+// The original matchmaking key follows its seat for the room's rolling TTL.
+// A duplicate tab may also need to record its own retry key in the same write.
+interface Assignments {
+  code: string;
+  keys: string[];
+}
+
 export interface Store {
   read(key: string): Promise<string | null>;
-  swap(key: string, previous: string | null, value: string, ttlSeconds: number): Promise<boolean>;
+  swap(key: string, previous: string | null, value: string, ttlSeconds: number, assignments?: Assignments): Promise<boolean>;
 }
 
 export function memoryStore(): Store {
@@ -22,13 +29,21 @@ export function memoryStore(): Store {
   }
   return {
     async read(key) { return read(key); },
-    async swap(key, previous, value, ttl) {
+    async swap(key, previous, value, ttl, assignments) {
       if (read(key) !== previous) return false;
-      if (!entries.has(key) && entries.size >= 500) {
-        for (const [k, entry] of entries) if (entry.expiry <= Date.now()) entries.delete(k);
-        if (entries.size >= 500) throw new RoomError('No free rooms. Try again later.', 503);
+      const keys = assignments?.keys ?? [];
+      for (const mapping of keys) {
+        const code = read(mapping);
+        if (code && code !== assignments?.code) return false;
       }
-      entries.set(key, { value, expiry: Date.now() + ttl * 1000 });
+      if (entries.size + keys.length + 1 > 500) {
+        for (const [k, entry] of entries) if (entry.expiry <= Date.now()) entries.delete(k);
+        const added = [key, ...keys].filter(k => !entries.has(k)).length;
+        if (entries.size + added > 500) throw new RoomError('No free rooms. Try again later.', 503);
+      }
+      const expiry = Date.now() + ttl * 1000;
+      entries.set(key, { value, expiry });
+      if (assignments) for (const k of keys) entries.set(k, { value: assignments.code, expiry });
       return true;
     },
   };
@@ -39,7 +54,14 @@ export function memoryStore(): Store {
 const SWAP = `
   local current = redis.call('GET', KEYS[1]) or ''
   if current ~= ARGV[1] then return 0 end
+  for i = 2, #KEYS do
+    local assigned = redis.call('GET', KEYS[i])
+    if assigned and assigned ~= ARGV[4] then return 0 end
+  end
   redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+  for i = 2, #KEYS do
+    redis.call('SET', KEYS[i], ARGV[4], 'EX', ARGV[3])
+  end
   return 1
 `;
 
@@ -57,8 +79,10 @@ function redisStore(url: string, token: string): Store {
   }
   return {
     read: key => command(['GET', key]),
-    swap: async (key, previous, value, ttl) =>
-      await command(['EVAL', SWAP, 1, key, previous ?? '', value, ttl]) === 1,
+    async swap(key, previous, value, ttl, assignments) {
+      const keys = [key, ...(assignments?.keys ?? [])];
+      return await command(['EVAL', SWAP, keys.length, ...keys, previous ?? '', value, ttl, assignments?.code ?? '']) === 1;
+    },
   };
 }
 
@@ -126,10 +150,17 @@ export async function serveRoom(input: RoomRequest, store: Store): Promise<RoomV
       if (!pool && !await store.swap(QUEUE, null, code, PUBLIC_WAIT_MS / 1000)) continue;
     }
     const response = updateRoom(room, input, now);
+    if (assignment) room.guests[response.viewer]!.assignment ??= assignment;
     const value = JSON.stringify(room);
-    if (value !== raw && !await store.swap(key, raw, value, ROOM_TTL)) continue;
-    if (assignment && !assigned) await store.swap(assignment, null, code, 120);
-    return response;
+    if (value === raw && (!assignment || assigned)) return response;
+
+    // Check the room and all mappings before writing either. A racing retry
+    // that already joined another room wins, so re-read its assignment.
+    const keys = new Set<string>();
+    for (const guest of room.guests) if (guest?.assignment) keys.add(guest.assignment);
+    if (assignment) keys.add(assignment);
+    const mappings = keys.size ? { code, keys: [...keys] } : undefined;
+    if (await store.swap(key, raw, value, ROOM_TTL, mappings)) return response;
   }
   throw new RoomError('The room is busy. Please try again.', 503);
 }

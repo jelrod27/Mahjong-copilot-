@@ -22,11 +22,11 @@ export function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="p-4 border-b border-border/20">
         <Link href="/" className="block">
-          <h1 className="font-display text-sm text-highlight ds-text-glow-strong leading-relaxed">
+          <span className="block font-display text-sm text-highlight ds-text-glow-strong leading-relaxed">
             16-BIT
             <br />
             MAHJONG
-          </h1>
+          </span>
         </Link>
       </SidebarHeader>
       <SidebarContent>

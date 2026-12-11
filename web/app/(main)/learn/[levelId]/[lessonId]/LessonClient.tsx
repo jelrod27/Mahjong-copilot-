@@ -4,11 +4,12 @@ import Link from 'next/link';
 
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getLevelById, Lesson, QuizQuestion } from '@/content';
+import { getLevelById } from '@/content';
 import { MahjongTile } from '@/components/MahjongTile';
 import { SetBuilder } from '@/components/SetBuilder';
 import { getTileById, Tile } from '@/models/Tile';
 import useCompletedLessons from '@/hooks/useCompletedLessons';
+import { nextForCredit } from '../../courseProgress';
 import { Meter } from '@/components/ui/meter';
 import { Modal } from '@/components/ui/modal';
 
@@ -33,7 +34,7 @@ export default function LessonPage() {
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [completionMessage, setCompletionMessage] = useState('');
 
-  if (!lesson) {
+  if (!level || !lesson) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="ds-card mx-auto max-w-sm p-6 text-center">
@@ -49,16 +50,20 @@ export default function LessonPage() {
     );
   }
 
+  const next = nextForCredit(completedLessons);
+  const readingAhead = next && next.lesson.id !== lesson.id && !completedLessons.includes(lesson.id);
+  const position = level.lessons.indexOf(lesson);
+  const related = level.lessons.filter((_, index) => Math.abs(index - position) === 1);
   const hasQuiz = lesson.quiz && lesson.quiz.length > 0;
   const currentQuiz = lesson.quiz?.[quizIndex];
   const isLastQuiz = quizIndex === (lesson.quiz?.length || 0) - 1;
 
-  const markLessonComplete = () => {
-    markComplete(lesson.id);
-  };
-
   const handleComplete = () => {
-    markLessonComplete();
+    if (readingAhead) {
+      setCurrentSection('content');
+      return;
+    }
+    markComplete(lesson.id);
     if (hasQuiz) {
       const score = Math.round((correctAnswers / (lesson.quiz?.length || 1)) * 100);
       setCompletionMessage(`You scored ${score}% (${correctAnswers}/${lesson.quiz?.length} correct)`);
@@ -215,17 +220,19 @@ export default function LessonPage() {
         );
       })()}
 
-      {/* Header */}
-      <div className="flex items-center p-4 border-b border-border/20 bg-elevated">
-        <button
-          onClick={() => currentSection !== 'content' ? setCurrentSection('content') : router.push(backToLevel)}
-          className="mr-4 text-lg text-info font-sans hover:ds-text-glow transition-all"
-        >
-          ‹ Back
-        </button>
+      <nav aria-label="Breadcrumb" className="flex flex-wrap gap-2 px-4 pt-4 text-sm text-info">
+        <Link href="/">Home</Link> / <Link href="/learn">Learn</Link> /
+        <Link href={backToLevel}>{level.title}</Link>
+      </nav>
+      <div className="flex items-center gap-3 p-4 border-b border-border/20 bg-elevated">
+        {currentSection !== 'content' && (
+          <button onClick={() => setCurrentSection('content')} className="text-info">
+            ‹ Back
+          </button>
+        )}
         <div className="flex-1 min-w-0">
-          <p className="text-lg font-sans text-foreground truncate">{lesson.title}</p>
-          <p className="text-sm text-muted-foreground font-sans truncate">{lesson.subtitle}</p>
+          <h1 className="text-xl font-semibold">{lesson.title}</h1>
+          <p className="text-sm text-muted-foreground">{lesson.subtitle}</p>
         </div>
         {currentSection === 'quiz' && (
           <div className="bg-success px-3 py-1.5 rounded-full">
@@ -259,13 +266,13 @@ export default function LessonPage() {
           {/* Tiles display */}
           {lesson.tiles && lesson.tiles.length > 0 && (
             <div className="px-6 py-4 bg-elevated/50">
-              <h3 className="font-display text-xs text-info mb-4">TILES IN THIS LESSON</h3>
+              <h2 className="font-display text-xs text-info mb-4">TILES IN THIS LESSON</h2>
               <div className="flex flex-wrap justify-center gap-4">
-                {lesson.tiles.map((tileId) => {
+                {lesson.tiles.map((tileId, index) => {
                   const tile = getTileById(tileId);
                   if (!tile) return null;
                   return (
-                    <div key={tileId} className="text-center">
+                    <div key={`${tileId}-${index}`} className="text-center">
                       <MahjongTile tile={tile} width={55} height={80} />
                       <p className="mt-1 text-[11px] text-muted-foreground font-sans max-w-[60px]">{tile.nameEnglish}</p>
                     </div>
@@ -289,6 +296,14 @@ export default function LessonPage() {
 
           {/* Action buttons */}
           <div className="p-6">
+            {readingAhead && (
+              <p className="mb-4 text-sm">
+                Read and practice freely. To earn course credit,{' '}
+                <Link href={`/learn/${next.level.id}/${next.lesson.id}`} className="text-info underline">
+                  continue with {next.lesson.title}
+                </Link>.
+              </p>
+            )}
             {hasQuiz ? (
               <button
                 className="ds-btn-success w-full py-4 text-lg"
@@ -296,7 +311,7 @@ export default function LessonPage() {
               >
                 Take Quiz ({lesson.quiz?.length} questions)
               </button>
-            ) : (
+            ) : !readingAhead && (
               <button
                 className="ds-btn-success w-full py-4 text-lg"
                 onClick={handleComplete}
@@ -305,6 +320,14 @@ export default function LessonPage() {
               </button>
             )}
           </div>
+          <nav aria-label="Related lessons" className="flex flex-wrap justify-between gap-4 border-t border-border px-6 py-4 text-info">
+            {related.map(item => (
+              <Link key={item.id} href={`${backToLevel}/${item.id}`} className="underline">
+                {item === level.lessons[position - 1] ? 'Previous' : 'Next'} · {item.title}
+              </Link>
+            ))}
+            <Link href="/play/game?table=guided" className="underline">Try a guided hand</Link>
+          </nav>
         </div>
       )}
 
@@ -387,7 +410,7 @@ export default function LessonPage() {
               className="ds-btn-success w-full mt-6 py-4 text-lg"
               onClick={handleNextQuiz}
             >
-              {isLastQuiz ? 'Complete Lesson' : 'Next Question →'}
+              {isLastQuiz ? (readingAhead ? 'Finish practice' : 'Complete Lesson') : 'Next Question →'}
             </button>
           )}
         </div>
@@ -427,7 +450,7 @@ export default function LessonPage() {
                   handleComplete();
                 }}
               >
-                Complete Lesson
+                {readingAhead ? 'Finish practice' : 'Complete Lesson'}
               </button>
             </div>
           )}

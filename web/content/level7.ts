@@ -29,16 +29,16 @@ export const Level7: Level = {
     // ---------------------------------------------------------------
     {
       id: "7-1",
-      title: "The Shape of a Turn",
+      title: "How Does a Turn Work in Mahjong?",
       subtitle: "Draw one, discard one",
       content: [
         "You know what the tiles are and what a winning hand looks like.",
         "Now: how does a hand actually run?",
         "",
-        "It is simpler than it looks. Every turn is the same two steps.",
+        "On a normal turn you draw, then discard. Claims can change the sequence.",
         "",
         "YOUR HAND IS 13 TILES",
-        "You are dealt 13. You hold 13 between turns. Always.",
+        "You are dealt 13. Count each declared kong as one three-tile set for this count, and leave bonus tiles aside.",
         "",
         "ON YOUR TURN",
         "1. DRAW one tile. Now you have 14.",
@@ -46,7 +46,7 @@ export const Level7: Level = {
         "",
         "That's the whole loop. Draw to 14, discard to 13, pass it on.",
         "",
-        "The 14th tile is the interesting one. For a moment you are holding a complete hand — and if those 14 tiles form four sets and a pair, you may be able to win instead of discarding.",
+        "If your draw completes four sets and a pair or a special hand, you may be able to win instead of discarding.",
         "",
         "\"May\" is doing real work there. This ruleset also enforces a MINIMUM FAAN: a hand has to be worth a certain amount to be declared at all. A complete shape that is worth too little cannot be won on, and you keep playing. Level 4 covers what earns fan.",
         "",
@@ -59,14 +59,14 @@ export const Level7: Level = {
       ],
       keyTakeaways: [
         "You hold 13 tiles; on your turn you draw to 14 and discard back to 13.",
-        "A winning hand is 14 tiles — but it must also meet the minimum fan to be declared.",
+        "A complete hand needs 14 tiles plus one extra per kong. It must meet the minimum fan to win.",
         "Turns pass around the table in a fixed direction all game."
       ],
       quiz: [
         {
           id: "7-1-q1",
           type: "multiple-choice",
-          question: "How many tiles are in your hand between turns?",
+          question: "Without kongs or bonus tiles, how many tiles are in your hand between turns?",
           options: ["12", "13", "14", "16"],
           correctAnswer: "13",
           explanation: "You are dealt 13 and return to 13 after every discard. You only hold 14 for the moment between drawing and discarding."
@@ -82,7 +82,7 @@ export const Level7: Level = {
             "Draw one more tile to confirm"
           ],
           correctAnswer: "Declare the win — you do not discard",
-          explanation: "A winning hand is 14 tiles. Once it is complete AND meets the minimum fan, the hand is over — discarding would break it back down to 13. A complete shape below the minimum cannot be declared, and play continues."
+          explanation: "Here you have 14 tiles. Once your hand is complete AND meets the minimum fan, the hand is over — discarding would break it back down to 13. A complete shape below the minimum cannot be declared, and play continues."
         }
       ],
       nextLessonId: "7-2"
@@ -164,7 +164,7 @@ export const Level7: Level = {
     {
       id: "7-3",
       title: "Claiming a Discard",
-      subtitle: "Taking a tile that isn't yours",
+      subtitle: "When to claim a discard for a chow, pung, kong or win in Hong Kong Mahjong",
       content: [
         "So far a turn only uses tiles you draw yourself. Here is the rule that makes mahjong a game rather than four people playing solitaire:",
         "",
@@ -222,10 +222,10 @@ export const Level7: Level = {
     // ---------------------------------------------------------------
     {
       id: "7-4",
-      title: "Chow Comes From One Seat Only",
+      title: "Which Player Can You Chow From in Mahjong?",
       subtitle: "The rule players get wrong most often",
       content: [
-        "Here is the rule that catches almost everyone.",
+        "You can only chow from the player to your left, the seat immediately before you in turn order.",
         "",
         "PUNG AND KONG — FROM ANYONE",
         "If any player at the table discards a tile you hold two of, you can pung it. Three of, you can kong it. It does not matter who discarded.",
@@ -284,7 +284,7 @@ export const Level7: Level = {
     // ---------------------------------------------------------------
     {
       id: "7-5",
-      title: "Who Wins the Tile",
+      title: "Who Wins a Mahjong Discard?",
       subtitle: "Claim priority, and what happens on a tie",
       content: [
         "One tile hits the discard pile. Two players want it. Who gets it?",
@@ -352,7 +352,7 @@ export const Level7: Level = {
     {
       id: "7-6",
       title: "Claims Skip Players",
-      subtitle: "The consequence nobody explains",
+      subtitle: "How to tell who plays next when a pung or kong skips another player’s turn",
       content: [
         "This is the part that confuses new players more than any other rule, because nothing announces it. You just quietly lose a turn.",
         "",
@@ -486,8 +486,8 @@ export const Level7: Level = {
     // ---------------------------------------------------------------
     {
       id: "7-8",
-      title: "A Hand From Start to Finish",
-      subtitle: "Everything above, in one worked example",
+      title: "A Hong Kong Mahjong Hand From Deal to Win",
+      subtitle: "Follow one worked example from the dealer’s opening draw to the final tile",
       content: [
         "One hand, narrated. You are East, so you are the dealer.",
         "",

@@ -49,7 +49,7 @@ export const Level1: Level = {
     {
       id: "1-1",
       title: "Welcome to Mahjong",
-      subtitle: "What you're getting into",
+      subtitle: "A beginner’s guide to the 144 tiles in a Hong Kong Mahjong set",
       content: [
         "Mahjong is a tile-based game that originated in China during the Qing dynasty.",
         "A standard set has 144 tiles, but don't panic — they follow simple patterns.",
@@ -252,21 +252,21 @@ export const Level1: Level = {
     {
       id: "1-7",
       title: "Bonus Tiles (花牌)",
-      subtitle: "Flowers and Seasons — optional but fun",
+      subtitle: "When flowers and seasons earn bonus faan",
       content: [
         "Many sets include 8 Bonus tiles: 4 Flowers and 4 Seasons.",
         "🌸 Flowers: Plum, Orchid, Chrysanthemum, Bamboo",
         "🍂 Seasons: Spring, Summer, Autumn, Winter",
         "These are optional in some variants (Japanese Riichi doesn't use them).",
         "When drawn, you usually set them aside and draw a replacement.",
-        "They give bonus points at the end — free points!",
+        "A tile matching your seat earns one faan. All four flowers or all four seasons score two faan for that set, including the seat tile.",
         "Only 1 copy of each exists (8 total)."
       ],
       tiles: ["flower-1", "flower-2", "flower-3", "flower-4", "season-1", "season-2", "season-3", "season-4"],
       keyTakeaways: [
         "Bonus tiles are 4 Flowers and 4 Seasons — only one copy of each, 8 total.",
         "When you draw one, set it aside and draw a replacement tile from the wall.",
-        "Bonus tiles add free scoring points and never count toward your 13-tile hand.",
+        "Bonus tiles stay outside your hand. Collect none and you earn one faan.",
       ],
       nextLessonId: "1-8",
     },
@@ -274,8 +274,8 @@ export const Level1: Level = {
     // LESSON 8: Summary & Practice
     {
       id: "1-8",
-      title: "Level 1 Complete!",
-      subtitle: "Let's make sure it stuck",
+      title: "Mahjong Tile Identification Quiz",
+      subtitle: "Can you tell suits, honors, flowers and seasons apart in a 144-tile mahjong set?",
       content: [
         "🎉 You now know all 144 tiles!",
         "",

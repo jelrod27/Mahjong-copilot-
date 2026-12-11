@@ -1,0 +1,92 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: clamp(530px, 74svh, 720px);
+  padding: 3rem 5%;
+  overflow: hidden;
+  border-radius: 18px;
+  color: #fff8ed;
+  background: #19173a;
+}
+.hero::before, .hero::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+}
+.hero::before {
+  background: url('/harbour/night.png') center bottom / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+.hero::after {
+  background: linear-gradient(90deg, #12132ff5, #171638dd 31%, transparent 67%);
+}
+.intro { width: 54%; }
+.eyebrow {
+  font: bold 0.8rem/1.5 ui-monospace, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #ffd78d;
+}
+.title {
+  width: 100%;
+  max-width: 34rem;
+  aspect-ratio: 55 / 16;
+  margin: 1.5rem 0 2rem;
+  background: url('/harbour/title.svg') center / contain no-repeat;
+  filter: drop-shadow(0 4px #912f50) drop-shadow(0 4px #191427);
+}
+.pitch {
+  max-width: 24rem;
+  font-size: clamp(1.05rem, 1.6vw, 1.35rem);
+  line-height: 1.5;
+  font-weight: 500;
+  text-wrap: balance;
+}
+.actions, .links { display: flex; gap: .75rem; flex-wrap: wrap; }
+.actions { margin: 1.5rem 0 1.25rem; }
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 50px;
+  padding: .75rem 1.25rem;
+  border-radius: 9px;
+  background: #292346;
+  box-shadow: inset 0 0 0 1px #c3b6d7;
+  font-weight: 700;
+}
+.actions a:first-child {
+  color: #251934;
+  background: #ffd55f;
+  box-shadow: 0 4px #ce7044;
+}
+.actions a:first-child::before {
+  content: "";
+  border: 6px solid transparent;
+  border-left: 10px solid;
+}
+.actions a:hover { filter: brightness(1.12); }
+.note, .links { font-size: .875rem; }
+.links { margin-top: .55rem; column-gap: 1.25rem; }
+.links a { display: grid; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 760px) {
+  .hero {
+    align-items: flex-start;
+    min-height: clamp(595px, calc(100svh - 160px), 790px);
+    padding: 2.25rem .75rem 13rem;
+    text-align: center;
+  }
+  .hero::before { background-image: url('/harbour/mobile.png'); }
+  .hero::after { background: linear-gradient(#15133299, #1b153cd9 50%, transparent 76%); }
+  .intro { width: 100%; }
+  .title { max-width: 22rem; margin: 1.25rem auto 1.6rem; }
+  .pitch { margin: auto; }
+  .actions, .links { justify-content: center; gap: .65rem; }
+  .actions { margin: 1.2rem 0 1rem; }
+  .actions a { padding: .7rem .9rem; font-size: .94rem; }
+  .links, .note { font-size: .8rem; }
+  .eyebrow { font-size: .7rem; }
+  .links { margin-top: 0; }
+}

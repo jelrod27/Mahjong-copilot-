@@ -3,7 +3,7 @@ import HomeClient from './HomeClient';
 
 export const metadata = pageMetadata({
   title: 'Learn and Play Hong Kong Mahjong',
-  description: 'Learn Hong Kong Mahjong from scratch and play a full game solo against AI. Tiles, sets, scoring, and how a hand actually runs — free, no account, works offline.',
+  description: 'Play Hong Kong Mahjong with friends and computer rivals. Learn with an untimed guided hand or try the Daily Hand. Free, no account required.',
   path: '/',
 });
 

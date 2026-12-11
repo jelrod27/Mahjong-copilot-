@@ -22,6 +22,7 @@ export const PUBLIC_WAIT_MS = 12_000;
 interface Guest {
   id: string;
   keyHash: string;
+  assignment?: string;
   name: string;
   lastSeen: number;
   waiting: boolean;

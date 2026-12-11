@@ -167,6 +167,8 @@ export interface GameOptions {
   playerNames: string[];
   aiPlayers: { index: number; difficulty: 'easy' | 'medium' | 'hard'; personality?: AIPersonalityParams }[];
   humanPlayerId: string;
+  /** Online rooms keep stable seat identities as their occupants change. */
+  seatIds?: readonly [string, string, string, string];
   turnTimeLimit?: number;
   dealerIndex?: number;
   seatWinds?: WindTile[];
@@ -198,7 +200,7 @@ export function initializeGame(options: GameOptions): GameState {
   const players: Player[] = options.playerNames.map((name, i) => {
     const aiConfig = options.aiPlayers.find(a => a.index === i);
     return {
-      id: i === 0 ? options.humanPlayerId : `ai_${i}`,
+      id: options.seatIds?.[i] ?? (i === 0 ? options.humanPlayerId : `ai_${i}`),
       name,
       isAI: !!aiConfig,
       aiDifficulty: aiConfig?.difficulty,

@@ -51,7 +51,7 @@ All commands run from `web/`.
 
 Unit tests across the engine, components, hooks, and app routes run with Vitest. Engine tests live under `web/engine/__tests__/`. Playwright covers end-to-end flows under `web/e2e/`.
 
-CI runs lint, typecheck, unit tests, and build on every push and pull request (`.github/workflows/ci.yml`). Playwright against a local dev server runs on PRs and pushes to `main`. A separate workflow can run e2e against Vercel previews on demand.
+For pushes to `main` and pull requests targeting `main`, [CI](.github/workflows/ci.yml) runs lint, typecheck, unit tests with coverage, a production build and Playwright against a local dev server. A separate workflow can run e2e against Vercel previews on demand.
 
 ## Architecture
 

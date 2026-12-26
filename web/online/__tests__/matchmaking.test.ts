@@ -15,7 +15,7 @@ it('restores a fourth admission even when the server never receives the commit a
   await serveRoom(find(), store);
   const request = find();
   const interrupted: Store = {
-    read: store.read,
+    ...store,
     async swap(...args) {
       await store.swap(...args);
       throw new Error('connection lost');
@@ -37,13 +37,14 @@ it('re-reads a conflicting assignment instead of publishing a second admission',
   const next = await serveRoom(find(), store);
   let stale = true;
   const racing: Store = {
-    swap: store.swap,
-    async read(key) {
-      if (stale && key.includes(':request:')) {
+    ...store,
+    async readPair(first, second) {
+      const pair = await store.readPair(first, second);
+      if (stale) {
         stale = false;
-        return null;
+        pair[0] = null;
       }
-      return store.read(key);
+      return pair;
     },
   };
   expect((await serveRoom(request, racing)).token).toBe(winner.token);

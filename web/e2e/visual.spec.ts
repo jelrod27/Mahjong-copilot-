@@ -3,8 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Skip when this platform has no baseline. To regenerate its snapshots, run
+ * macOS and Linux use separate baselines. Missing baselines skip the tests.
+ * To regenerate snapshots locally, run
  * UPDATE_SNAPSHOTS=1 npm run test:e2e -- visual.spec.ts --update-snapshots
+ * CI also publishes playwright-snapshots on failure or a missing Linux baseline.
+ * Review the generated images and commit the matching platform files.
  */
 const SNAPSHOT_PLATFORM = process.platform === 'darwin' ? 'darwin' : 'linux';
 const HAS_BASELINES = fs.existsSync(

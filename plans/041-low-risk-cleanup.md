@@ -13,13 +13,15 @@ saving of 3,995 lines predates those fixes.
 
 ## Results
 
-All 446 findings were addressed. The cleanup removed 5,548 lines and added
-1,224 across 211 files outside this plan and tracker. Net savings include
-1,645 lines in tests and browser helpers. No snapshots or coverage gates changed.
+All 446 findings were addressed. Compared with `efbc147` plus the six fixes,
+the cleanup removed 5,544 lines and added 1,227 across 211 files outside this
+plan and tracker. The 4,317 net lines include 1,638 in tests and browser helpers.
+The comment on snapshot generation reflects the new CI behaviour in #222.
+No snapshots or coverage gates changed.
 
 With Node 22.24 and a clean install, lint passed with two existing navigation
-warnings. Type checking, all 1,340 tests in 123 suites, the production build
-and the search crawl passed. Line coverage reached 78.52%. The crawl checked
+warnings. Type checking, all 1,341 tests in 123 suites, the production build
+and the search crawl passed. Line coverage reached 78.64%. The crawl checked
 80 canonical pages and five cards. All 88 Chromium tests passed, including
 four visual comparisons.
 

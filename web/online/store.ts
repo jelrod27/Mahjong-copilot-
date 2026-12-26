@@ -17,6 +17,7 @@ interface Assignments {
 
 export interface Store {
   read(key: string): Promise<string | null>;
+  readPair(first: string, second: string): Promise<[string | null, string | null]>;
   swap(key: string, previous: string | null, value: string, ttlSeconds: number, assignments?: Assignments): Promise<boolean>;
 }
 
@@ -29,6 +30,7 @@ export function memoryStore(): Store {
   }
   return {
     async read(key) { return read(key); },
+    async readPair(first, second) { return [read(first), read(second)]; },
     async swap(key, previous, value, ttl, assignments) {
       if (read(key) !== previous) return false;
       const keys = assignments?.keys ?? [];
@@ -79,6 +81,7 @@ function redisStore(url: string, token: string): Store {
   }
   return {
     read: key => command(['GET', key]),
+    readPair: (first, second) => command(['MGET', first, second]),
     async swap(key, previous, value, ttl, assignments) {
       const keys = [key, ...(assignments?.keys ?? [])];
       return await command(['EVAL', SWAP, keys.length, ...keys, previous ?? '', value, ttl, assignments?.code ?? '']) === 1;
@@ -123,8 +126,10 @@ export async function serveRoom(input: RoomRequest, store: Store): Promise<RoomV
     : null;
   let collision = 0;
   for (let attempt = 0; attempt < 8; attempt++) {
-    const assigned = assignment ? await store.read(assignment) : null;
-    const pool = input.op === 'find' ? assigned ?? await store.read(QUEUE) : null;
+    const [assigned, queued] = assignment
+      ? await store.readPair(assignment, QUEUE)
+      : [null, input.op === 'find' ? await store.read(QUEUE) : null];
+    const pool = assigned ?? queued;
     const code = input.op === 'create' ? roomCode(identity && identity + ':' + collision)
       : input.op === 'find' ? pool ?? roomCode()
       : 'code' in input ? input.code : '';

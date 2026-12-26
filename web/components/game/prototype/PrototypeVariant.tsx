@@ -5,17 +5,8 @@
  *
  * QUESTION: Is the board's look fixable in 2D, or does it need a 3D renderer?
  *
- * Three variants of the tile face, switchable via `?variant=` on the existing
- * /play/game route:
- *
- *   A — Glyph (current)  : Unicode symbol + suit label + colour stripe. Control.
- *   B — Vector face      : public-domain HK tile artwork fills the face; no
- *                          stripe, no suit label. Typography out, art in.
- *   C — Carved & tilted  : same artwork, plus physical tile thickness (stacked
- *                          box-shadow extrusion) and a discard sea tilted with
- *                          CSS perspective. This is the "CSS 3D-lite instead of
- *                          Three.js" bet — including whether a tilted pool
- *                          hurts discard legibility.
+ * Compare RetroTile, CSS and WebGL via `?variant=` on /play/game.
+ * VARIANTS lists the available faces and table modes.
  *
  * State lives in memory; the URL is updated with history.replaceState so the
  * variant is shareable and reload-stable WITHOUT a Next re-render (a router
@@ -38,15 +29,10 @@ export type VariantKey = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
 
 export interface FaceRenderProps {
   tile: Tile;
-  size: 'xs' | 'sm' | 'md' | 'lg';
-  suitColor: string;
-  stripeHeight: number;
-  tutorColor?: 'green' | 'orange' | 'red';
   tutorStrip: ReactNode;
 }
 
 export interface FaceVariant {
-  key: VariantKey;
   name: string;
   /** Extra class on the tile face element. */
   faceClass: string;
@@ -69,43 +55,16 @@ function ArtFace({ tile, tutorStrip }: FaceRenderProps) {
   );
 }
 
+const carvedFace = { faceClass: 'proto-art-face proto-carved', renderFace: ArtFace };
+
 export const VARIANTS: Record<VariantKey, FaceVariant> = {
-  A: { key: 'A', name: 'Glyph (current)', faceClass: '', renderFace: null },
-  B: { key: 'B', name: 'Vector face', faceClass: 'proto-art-face', renderFace: ArtFace },
-  C: {
-    key: 'C',
-    name: 'Carved & tilted',
-    faceClass: 'proto-art-face proto-carved',
-    renderFace: ArtFace,
-  },
-  D: {
-    key: 'D',
-    name: 'Three.js sea',
-    faceClass: 'proto-art-face proto-carved',
-    renderFace: ArtFace,
-    three: 'sea',
-  },
-  E: {
-    key: 'E',
-    name: 'Three.js table + hand',
-    faceClass: 'proto-art-face proto-carved',
-    renderFace: ArtFace,
-    three: 'full',
-  },
-  F: {
-    key: 'F',
-    name: 'Three.js full board',
-    faceClass: 'proto-art-face proto-carved',
-    renderFace: ArtFace,
-    three: 'board',
-  },
-  G: {
-    key: 'G',
-    name: 'Three.js max',
-    faceClass: 'proto-art-face proto-carved',
-    renderFace: ArtFace,
-    three: 'max',
-  },
+  A: { name: 'RetroTile (current)', faceClass: '', renderFace: null },
+  B: { name: 'Vector face', faceClass: 'proto-art-face', renderFace: ArtFace },
+  C: { ...carvedFace, name: 'Carved & tilted' },
+  D: { ...carvedFace, name: 'Three.js sea', three: 'sea' },
+  E: { ...carvedFace, name: 'Three.js table + hand', three: 'full' },
+  F: { ...carvedFace, name: 'Three.js full board', three: 'board' },
+  G: { ...carvedFace, name: 'Three.js max', three: 'max' },
 };
 
 const ORDER: VariantKey[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
@@ -117,12 +76,7 @@ export function useTileFaceVariant(): FaceVariant {
 }
 
 function readInitialVariant(): VariantKey {
-  if (typeof window === 'undefined') return 'A';
   const v = new URLSearchParams(window.location.search).get('variant')?.toUpperCase();
-  // hasOwnProperty, not `in`: `in` walks the prototype chain, so ?variant=TOSTRING
-  // (or CONSTRUCTOR, VALUEOF, HASOWNPROPERTY) passed this check and handed every
-  // consumer Object.prototype's method as if it were a variant — undefined
-  // faceClass stamped into className, no renderFace, "undefined" in the switcher.
   return v && Object.prototype.hasOwnProperty.call(VARIANTS, v) ? (v as VariantKey) : 'A';
 }
 
@@ -140,10 +94,9 @@ export function PrototypeVariantProvider({ children }: { children: ReactNode }) 
   const fromUrl = useBrowserValue(readInitialVariant, 'A' as VariantKey);
   const [override, setOverride] = useState<VariantKey | null>(null);
   const variant = override ?? (isDev ? fromUrl : 'A');
-  const setVariant = setOverride;
 
   const change = useCallback((next: VariantKey) => {
-    setVariant(next);
+    setOverride(next);
     const url = new URL(window.location.href);
     url.searchParams.set('variant', next);
     window.history.replaceState(null, '', url);
@@ -324,9 +277,6 @@ function PrototypeStyles() {
         border-radius: 12px;
       }
 
-      /* --- Variant G: seats are placed by projecting their 3D position, so the
-             DOM rim columns that clipped them in F are retired. --- */
-      [data-proto-variant="G"] [data-proto-rim-seat],
       [data-proto-variant="G"] [data-proto-mobile-seats] {
         display: none;
       }

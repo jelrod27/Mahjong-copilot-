@@ -77,10 +77,10 @@ function srgbBytes(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function makeCanvas(size: number, height = size) {
+function makeCanvas(size: number) {
   const canvas = document.createElement('canvas');
   canvas.width = size;
-  canvas.height = height;
+  canvas.height = size;
   return { canvas, ctx: canvas.getContext('2d')! };
 }
 
@@ -122,18 +122,26 @@ function heightToNormal(height: Float32Array, size: number, strength: number): H
   return canvas;
 }
 
+function roughnessCanvas(size: number, sample: (i: number) => number): HTMLCanvasElement {
+  const { canvas, ctx } = makeCanvas(size);
+  const img = ctx.createImageData(size, size);
+  for (let i = 0; i < size * size; i++) {
+    const v = sample(i) * 255;
+    img.data[i * 4] = v;
+    img.data[i * 4 + 1] = v;
+    img.data[i * 4 + 2] = v;
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
 export interface FeltTextures {
   map: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
   roughnessMap: THREE.CanvasTexture;
 }
 
-/**
- * The felt: colour at table scale, fibre at cloth scale.
- *
- * `feltHex` keeps the existing jade the board already ships — the brief was
- * that the board is liked and merely thin, so the colour does not move.
- */
 const feltCache = new Map<string, FeltTextures>();
 let woodCache: WoodTextures | null = null;
 
@@ -163,9 +171,9 @@ export function makeFeltTextures(feltHex = '#1d5140'): FeltTextures {
       // Broad, very low amplitude mottling so the cloth is not one flat value.
       const mottle = (fbm((x / MAP) * 6, (y / MAP) * 6, 4, 17) - 0.5) * 18;
       const i = (y * MAP + x) * 4;
-      img.data[i] = Math.max(0, Math.min(255, br + mottle));
-      img.data[i + 1] = Math.max(0, Math.min(255, bg + mottle));
-      img.data[i + 2] = Math.max(0, Math.min(255, bb + mottle));
+      img.data[i] = br + mottle;
+      img.data[i + 1] = bg + mottle;
+      img.data[i + 2] = bb + mottle;
       img.data[i + 3] = 255;
     }
   }
@@ -223,17 +231,8 @@ export function makeFeltTextures(feltHex = '#1d5140'): FeltTextures {
     }
   }
 
-  const { canvas: roughCanvas, ctx: rctx } = makeCanvas(NAP);
-  const rimg = rctx.createImageData(NAP, NAP);
-  for (let i = 0; i < NAP * NAP; i++) {
-    // Felt is rough everywhere; the fibre only modulates it slightly.
-    const v = (0.9 + (height[i] - 0.5) * 0.16) * 255;
-    rimg.data[i * 4] = v;
-    rimg.data[i * 4 + 1] = v;
-    rimg.data[i * 4 + 2] = v;
-    rimg.data[i * 4 + 3] = 255;
-  }
-  rctx.putImageData(rimg, 0, 0);
+  // Felt is rough everywhere. The fibre only modulates it slightly.
+  const roughCanvas = roughnessCanvas(NAP, i => 0.9 + (height[i] - 0.5) * 0.16);
 
   const textures: FeltTextures = {
     map: asTexture(mapCanvas, 1, true),
@@ -270,7 +269,6 @@ export function makeWoodTextures(): WoodTextures {
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       const n = fbm((x / SIZE) * 3, (y / SIZE) * 3, 5, 33, 0.12);
-      // Rings: fract of a scaled noise field, softened.
       const rings = Math.abs(Math.sin((n * 14 + (x / SIZE) * 1.5) * Math.PI));
       const t = Math.pow(rings, 1.6) * 0.75 + n * 0.25;
       const i = (y * SIZE + x) * 4;
@@ -278,22 +276,12 @@ export function makeWoodTextures(): WoodTextures {
       img.data[i + 1] = dg + (lg - dg) * t;
       img.data[i + 2] = db + (lb - db) * t;
       img.data[i + 3] = 255;
-      // Late wood (the dark rings) is denser and reads slightly glossier.
       rough[y * SIZE + x] = 0.72 - t * 0.14;
     }
   }
   ctx.putImageData(img, 0, 0);
 
-  const { canvas: roughCanvas, ctx: rctx } = makeCanvas(SIZE);
-  const rimg = rctx.createImageData(SIZE, SIZE);
-  for (let i = 0; i < SIZE * SIZE; i++) {
-    const v = rough[i] * 255;
-    rimg.data[i * 4] = v;
-    rimg.data[i * 4 + 1] = v;
-    rimg.data[i * 4 + 2] = v;
-    rimg.data[i * 4 + 3] = 255;
-  }
-  rctx.putImageData(rimg, 0, 0);
+  const roughCanvas = roughnessCanvas(SIZE, i => rough[i]);
 
   woodCache = {
     map: asTexture(canvas, 3, true),
@@ -305,8 +293,6 @@ export function makeWoodTextures(): WoodTextures {
 /**
  * The rim as a bevelled frame rather than a slab.
  *
- * The board previously drew the rim as a box slightly larger than the felt and
- * hid it underneath, so the only thing visible was a flat lip with a hard edge.
  * An extruded frame with a bevel gives the timber an actual chamfer that runs
  * light along its whole length — a chamfer and not a raised lip, because a
  * raised lip would read as a bright frame around the board.

@@ -295,8 +295,8 @@ A review of the branch found fifteen issues; the ones worth remembering:
 - **`portraitImageSet` would make a character invisible.** CharacterPortrait
   short-circuits to an `<img>` for any emotion with an override; that has no
   viewBox and no layer groups, so slicing yields four transparent textures and
-  the NPC silently vanishes in that emotion. `hasImageOverride` now exists so
-  callers can ask.
+  the NPC silently vanishes in that emotion. The rig will need a fallback
+  before image overrides are enabled.
 - **The wall reflowed as it drained.** `perSide` was recomputed from the live
   count, so every eighth draw shifted ~136 tiles half a tile sideways. Anchored
   to the initial size instead.

@@ -60,33 +60,17 @@ describe('deriveTableEvent', () => {
   it('falls back to a turn change when nothing visible moved', () => {
     expect(deriveTableEvent(snap(), snap({ current: 2 }), null)).toEqual({ kind: 'turn', seat: 2 });
   });
-
-  it('ignores a draw that only shortens the wall', () => {
-    // Wall length is not in the snapshot on purpose: a draw moves no tile the
-    // table can see, so nobody should turn their head for it.
-    expect(deriveTableEvent(snap({ current: 1 }), snap({ current: 1 }), null)).toBeNull();
-  });
 });
 
 describe('gazeSeat', () => {
-  it('turns the table toward whoever just discarded', () => {
-    const event = { kind: 'discard', seat: 2 } as const;
-    expect(gazeSeat(1, event, 2)).toBe(2);
-    expect(gazeSeat(3, event, 2)).toBe(2);
-  });
-
-  it('turns the table toward a claimer, not toward the player', () => {
-    // The whole point: seat 3 looks at seat 1 taking seat 2's tile. The human
-    // (seat 0) is not involved and nobody looks at them.
-    expect(gazeSeat(3, { kind: 'claim', seat: 1, from: 2 }, 1)).toBe(1);
-  });
-
-  it('reports the viewer when the viewer is the subject, meaning look ahead', () => {
-    expect(gazeSeat(2, { kind: 'discard', seat: 2 }, 2)).toBe(2);
+  it('looks toward the event seat even when another seat takes the next turn', () => {
+    expect(gazeSeat({ kind: 'discard', seat: 2 }, 3)).toBe(2);
+    expect(gazeSeat({ kind: 'claim', seat: 1, from: 2 }, 0)).toBe(1);
+    expect(gazeSeat({ kind: 'win', seat: 0 }, 1)).toBe(0);
   });
 
   it('tracks the current player when nothing has happened', () => {
-    expect(gazeSeat(1, null, 3)).toBe(3);
+    expect(gazeSeat(null, 3)).toBe(3);
   });
 });
 

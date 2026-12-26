@@ -214,12 +214,6 @@
   }
 }
 
-@utility ds-input {
-  @apply w-full rounded-lg border border-border/60 bg-elevated p-3 font-sans text-body text-foreground
-           outline-hidden transition-colors duration-fast placeholder:text-muted-foreground
-           focus:border-accent focus:shadow-ds-ring-gold;
-}
-
 @utility game-dock {
   /* Solo play — bottom dock + HUD surfaces (felt stays underneath).
      Plain CSS here: @apply with some opacity utilities failed under Next CSS pipeline. */
@@ -332,12 +326,6 @@
   }
 }
 
-@utility home-micro-track {
-  html.comfortable-text & {
-    font-size: 11px;
-  }
-}
-
 @utility safe-area-pb {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -372,22 +360,6 @@
 
   .animate-blink {
     animation: blink-cursor 1s step-end infinite;
-  }
-
-  .animate-pulse-subtle {
-    animation: pulse-subtle 1.5s ease-in-out infinite;
-  }
-
-  @keyframes pulse-subtle {
-    0%,
-    100% {
-      opacity: 1;
-      transform: scale(1);
-    }
-    50% {
-      opacity: 0.85;
-      transform: scale(1.02);
-    }
   }
 
   /* Tile action animations */
@@ -455,15 +427,6 @@
     }
   }
 
-  @keyframes type-in {
-    0% {
-      width: 0;
-    }
-    100% {
-      width: 100%;
-    }
-  }
-
   .animate-tile-draw {
     animation: tile-draw 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -525,7 +488,6 @@
     .animate-tile-arrive,
     .animate-tile-depart,
     .animate-tile-claim-sweep,
-    .animate-tile-discard-lift,
     .animate-confetti-fall,
     .animate-fan-row-in,
     .animate-bubble-pop,
@@ -1007,23 +969,23 @@
     box-shadow: inset 0 0 0 2px #b97559, inset 0 0 0 6px #482939, inset 0 4px 20px #08091c;
   }
 
+  :root {
+    --felt-vignette: radial-gradient(
+      ellipse 120% 100% at 50% 45%,
+      transparent 55%,
+      rgba(0, 0, 0, 0.22) 100%
+    );
+  }
+
   .felt-classic-green {
     background:
-      radial-gradient(
-        ellipse 120% 100% at 50% 45%,
-        transparent 55%,
-        rgba(0, 0, 0, 0.22) 100%
-      ),
+      var(--felt-vignette),
       radial-gradient(ellipse at center, #1d3b30 0%, #162c24 55%, #0e1d18 100%);
   }
 
   .felt-tournament-red {
     background:
-      radial-gradient(
-        ellipse 120% 100% at 50% 45%,
-        transparent 55%,
-        rgba(0, 0, 0, 0.22) 100%
-      ),
+      var(--felt-vignette),
       radial-gradient(ellipse at center, #6b1f24 0%, #4a1518 55%, #2a0c0e 100%);
   }
 
@@ -1036,11 +998,7 @@
 
   .felt-casino-black {
     background:
-      radial-gradient(
-        ellipse 120% 100% at 50% 45%,
-        transparent 55%,
-        rgba(0, 0, 0, 0.22) 100%
-      ),
+      var(--felt-vignette),
       radial-gradient(ellipse at center, #1a1320 0%, #0d0813 60%, #050308 100%);
   }
 
@@ -1053,26 +1011,8 @@
 
   .felt-bamboo-mat {
     background:
-      radial-gradient(
-        ellipse 120% 100% at 50% 45%,
-        transparent 55%,
-        rgba(0, 0, 0, 0.22) 100%
-      ),
+      var(--felt-vignette),
       radial-gradient(ellipse at center, #9c7a44 0%, #7e5f30 55%, #574020 100%);
-  }
-
-  @keyframes active-seat-glow {
-    0%,
-    100% {
-      box-shadow: 0 0 12px rgb(245 158 11 / 0.3);
-    }
-    50% {
-      box-shadow: 0 0 24px rgb(245 158 11 / 0.55);
-    }
-  }
-
-  .animate-active-seat {
-    animation: active-seat-glow 2.4s ease-in-out infinite;
   }
 
   @keyframes tile-arrive {
@@ -1131,22 +1071,6 @@
 
   .animate-tile-claim-sweep {
     animation: tile-claim-sweep 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  @keyframes tile-discard-lift {
-    0% {
-      transform: translateY(0) scale(1);
-    }
-    35% {
-      transform: translateY(-6px) scale(1.04);
-    }
-    100% {
-      transform: translateY(0) scale(1);
-    }
-  }
-
-  .animate-tile-discard-lift {
-    animation: tile-discard-lift 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   @keyframes fade-in {

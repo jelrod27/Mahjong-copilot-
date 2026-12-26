@@ -21,9 +21,7 @@ function contrastRatio(a: [number, number, number], b: [number, number, number])
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-// Design tokens are authored as `rgb(r g b / <alpha-value>)` strings so
-// Tailwind's opacity modifiers keep working. Pull the r/g/b triplet back out
-// for luminance math.
+// Extract the RGB channels for the luminance calculation.
 function parseRgb(token: string): [number, number, number] {
   const match = token.match(/rgb\((\d+)\s+(\d+)\s+(\d+)/);
   if (!match) {
@@ -59,10 +57,6 @@ function extractThemeBlock(css: string): string {
   return css.slice(openBrace + 1, i);
 }
 
-// Since the Tailwind v4 migration (plan 022), tokens live in the @theme
-// block in globals.css rather than tailwind.config.ts — @theme is now the
-// single source of truth, so read the value straight from there instead of
-// duplicating it.
 function readThemeColor(css: string, name: string): string {
   const themeBlock = extractThemeBlock(css);
   const match = themeBlock.match(new RegExp(`--color-${name}:\\s*([^;]+);`));

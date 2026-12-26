@@ -1,13 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
+import { expectGameBoardReady } from './helpers/gameBoard';
 import AxeBuilder from '@axe-core/playwright';
 
 test.describe.configure({ mode: 'serial' });
-
-/** GameBoard mounted; turn indicator may still be in dealing transition briefly. */
-async function expectGameBoardReady(page: Page) {
-  await expect(page.getByTestId('game-board-root')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId('game-phase-banner')).toBeVisible({ timeout: 60_000 });
-}
 
 async function expectContrast(page: Page, selector: string) {
   const results = await new AxeBuilder({ page })

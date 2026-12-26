@@ -55,10 +55,6 @@ export function computeShantenHeat(
     });
   }
 
-  if (entries.length === 0) {
-    return { entries: [], currentShanten: -1, bestShanten: -1, worstShanten: -1 };
-  }
-
   const shantenValues = entries.map(e => e.shantenAfterDiscard);
   const bestShanten = Math.min(...shantenValues);
   const worstShanten = Math.max(...shantenValues);

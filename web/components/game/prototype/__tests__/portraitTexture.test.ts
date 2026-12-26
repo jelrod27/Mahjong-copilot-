@@ -4,7 +4,6 @@ import {
   portraitSvg,
   layerNamesIn,
   sliceSvg,
-  hasImageOverride,
 } from '../portraitTexture';
 import { NPCS, type NpcId, type NpcEmotion } from '@/content/npcs';
 
@@ -88,25 +87,11 @@ describe('portrait layer slicing', () => {
     }
   });
 
-  it('derives the raster height from the viewBox rather than a second hardcoded ratio', () => {
-    // The rig is 200x240, so 512 wide is 614 high. The point of returning it is
-    // that the caller no longer keeps its own copy of that ratio to drift from.
-    const sliced = sliceSvg(portraitSvg(CHARACTERS[0], 'idle'), 512);
-    expect(sliced.height).toBe(614);
+  it('derives the raster height from the SVG viewBox', () => {
+    const sliced = sliceSvg('<svg viewBox="0 0 160 80" />', 256);
+    expect(sliced.height).toBe(128);
     for (const layer of PORTRAIT_LAYERS) {
       expect(sliced.layers[layer]).toContain(`height="${sliced.height}"`);
-    }
-  });
-
-  it('reports characters whose emotion is served by an image override', () => {
-    // The override path returns an <img>, which has no viewBox and no layer
-    // groups, so slicing it would yield four transparent textures and an
-    // invisible character. Nothing populates portraitImageSet today; this pins
-    // that the rig can be asked rather than discovered as a missing NPC.
-    for (const character of CHARACTERS) {
-      for (const emotion of EMOTIONS) {
-        expect(typeof hasImageOverride(character, emotion)).toBe('boolean');
-      }
     }
   });
 

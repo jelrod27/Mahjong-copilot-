@@ -8,7 +8,6 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useBrowserValue } from "@/hooks/useBrowserValue";
 
 function readSidebarCookie(): boolean | null {
-  if (typeof document === "undefined") return null;
   const match = document.cookie.match(/(?:^|;\s*)sidebar_state=(true|false)/);
   return match ? match[1] === "true" : null;
 }
@@ -24,12 +23,8 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
   const [toggledThisSession, setToggledThisSession] = useState<boolean | null>(null);
   const open = toggledThisSession ?? storedPreference ?? isXl;
 
-  const handleOpenChange = (next: boolean) => {
-    setToggledThisSession(next);
-  };
-
   return (
-    <SidebarProvider open={open} onOpenChange={handleOpenChange}>
+    <SidebarProvider open={open} onOpenChange={setToggledThisSession}>
       <AppSidebar />
       <div className="flex-1 flex flex-col min-h-screen overflow-x-hidden">
         <header className="lg:hidden flex items-center gap-3 p-3 bg-elevated border-b border-border/20">

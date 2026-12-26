@@ -77,24 +77,9 @@ export function deriveTableEvent(
   return null;
 }
 
-/**
- * Which seat `viewer` should be looking at.
- *
- * Returning the viewer's own seat means "look at your own hand" — the caller
- * turns that into facing straight ahead rather than turning to face themselves.
- */
-export function gazeSeat(viewer: number, event: TableEvent | null, current: number): number {
-  if (event) {
-    switch (event.kind) {
-      case 'discard':
-      case 'claim':
-      case 'win':
-        return event.seat;
-      case 'turn':
-        return event.seat;
-    }
-  }
-  return current;
+/** Look toward the event or current player. The caller handles looking at one's own seat. */
+export function gazeSeat(event: TableEvent | null, current: number): number {
+  return event?.seat ?? current;
 }
 
 /** Where a character rests when nothing has just happened. */

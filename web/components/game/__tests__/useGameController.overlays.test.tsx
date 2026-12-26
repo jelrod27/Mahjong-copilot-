@@ -21,7 +21,6 @@ vi.mock('@/lib/soundManager', () => ({
 }));
 
 vi.mock('@/engine/turnManager', () => ({
-  initializeGame: vi.fn(),
   applyAction: vi.fn(),
   buildWinScoringContext: vi.fn(() => null),
   getLegalClaims: vi.fn(() => []),
@@ -37,12 +36,10 @@ vi.mock('@/engine/matchManager', () => ({
 }));
 
 vi.mock('@/engine/claiming', () => ({
-  getAvailableClaims: vi.fn(() => []),
   getBestClaimSubmission: vi.fn(() => null),
 }));
 
 vi.mock('@/engine/winDetection', () => ({
-  isWinningHand: vi.fn(() => false),
   canPlayerWin: vi.fn(() => false),
   calculateShanten: vi.fn(() => 8),
 }));
@@ -130,7 +127,6 @@ function render(opts: { showTutor?: boolean; displayMode?: 'tutor' | 'shantenHea
 describe('display overlays', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    localStorage.clear();
     initializeMatchMock.mockReset();
     getTutorAdviceMock.mockReset();
     getTutorAdviceMock.mockReturnValue(null);

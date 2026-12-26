@@ -4,7 +4,7 @@
  * Design: docs/design/story-bible.md and docs/design/npcs.md.
  */
 
-import { NpcId, NPCS } from '@/content/npcs';
+import type { NpcId } from '@/content/npcs';
 
 export interface ParlourFloor {
   floor: number;
@@ -73,8 +73,7 @@ export function getFloor(floor: number): ParlourFloor | undefined {
 }
 
 /**
- * Fill the other two AI seats with already-beaten rivals (the Parlour fills
- * back up as you climb). Floor 1 falls back to the Night Shift cast.
+ * Fill the other two AI seats with already-beaten rivals as you climb.
  */
 export function floorSupportCast(floor: number): [NpcId, NpcId] {
   const beaten = PARLOUR_FLOORS.filter(f => f.floor < floor).map(f => f.rival);
@@ -154,10 +153,4 @@ export function recordFloorWin(floor: number, bestFanThisMatch: number): Parlour
 export function isFloorUnlocked(floor: number, progress?: ParlourProgress): boolean {
   const p = progress ?? getParlourProgress();
   return floor <= p.highestCleared + 1;
-}
-
-/** Rival display info for a floor (ladder cards, dialogue overlays). */
-export function floorRival(floor: number) {
-  const def = getFloor(floor);
-  return def ? NPCS[def.rival] : undefined;
 }

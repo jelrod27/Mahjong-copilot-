@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { GameState, GamePhase } from '@/models/GameState';
-import { Tile, WindTile, DragonTile, tilesMatch } from '@/models/Tile';
+import { Tile, WindTile, DragonTile } from '@/models/Tile';
 import { getMediumDiscard } from '../ai/mediumAI';
 import { getHardDiscard } from '../ai/hardAI';
 import {
@@ -72,26 +72,15 @@ describe('AI concealed kong decision', () => {
     char(7, 1), char(8, 1),          // 2-tile partial waiting on 6 or 9
   ];
 
-  it('medium AI declares concealed kong when it does not hurt shanten', () => {
-    const state = buildGameState(goodKongHand());
-    const decision = getMediumDiscard(state, 0);
-
-    expect(decision.action.type).toBe('DECLARE_KONG');
-    if (decision.action.type === 'DECLARE_KONG') {
-      expect(decision.action.tile.suit).toBe('dragon');
-      expect(decision.action.tile.dragon).toBe(DragonTile.RED);
-    }
-  });
-
-  it('hard AI declares concealed kong when it does not hurt shanten', () => {
-    const state = buildGameState(goodKongHand());
-    const decision = getHardDiscard(state, 0);
-
-    expect(decision.action.type).toBe('DECLARE_KONG');
-    if (decision.action.type === 'DECLARE_KONG') {
-      expect(decision.action.tile.suit).toBe('dragon');
-      expect(decision.action.tile.dragon).toBe(DragonTile.RED);
-    }
+  it.each([
+    ['medium', getMediumDiscard],
+    ['hard', getHardDiscard],
+  ] as const)('%s AI declares concealed kong when it does not hurt shanten', (_, decide) => {
+    const decision = decide(buildGameState(goodKongHand()), 0);
+    expect(decision.action).toMatchObject({
+      type: 'DECLARE_KONG',
+      tile: { suit: 'dragon', dragon: DragonTile.RED },
+    });
   });
 
   // Unfavourable kong: declaring the kong would destroy a near-complete seven
@@ -114,9 +103,5 @@ describe('AI concealed kong decision', () => {
     // The dot-1 quad gives the AI two pairs toward seven pairs; declaring kong
     // collapses that into a single pung meld, so the AI should discard instead.
     expect(decision.action.type).not.toBe('DECLARE_KONG');
-    if (decision.action.type === 'DECLARE_KONG') {
-      // If this ever flips, surface it clearly.
-      expect(tilesMatch(decision.action.tile, dot(1, 1))).toBe(false);
-    }
   });
 });

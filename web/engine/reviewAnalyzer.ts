@@ -54,13 +54,11 @@ export function analyzeHandPerformance(
   const playerId = player.id;
   const history = gameState.turnHistory;
 
-  // 1. Check if the player won
   if (gameState.winnerId === playerId) {
     const method = gameState.isSelfDrawn ? 'self-drawn win' : 'claimed discard win';
     insights.push({ type: 'good', message: `You won this hand with a ${method}!` });
   }
 
-  // 2. Count successful exposed claims
   const exposedMelds = player.melds.filter(m => !m.isConcealed);
   if (exposedMelds.length > 0) {
     insights.push({
@@ -69,7 +67,6 @@ export function analyzeHandPerformance(
     });
   }
 
-  // 3. Check if a discard fed the winning tile
   const dealtIn = Boolean(
     gameState.winnerId &&
     gameState.winnerId !== playerId &&
@@ -84,7 +81,6 @@ export function analyzeHandPerformance(
     });
   }
 
-  // 4. Analyze turn history: concealed discipline & late-hand middle discards
   const playerHistory = history.filter(t => t.playerId === playerId);
   const passedCount = playerHistory.filter(t => t.action === PlayerAction.PASS).length;
   if (passedCount >= 3 && exposedMelds.length === 0) {
@@ -94,7 +90,6 @@ export function analyzeHandPerformance(
     });
   }
 
-  // 5. Analyze discard patterns
   const playerDiscards = gameState.playerDiscards[playerId] ?? [];
   if (playerDiscards.length > 0) {
     const earlyDiscards = playerDiscards.slice(0, 4);
@@ -118,7 +113,6 @@ export function analyzeHandPerformance(
     }
   }
 
-  // 6. Final hand progress when the player did not win
   if (gameState.winnerId !== playerId) {
     const nonBonus = player.hand.filter(t => t.type !== TileType.BONUS);
     if (nonBonus.length >= 1) {
@@ -137,7 +131,6 @@ export function analyzeHandPerformance(
     }
   }
 
-  // 7. Check if the hand was a draw
   if (!gameState.winnerId) {
     const flowers = player.flowers;
     if (flowers.length >= 2) {

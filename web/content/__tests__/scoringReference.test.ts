@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { calculateScore, calculatePayment } from '@/engine/scoring';
 import {
   buildChowHand, buildThirteenOrphans, buildAllPungsHand, buildBigThreeDragons, buildSmallFourWinds,
-  dot, bam, char, windTile, dragonTile, flowerTile,
+  buildMixedOneSuit, buildSevenPairs, buildPureOneSuit, buildSmallThreeDragons,
+  dot, bam, char, windTile, dragonTile, flowerTile, seasonTile,
 } from '@/engine/__tests__/testHelpers';
-import { WindTile, DragonTile, Tile, TileSuit, TileType } from '@/models/Tile';
+import { WindTile, DragonTile, type Tile } from '@/models/Tile';
 import type { MeldInfo } from '@/models/GameState';
 import type { ScoringContext } from '@/engine/types';
 import {
@@ -12,20 +13,6 @@ import {
   FAN_TABLE, LIMIT_HANDS, type FanEntry, type LimitHand,
 } from '../scoringReference';
 import { findGlossaryEntry } from '../glossary';
-
-// testHelpers only exposes flowerTile; a local season helper matches its shape.
-function seasonTile(name: string, index: number): Tile {
-  return {
-    id: `season_${index}`,
-    suit: TileSuit.SEASON,
-    type: TileType.BONUS,
-    season: name,
-    nameEnglish: `${name} Season`,
-    nameChinese: '',
-    nameJapanese: '',
-    assetPath: '',
-  };
-}
 
 /**
  * Anti-drift guard for content/scoringReference.ts. Every assertion here
@@ -105,30 +92,12 @@ describe('scoringReference matches engine/scoring.ts', () => {
   });
 
   it('a non-seat-matching flower scores 0 fan', () => {
-    const hand = buildChowHand();
-    const ctx: ScoringContext = {
-      winningTile: hand[13],
-      isSelfDrawn: false,
-      seatWind: WindTile.EAST,
-      prevailingWind: WindTile.SOUTH,
-      isConcealed: false,
-      flowers: [flowerTile('Orchid', 2)], // Orchid (#2) does not match East (seat 1)
-    };
-    const result = calculateScore(hand.slice(0, 13), [], ctx);
+    const result = scoreChow({ prevailingWind: WindTile.SOUTH, flowers: [flowerTile('Orchid', 2)] });
     expect(result.fans.some(f => f.name === 'Seat Flower' || f.name === 'No Flowers')).toBe(false);
   });
 
   it('a seat-matching flower scores 1 fan', () => {
-    const hand = buildChowHand();
-    const ctx: ScoringContext = {
-      winningTile: hand[13],
-      isSelfDrawn: false,
-      seatWind: WindTile.EAST,
-      prevailingWind: WindTile.SOUTH,
-      isConcealed: false,
-      flowers: [flowerTile('Plum', 1)], // Plum (#1) matches East (seat 1)
-    };
-    const result = calculateScore(hand.slice(0, 13), [], ctx);
+    const result = scoreChow({ prevailingWind: WindTile.SOUTH, flowers: [flowerTile('Plum', 1)] });
     const seatFlower = result.fans.find(f => f.name === 'Seat Flower');
     expect(seatFlower?.fan).toBe(1);
   });
@@ -178,60 +147,47 @@ function refCtx(overrides: Partial<ScoringContext> = {}): ScoringContext {
   };
 }
 
+function handWithHonorPung(pung: Tile[]): Tile[] {
+  return [...pung, dot(1), dot(2), dot(3), dot(4), dot(5), dot(6), dot(7), dot(8), dot(9), bam(2)];
+}
+
+function scoreChow(overrides: Partial<ScoringContext>) {
+  const hand = buildChowHand();
+  return calculateScore(hand.slice(0, 13), [], refCtx({ winningTile: hand[13], ...overrides }));
+}
+
 interface FanTableCase {
   /** Must match a FAN_TABLE entry's `name` exactly. */
   tableName: string;
   /** The fan item name the engine actually pushes for this pattern. */
-  engineFanName: string;
+  engineFanName?: string;
   scoreIt: () => ReturnType<typeof calculateScore>;
 }
 
 const FAN_TABLE_CASES: FanTableCase[] = [
   {
     tableName: 'Chicken Hand',
-    engineFanName: 'Chicken Hand',
     // No decomposition exists for an empty hand, so the 0-fan fallback fires.
     scoreIt: () => calculateScore([], [], refCtx({ winningTile: dot(5, 1) })),
   },
   {
     tableName: 'Self-Drawn Win',
     engineFanName: 'Self-Drawn',
-    scoreIt: () => {
-      const hand = buildChowHand();
-      return calculateScore(hand.slice(0, 13), [], refCtx({
-        winningTile: hand[13], isSelfDrawn: true, flowers: [flowerTile('Plum', 1)],
-      }));
-    },
+    scoreIt: () => scoreChow({ isSelfDrawn: true, flowers: [flowerTile('Plum', 1)] }),
   },
   {
     tableName: 'Concealed Hand',
-    engineFanName: 'Concealed Hand',
-    scoreIt: () => {
-      const hand = buildChowHand();
-      return calculateScore(hand.slice(0, 13), [], refCtx({
-        winningTile: hand[13], isConcealed: true, flowers: [flowerTile('Plum', 1)],
-      }));
-    },
+    scoreIt: () => scoreChow({ isConcealed: true, flowers: [flowerTile('Plum', 1)] }),
   },
   {
     tableName: 'No Flowers',
-    engineFanName: 'No Flowers',
-    scoreIt: () => {
-      const hand = buildChowHand();
-      return calculateScore(hand.slice(0, 13), [], refCtx({ winningTile: hand[13], flowers: [] }));
-    },
+    scoreIt: () => scoreChow({ flowers: [] }),
   },
   {
     tableName: 'Dragon Pung',
     engineFanName: 'Green Dragon',
     scoreIt: () => {
-      const hand = [
-        dragonTile(DragonTile.GREEN, 1), dragonTile(DragonTile.GREEN, 2), dragonTile(DragonTile.GREEN, 3),
-        dot(1, 1), dot(2, 1), dot(3, 1),
-        dot(4, 1), dot(5, 1), dot(6, 1),
-        dot(7, 1), dot(8, 1), dot(9, 1),
-        bam(2, 1),
-      ];
+      const hand = handWithHonorPung([1, 2, 3].map(copy => dragonTile(DragonTile.GREEN, copy)));
       return calculateScore(hand, [], refCtx({
         winningTile: bam(2, 2), seatWind: WindTile.SOUTH, prevailingWind: WindTile.WEST,
         flowers: [flowerTile('Plum', 1)],
@@ -240,17 +196,10 @@ const FAN_TABLE_CASES: FanTableCase[] = [
   },
   {
     tableName: 'Small Three Dragons',
-    engineFanName: 'Small Three Dragons',
     scoreIt: () => {
-      const hand = [
-        dragonTile(DragonTile.RED, 1), dragonTile(DragonTile.RED, 2), dragonTile(DragonTile.RED, 3),
-        dragonTile(DragonTile.GREEN, 1), dragonTile(DragonTile.GREEN, 2), dragonTile(DragonTile.GREEN, 3),
-        dot(1, 1), dot(2, 1), dot(3, 1),
-        bam(5, 1), bam(5, 2), bam(5, 3),
-        dragonTile(DragonTile.WHITE, 1),
-      ];
-      return calculateScore(hand, [], refCtx({
-        winningTile: dragonTile(DragonTile.WHITE, 2), seatWind: WindTile.SOUTH, prevailingWind: WindTile.WEST,
+      const hand = buildSmallThreeDragons();
+      return calculateScore(hand.slice(0, 13), [], refCtx({
+        winningTile: hand[13], seatWind: WindTile.SOUTH, prevailingWind: WindTile.WEST,
         flowers: [flowerTile('Plum', 1)],
       }));
     },
@@ -259,13 +208,7 @@ const FAN_TABLE_CASES: FanTableCase[] = [
     tableName: 'Seat Wind Pung',
     engineFanName: 'Seat Wind',
     scoreIt: () => {
-      const hand = [
-        windTile(WindTile.EAST, 1), windTile(WindTile.EAST, 2), windTile(WindTile.EAST, 3),
-        dot(1, 1), dot(2, 1), dot(3, 1),
-        dot(4, 1), dot(5, 1), dot(6, 1),
-        dot(7, 1), dot(8, 1), dot(9, 1),
-        bam(2, 1),
-      ];
+      const hand = handWithHonorPung([1, 2, 3].map(copy => windTile(WindTile.EAST, copy)));
       return calculateScore(hand, [], refCtx({
         winningTile: bam(2, 2), seatWind: WindTile.EAST, prevailingWind: WindTile.SOUTH,
         flowers: [flowerTile('Orchid', 2)],
@@ -276,13 +219,7 @@ const FAN_TABLE_CASES: FanTableCase[] = [
     tableName: 'Prevailing Wind Pung',
     engineFanName: 'Prevailing Wind',
     scoreIt: () => {
-      const hand = [
-        windTile(WindTile.EAST, 1), windTile(WindTile.EAST, 2), windTile(WindTile.EAST, 3),
-        dot(1, 1), dot(2, 1), dot(3, 1),
-        dot(4, 1), dot(5, 1), dot(6, 1),
-        dot(7, 1), dot(8, 1), dot(9, 1),
-        bam(2, 1),
-      ];
+      const hand = handWithHonorPung([1, 2, 3].map(copy => windTile(WindTile.EAST, copy)));
       return calculateScore(hand, [], refCtx({
         winningTile: bam(2, 2), seatWind: WindTile.SOUTH, prevailingWind: WindTile.EAST,
         flowers: [flowerTile('Orchid', 2)],
@@ -292,51 +229,31 @@ const FAN_TABLE_CASES: FanTableCase[] = [
   {
     tableName: 'Flower/Season',
     engineFanName: 'Seat Flower',
-    scoreIt: () => {
-      const hand = buildChowHand();
-      return calculateScore(hand.slice(0, 13), [], refCtx({
-        winningTile: hand[13], seatWind: WindTile.EAST, flowers: [flowerTile('Plum', 1)],
-      }));
-    },
+    scoreIt: () => scoreChow({ seatWind: WindTile.EAST, flowers: [flowerTile('Plum', 1)] }),
   },
   {
     tableName: 'All Four Flowers',
-    engineFanName: 'All Four Flowers',
-    scoreIt: () => {
-      const hand = buildChowHand();
-      return calculateScore(hand.slice(0, 13), [], refCtx({
-        winningTile: hand[13],
-        seatWind: WindTile.WEST,
-        flowers: [flowerTile('Plum', 1), flowerTile('Orchid', 2), flowerTile('Chrysanthemum', 3), flowerTile('Bamboo', 4)],
-      }));
-    },
+    scoreIt: () => scoreChow({
+      seatWind: WindTile.WEST,
+      flowers: [flowerTile('Plum', 1), flowerTile('Orchid', 2), flowerTile('Chrysanthemum', 3), flowerTile('Bamboo', 4)],
+    }),
   },
   {
     tableName: 'All Four Seasons',
-    engineFanName: 'All Four Seasons',
-    scoreIt: () => {
-      const hand = buildChowHand();
-      return calculateScore(hand.slice(0, 13), [], refCtx({
-        winningTile: hand[13],
-        seatWind: WindTile.WEST,
-        flowers: [seasonTile('Spring', 1), seasonTile('Summer', 2), seasonTile('Autumn', 3), seasonTile('Winter', 4)],
-      }));
-    },
+    scoreIt: () => scoreChow({
+      seatWind: WindTile.WEST,
+      flowers: [seasonTile('Spring', 1), seasonTile('Summer', 2), seasonTile('Autumn', 3), seasonTile('Winter', 4)],
+    }),
   },
   {
     tableName: 'All Chows',
-    engineFanName: 'All Chows',
-    scoreIt: () => {
-      const hand = buildChowHand();
-      return calculateScore(hand.slice(0, 13), [], refCtx({
-        winningTile: hand[13], seatWind: WindTile.SOUTH, prevailingWind: WindTile.WEST,
-        flowers: [flowerTile('Plum', 1)],
-      }));
-    },
+    scoreIt: () => scoreChow({
+      seatWind: WindTile.SOUTH, prevailingWind: WindTile.WEST,
+      flowers: [flowerTile('Plum', 1)],
+    }),
   },
   {
     tableName: 'All Pungs',
-    engineFanName: 'All Pungs',
     scoreIt: () => {
       const hand = buildAllPungsHand();
       return calculateScore(hand.slice(0, 13), [], refCtx({
@@ -347,90 +264,43 @@ const FAN_TABLE_CASES: FanTableCase[] = [
   },
   {
     tableName: 'Mixed One Suit',
-    engineFanName: 'Mixed One Suit',
     scoreIt: () => {
-      const hand = [
-        dot(1, 1), dot(2, 1), dot(3, 1),
-        dot(4, 1), dot(5, 1), dot(6, 1),
-        dot(7, 1), dot(8, 1), dot(9, 1),
-        windTile(WindTile.NORTH, 1), windTile(WindTile.NORTH, 2), windTile(WindTile.NORTH, 3),
-        dot(1, 2),
-      ];
-      return calculateScore(hand, [], refCtx({
-        winningTile: dot(1, 3), seatWind: WindTile.SOUTH, prevailingWind: WindTile.WEST,
+      const hand = buildMixedOneSuit();
+      return calculateScore(hand.slice(0, 13), [], refCtx({
+        winningTile: hand[13], seatWind: WindTile.SOUTH, prevailingWind: WindTile.WEST,
         flowers: [flowerTile('Plum', 1)],
       }));
     },
   },
   {
     tableName: 'Pure One Suit',
-    engineFanName: 'Pure One Suit',
     scoreIt: () => {
-      const hand = [
-        dot(1, 1), dot(2, 1), dot(3, 1),
-        dot(4, 1), dot(5, 1), dot(6, 1),
-        dot(7, 1), dot(8, 1), dot(9, 1),
-        dot(1, 2), dot(2, 2), dot(3, 2),
-        dot(5, 2),
-      ];
-      return calculateScore(hand, [], refCtx({ winningTile: dot(5, 3), flowers: [flowerTile('Plum', 1)] }));
+      const hand = buildPureOneSuit();
+      return calculateScore(hand.slice(0, 13), [], refCtx({ winningTile: hand[13], flowers: [flowerTile('Plum', 1)] }));
     },
   },
   {
     tableName: 'Seven Pairs',
-    engineFanName: 'Seven Pairs',
     scoreIt: () => {
-      const hand = [
-        dot(1, 1), dot(1, 2),
-        dot(3, 1), dot(3, 2),
-        dot(5, 1), dot(5, 2),
-        dot(7, 1), dot(7, 2),
-        bam(2, 1), bam(2, 2),
-        bam(4, 1), bam(4, 2),
-        bam(6, 1),
-      ];
-      return calculateScore(hand, [], refCtx({ winningTile: bam(6, 2) }));
+      const hand = buildSevenPairs();
+      return calculateScore(hand.slice(0, 13), [], refCtx({ winningTile: hand[13] }));
     },
   },
   {
     tableName: 'Robbing the Kong',
-    engineFanName: 'Robbing the Kong',
-    scoreIt: () => {
-      const hand = buildChowHand();
-      return calculateScore(hand.slice(0, 13), [], refCtx({
-        winningTile: hand[13], winMethod: 'robKong', flowers: [flowerTile('Plum', 1)],
-      }));
-    },
+    scoreIt: () => scoreChow({ winMethod: 'robKong', flowers: [flowerTile('Plum', 1)] }),
   },
   {
     tableName: 'Win on Kong Replacement',
-    engineFanName: 'Win on Kong Replacement',
-    scoreIt: () => {
-      const hand = buildChowHand();
-      return calculateScore(hand.slice(0, 13), [], refCtx({
-        winningTile: hand[13], winMethod: 'kongReplacement', isSelfDrawn: true, flowers: [flowerTile('Plum', 1)],
-      }));
-    },
+    scoreIt: () => scoreChow({ winMethod: 'kongReplacement', isSelfDrawn: true, flowers: [flowerTile('Plum', 1)] }),
   },
   {
     tableName: 'Last Tile Draw',
-    engineFanName: 'Last Tile Draw',
-    scoreIt: () => {
-      const hand = buildChowHand();
-      return calculateScore(hand.slice(0, 13), [], refCtx({
-        winningTile: hand[13], winMethod: 'lastTileDraw', isSelfDrawn: true, flowers: [flowerTile('Plum', 1)],
-      }));
-    },
+    scoreIt: () => scoreChow({ winMethod: 'lastTileDraw', isSelfDrawn: true, flowers: [flowerTile('Plum', 1)] }),
   },
   {
     tableName: 'Last Tile Claim',
-    engineFanName: 'Last Tile Claim',
-    scoreIt: () => {
-      const hand = buildChowHand();
-      return calculateScore(hand.slice(0, 13), [], refCtx({
-        winningTile: hand[13], winMethod: 'lastTileClaim', flowers: [flowerTile('Plum', 1)],
-      }));
-    },
+    scoreIt: () => scoreChow({ winMethod: 'lastTileClaim', flowers: [flowerTile('Plum', 1)] }),
   },
 ];
 
@@ -449,8 +319,9 @@ describe('every FAN_TABLE fan value matches the engine', () => {
       expect(entry, `FAN_TABLE has no entry named "${testCase.tableName}"`).toBeDefined();
 
       const result = testCase.scoreIt();
-      const engineFan = result.fans.find(f => f.name === testCase.engineFanName);
-      expect(engineFan, `engine did not award "${testCase.engineFanName}"`).toBeDefined();
+      const name = testCase.engineFanName ?? testCase.tableName;
+      const engineFan = result.fans.find(f => f.name === name);
+      expect(engineFan, `engine did not award "${name}"`).toBeDefined();
       expect(engineFan!.fan).toBe(parseInt(entry!.fan, 10));
     });
   }

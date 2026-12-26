@@ -67,25 +67,19 @@ test.describe('Progress tracking', () => {
     });
     await page.reload();
 
-    // Stats should now be visible instead of "NO GAMES YET"
     await expect(page.getByRole('heading', { name: 'YOUR PROGRESS' })).toBeVisible();
     await expect(page.getByText('NO GAMES YET')).not.toBeVisible();
 
-    // Core stat cards
     await expect(page.getByText('GAMES')).toBeVisible();
     await expect(page.getByText('WINS')).toBeVisible();
     await expect(page.getByText('AVG PLACE')).toBeVisible();
 
-    // Placement distribution
     await expect(page.getByText('PLACEMENT DISTRIBUTION')).toBeVisible();
 
-    // Best hand section
     await expect(page.getByText('BEST HAND')).toBeVisible();
 
-    // Difficulty breakdown
     await expect(page.getByText('BY DIFFICULTY')).toBeVisible();
 
-    // Mode breakdown
     await expect(page.getByText('BY MODE')).toBeVisible();
   });
 });

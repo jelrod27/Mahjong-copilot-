@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
-import { Tile, TileSuit, TileType } from '@/models/Tile';
+import { Tile, TileSuit } from '@/models/Tile';
 import { MahjongTile } from './MahjongTile';
 import { isSameTile, isPung, isChow, isKong } from '@/engine/claiming';
 import { findDecompositions } from '@/engine/winDetection';
 
-export type SetType = 'pung' | 'chow' | 'kong' | 'pair' | 'hand' | null;
+type SetType = 'pung' | 'chow' | 'kong' | 'pair' | 'hand' | null;
 
 interface SetValidationResult {
   isValid: boolean;
@@ -32,7 +32,6 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
   const buildHand = targetSetType === 'hand';
   const [selectedTiles, setSelectedTiles] = useState<Tile[]>([]);
   const [validationResult, setValidationResult] = useState<SetValidationResult | null>(null);
-  const [hasSubmitted, setHasSubmitted] = useState(false);
 
   const validateSet = useCallback((tiles: Tile[]): SetValidationResult => {
     if (buildHand) {
@@ -41,7 +40,6 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
         ? { isValid: true, setType: 'hand', message: 'Valid hand!' }
         : { isValid: false, setType: null, message: 'Choose 14 tiles that form four chows or pungs and one pair.' };
     }
-    if (tiles.length === 0) return { isValid: false, setType: null, message: 'Select tiles to build a set' };
     if (tiles.length === 2) {
       if (isSameTile(tiles[0], tiles[1])) return { isValid: true, setType: 'pair', message: 'Valid Pair!' };
       return { isValid: false, setType: null, message: 'A pair needs 2 identical tiles' };
@@ -59,7 +57,6 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
   }, [buildHand]);
 
   const handleTilePress = (tile: Tile) => {
-    setHasSubmitted(false);
     setValidationResult(null);
     setSelectedTiles(prev => {
       if (prev.find(t => t.id === tile.id)) return prev.filter(t => t.id !== tile.id);
@@ -71,14 +68,12 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
   const handleCheck = () => {
     const result = validateSet(selectedTiles);
     setValidationResult(result);
-    setHasSubmitted(true);
     if (result.isValid && onValidSet) onValidSet(selectedTiles, result.setType);
   };
 
   const handleReset = () => {
     setSelectedTiles([]);
     setValidationResult(null);
-    setHasSubmitted(false);
   };
 
   const tileGroups = [
@@ -102,7 +97,6 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
         </div>
       )}
 
-      {/* Selected tiles area */}
       <div className="bg-white p-4 border-b border-gray-200">
         <h3 className="text-base font-semibold text-gray-900 mb-2">
           Selected ({selectedTiles.length}/{maxSelection})
@@ -120,8 +114,7 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
         </div>
       </div>
 
-      {/* Validation result */}
-      {hasSubmitted && validationResult && (
+      {validationResult && (
         <div className={`mx-4 mt-4 p-4 rounded-md text-center border-l-4 ${
           validationResult.isValid
             ? 'bg-green-50 border-green-500'
@@ -140,7 +133,6 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
         </div>
       )}
 
-      {/* Action buttons */}
       <div className="flex gap-2 p-4">
         <button
           className={`flex-1 py-3 rounded-md text-base font-semibold text-white bg-mahjong-green ${
@@ -161,7 +153,6 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
 
       {validationResult?.isValid && children}
 
-      {/* Available tiles */}
       <div className="max-h-[45dvh] overflow-y-auto p-4">
         <h3 className="text-base font-semibold text-gray-900 mb-2">Available Tiles</h3>
         {tileGroups.map(group => (
@@ -186,7 +177,6 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
         ))}
       </div>
 
-      {/* Helper text */}
       <div className="bg-gray-50 p-4 border-t border-gray-200">
         <h4 className="text-sm font-semibold text-gray-900 mb-1">Quick Reference:</h4>
         <p className="text-xs text-gray-500">Pung = 3 identical tiles</p>
@@ -197,5 +187,3 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
     </div>
   );
 };
-
-export default SetBuilder;

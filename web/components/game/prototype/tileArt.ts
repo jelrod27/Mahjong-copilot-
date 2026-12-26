@@ -1,13 +1,6 @@
 /**
  * PROTOTYPE — throwaway. See PrototypeVariant.tsx for the question this answers.
  *
- * Format shim over `lib/tileArt`. The prototype used to carry its own copy of
- * the Tile -> artwork mapping; main now has a better one — a
- * `Record<TileId, string>` that is exhaustive at compile time and tested
- * against the filesystem — so this delegates rather than duplicating it. Two
- * mappings of the same 42 faces would silently drift the moment either side
- * gained a tile.
- *
  * All this adds is the format: the DOM variants want SVG (crisp at any tile
  * size), but the WebGL path wants PNG — Chrome's createImageBitmap refuses SVG
  * blobs, and drawing an <img> SVG mid-rasterisation intermittently wipes the

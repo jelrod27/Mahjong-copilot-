@@ -24,7 +24,6 @@ export default function ReferencePage() {
 
   return (
     <div className="min-h-screen">
-      {/* Header */}
       <PageHeader
         eyebrow="REFERENCE"
         title="Quick Reference"
@@ -69,7 +68,6 @@ export default function ReferencePage() {
         ))}
       </div>
 
-      {/* Tab Content */}
       <div
         id="reference-tabpanel"
         role="tabpanel"
@@ -91,45 +89,25 @@ export default function ReferencePage() {
   );
 }
 
-/* ─────────────────────────────────────────
-   Tiles Tab
-   ───────────────────────────────────────── */
-
 interface TileInfo {
   id: string;
   name: string;
   chinese: string;
 }
 
-const SUIT_TILES: { suit: string; color: string; tiles: TileInfo[] }[] = [
-  {
-    suit: 'Dots (筒子)',
-    color: 'text-blue-400',
-    tiles: Array.from({ length: 9 }, (_, i) => ({
-      id: `dot-${i + 1}`,
-      name: `${i + 1} Dot`,
-      chinese: `${['一', '二', '三', '四', '五', '六', '七', '八', '九'][i]}筒`,
-    })),
-  },
-  {
-    suit: 'Bamboo (索子)',
-    color: 'text-green-400',
-    tiles: Array.from({ length: 9 }, (_, i) => ({
-      id: `bamboo-${i + 1}`,
-      name: i === 0 ? '1 Bamboo (Bird)' : `${i + 1} Bamboo`,
-      chinese: `${['一', '二', '三', '四', '五', '六', '七', '八', '九'][i]}索`,
-    })),
-  },
-  {
-    suit: 'Characters (萬子)',
-    color: 'text-red-400',
-    tiles: Array.from({ length: 9 }, (_, i) => ({
-      id: `char-${i + 1}`,
-      name: `${i + 1} Character`,
-      chinese: `${['一', '二', '三', '四', '五', '六', '七', '八', '九'][i]}萬`,
-    })),
-  },
-];
+const SUIT_TILES = [
+  { suit: 'Dots (筒子)', color: 'text-blue-400', id: 'dot', name: 'Dot', symbol: '筒' },
+  { suit: 'Bamboo (索子)', color: 'text-green-400', id: 'bamboo', name: 'Bamboo', symbol: '索' },
+  { suit: 'Characters (萬子)', color: 'text-red-400', id: 'char', name: 'Character', symbol: '萬' },
+].map(({ suit, color, id, name, symbol }) => ({
+  suit,
+  color,
+  tiles: Array.from('一二三四五六七八九', (numeral, i) => ({
+    id: `${id}-${i + 1}`,
+    name: id === 'bamboo' && i === 0 ? '1 Bamboo (Bird)' : `${i + 1} ${name}`,
+    chinese: numeral + symbol,
+  })),
+}));
 
 const HONOR_TILES: TileInfo[] = [
   { id: 'wind-e', name: 'East Wind', chinese: '東' },
@@ -168,7 +146,6 @@ function TileChip({ tile, color }: { tile: TileInfo; color?: string }) {
 function TilesTab() {
   return (
     <div className="space-y-6">
-      {/* Suit overview */}
       <div className="ds-card p-4">
         <p className="font-display text-[10px] text-highlight tracking-wider mb-2">TILE COUNT</p>
         <p className="text-sm font-sans text-foreground leading-relaxed">
@@ -184,7 +161,6 @@ function TilesTab() {
         </p>
       </div>
 
-      {/* Suit tiles */}
       {SUIT_TILES.map(group => (
         <div key={group.suit}>
           <h2 className="font-display text-xs text-info mb-3">{group.suit.toUpperCase()}</h2>
@@ -197,7 +173,6 @@ function TilesTab() {
         </div>
       ))}
 
-      {/* Honor tiles */}
       <div>
         <h2 className="font-display text-xs text-info mb-3">HONOR TILES</h2>
         <p className="text-xs text-muted-foreground font-sans mb-2">7 types, 4 copies each (28 total)</p>
@@ -212,7 +187,6 @@ function TilesTab() {
         </div>
       </div>
 
-      {/* Bonus tiles */}
       <div>
         <h2 className="font-display text-xs text-info mb-3">BONUS TILES</h2>
         <p className="text-xs text-muted-foreground font-sans mb-2">8 unique tiles (1 copy each)</p>

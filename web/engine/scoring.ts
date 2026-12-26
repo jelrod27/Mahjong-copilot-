@@ -27,20 +27,19 @@ export function calculateScore(
 ): ScoringResult {
   const handTiles = hand.filter(t => t.type !== TileType.BONUS);
 
-  // Check limit hands first
   if (context.isHeavenly) {
-    return buildLimitResult('Heavenly Hand', 13, [], handTiles.slice(0, 2), context);
+    return buildLimitResult('Heavenly Hand', 13, [], handTiles.slice(0, 2));
   }
   if (context.isEarthly) {
-    return buildLimitResult('Earthly Hand', 13, [], handTiles.slice(0, 2), context);
+    return buildLimitResult('Earthly Hand', 13, [], handTiles.slice(0, 2));
   }
 
   if (exposedMelds.length === 0 && isThirteenOrphans(withWinningTile(handTiles, context.winningTile))) {
-    return buildLimitResult('Thirteen Orphans', 13, [], handTiles.slice(0, 2), context);
+    return buildLimitResult('Thirteen Orphans', 13, [], handTiles.slice(0, 2));
   }
 
   if (exposedMelds.length === 0 && isNineGates(handTiles, context.winningTile)) {
-    return buildLimitResult('Nine Gates', 13, [], handTiles.slice(0, 2), context);
+    return buildLimitResult('Nine Gates', 13, [], handTiles.slice(0, 2));
   }
 
   // Find all decompositions (concealed tiles + winning tile, seeded with
@@ -53,7 +52,7 @@ export function calculateScore(
   for (const decomp of decompositions) {
     // findDecompositionsWithMelds already includes exposed melds when seeded
     const allMelds = decomp.melds;
-    const fans = evaluateFans(allMelds, decomp.pair, context, handTiles);
+    const fans = evaluateFans(allMelds, decomp.pair, context);
     const totalFan = fans.reduce((sum, f) => sum + f.fan, 0);
     const isLimit = totalFan >= LIMIT_FAN;
     const totalPoints = isLimit ? MAX_PAYMENT : BASE_POINTS * Math.pow(2, Math.min(totalFan, 10));
@@ -141,7 +140,6 @@ function evaluateFans(
   melds: MeldInfo[],
   pair: Tile[],
   context: ScoringContext,
-  concealedTiles: Tile[],
 ): FanItem[] {
   const fans: FanItem[] = [];
   const allMeldTiles = melds.flatMap(m => m.tiles);
@@ -198,22 +196,18 @@ function evaluateFans(
 
   // === Standard fan patterns ===
 
-  // Self-drawn
   if (context.isSelfDrawn) {
     fans.push({ name: 'Self-Drawn', fan: 1, description: 'Won by drawing own tile' });
   }
 
-  // Concealed Hand
   if (context.isConcealed) {
     fans.push({ name: 'Concealed Hand', fan: 1, description: 'No exposed melds' });
   }
 
-  // All Pungs
   if (realMelds.length >= 4 && realMelds.every(m => m.type === 'pung' || m.type === 'kong')) {
     fans.push({ name: 'All Pungs', fan: 3, description: 'All melds are pungs or kongs' });
   }
 
-  // All Chows
   if (realMelds.length >= 4 && realMelds.every(m => m.type === 'chow')) {
     fans.push({ name: 'All Chows', fan: 1, description: 'All melds are chows' });
   }
@@ -231,14 +225,12 @@ function evaluateFans(
     fans.push({ name: 'Small Three Dragons', fan: 3, description: 'Two dragon pungs + dragon pair' });
   }
 
-  // Seat wind pung
   for (const meld of realMelds) {
     if ((meld.type === 'pung' || meld.type === 'kong') && meld.tiles[0].wind === context.seatWind) {
       fans.push({ name: 'Seat Wind', fan: 1, description: `Pung of own seat wind` });
     }
   }
 
-  // Prevailing wind pung
   for (const meld of realMelds) {
     if ((meld.type === 'pung' || meld.type === 'kong') && meld.tiles[0].wind === context.prevailingWind) {
       fans.push({ name: 'Prevailing Wind', fan: 1, description: `Pung of prevailing wind` });
@@ -279,7 +271,6 @@ function evaluateFans(
     fans.push({ name: 'Seven Pairs', fan: 4, description: 'Seven distinct pairs' });
   }
 
-  // If no fans at all, it's a chicken hand
   if (fans.length === 0) {
     fans.push({ name: 'Chicken Hand', fan: 0, description: 'Minimum winning hand' });
   }
@@ -328,12 +319,10 @@ function isNineGates(handTiles: Tile[], winningTile: Tile): boolean {
   const allTiles = withWinningTile(handTiles, winningTile);
   if (allTiles.length !== 14) return false;
 
-  // All must be same suit
   const suits = new Set(allTiles.map(t => t.suit));
   if (suits.size !== 1) return false;
   if (allTiles[0].type !== TileType.SUIT) return false;
 
-  // Count numbers
   const counts = new Map<number, number>();
   for (const t of allTiles) {
     if (t.number === undefined) return false;
@@ -343,19 +332,11 @@ function isNineGates(handTiles: Tile[], winningTile: Tile): boolean {
   // Pattern: 1112345678999 + any tile of suit
   // That means: 1 appears 3+, 9 appears 3+, 2-8 appear 1+, total 14
   const base = [3, 1, 1, 1, 1, 1, 1, 1, 3]; // counts for 1-9
-  let extraFound = false;
 
   for (let n = 1; n <= 9; n++) {
     const count = counts.get(n) || 0;
     const needed = base[n - 1];
     if (count < needed) return false;
-    if (count > needed) {
-      if (count === needed + 1 && !extraFound) {
-        extraFound = true;
-      } else {
-        return false;
-      }
-    }
   }
 
   return true;
@@ -366,7 +347,6 @@ function buildLimitResult(
   fan: number,
   melds: MeldInfo[],
   pair: Tile[],
-  context: ScoringContext,
 ): ScoringResult {
   return {
     fans: [{ name, fan, description: `${name} — limit hand` }],
@@ -398,11 +378,7 @@ export function meetsMinFaan(
   const min = context.minFaan ?? DEFAULT_MIN_FAAN;
   if (min <= 0) return true; // no threshold — any winning shape qualifies
 
-  const result = calculateScore(hand, exposedMelds, context);
-  // Treat the chicken-hand fallback as 0 faan regardless of what totalFan reports.
-  const isChicken = result.fans.length === 1 && result.fans[0].name === 'Chicken Hand';
-  const effectiveFaan = isChicken ? 0 : result.totalFan;
-  return effectiveFaan >= min;
+  return calculateScore(hand, exposedMelds, context).totalFan >= min;
 }
 
 function getHandName(fans: FanItem[], totalFan: number): string | undefined {

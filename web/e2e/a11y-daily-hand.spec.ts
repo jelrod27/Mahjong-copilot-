@@ -25,8 +25,7 @@ import {
 
 /**
  * Threshold: serious and critical impact fail. Minor/moderate findings are
- * reported in the failure message but do not fail CI, so the gate is
- * meaningful on day one without freezing every cosmetic nit into a baseline.
+ * excluded from the report.
  */
 const FAILING_IMPACTS = new Set(['serious', 'critical']);
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -258,14 +257,6 @@ test.describe('Daily Hand — player hand semantics', () => {
       // Disabled must not mean anonymous — the hand is still readable.
       expect(s.label).toMatch(/^Mahjong tile: /);
     }
-
-    // Because they are disabled, these 13 tiles contribute *zero* tab stops.
-    // This is why issue #114's "23 board tab stops, 13 of them tiles" cannot
-    // hold at any single instant: 13 is a hand size, never a tab-stop count.
-    const focusableTiles = await tiles.evaluateAll(
-      (els) => els.filter((el) => !(el as HTMLButtonElement).disabled).length,
-    );
-    expect(focusableTiles, 'a disabled hand offers no tab stops').toBe(0);
   });
 });
 

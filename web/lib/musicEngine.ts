@@ -26,8 +26,6 @@ export interface MusicTrack {
   /** Total steps in the loop (16th notes). */
   steps: number;
   notes: PatternNote[];
-  /** Semitone offset applied to every note (floor-intensity variants). */
-  transpose?: number;
   /**
    * When present, lead and arpeggio parts are generated over this harmony on
    * every pass instead of being authored. `notes` then carries the skeleton
@@ -43,8 +41,7 @@ const midiToFreq = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
    sparse lead over a walking bass. The danger motif is a low heartbeat
    pulse with a flattened second pushing against the root. */
 
-const A2 = 45, C3 = 48, D3 = 50, E3 = 52, F3 = 53, G3 = 55;
-const A3 = 57, C4 = 60, D4 = 62, E4 = 64, G4 = 67, A4 = 69, C5 = 72, D5 = 74, E5 = 76, G5 = 79;
+const A2 = 45, D3 = 50, E3 = 52, G3 = 55, A3 = 57, C4 = 60, E4 = 64;
 
 /* ── Ornamentation ───────────────────────────────────────────────────────
    The loop was 11.4 seconds long, which is 315 repeats an hour. No amount of
@@ -101,7 +98,6 @@ export function ornament(h: Harmony, totalSteps: number, rng: Rng): PatternNote[
     const tones = chordTones(h, degree);
     const base = bar * h.barSteps;
 
-    // Arpeggio: sixteenths, cycling up or up-and-back depending on the bar.
     const updown = rng() < 0.4;
     const order = updown ? [0, 1, 2, 1] : [0, 1, 2, 0];
     for (let i = 0; i < h.barSteps; i += 1) {
@@ -568,15 +564,11 @@ class MusicEngine {
 
     const track = inRotation ? this.current! : TRACKS[wanted[0]];
     if (!track) return;
-    const nextTranspose = (track.transpose ?? 0) + intensity * 2;
+    const nextTranspose = intensity * 2;
     const nextTempo = 1 + intensity * 0.08 + this.drive * 0.22;
     this.intensityLevel = intensity;
     if (inRotation) {
       // Same track: retune in place when only the intensity changed.
-      // A tempo change alters the step duration, so re-anchor loopStartTime
-      // to keep the next scheduled note at its current wall-clock time —
-      // otherwise the loop anchor maps steps onto the new grid and notes
-      // bunch or skip.
       this.applyTempo(nextTempo);
       this.transpose = nextTranspose;
       return;
@@ -782,13 +774,6 @@ class MusicEngine {
         // slice of every new track would be the previous track's opening
         // notes, at the previous tempo. The next tick re-derives everything
         // from `this.current`.
-        //
-        // Reviewed as a crash risk — `notes[nextNoteIndex]` reading undefined
-        // when the new pass is shorter. That part does not hold: the index is
-        // reset to 0 on the same line and the 64-iteration guard cannot walk
-        // it past a track of several hundred notes inside one window. The
-        // wrong-track bleed is the real defect, and it is audible at every
-        // rotation boundary.
         break;
       }
     }
@@ -920,7 +905,7 @@ class MusicEngine {
   }
 
   private scheduleNote(note: PatternNote, when: number, stepDur: number) {
-    const [, midi, durSteps, channel] = note;
+    const [, midi, , channel] = note;
     if (channel === 'perc') this.scheduleDrum(midi, when);
     else this.scheduleTone(note, when, stepDur);
   }

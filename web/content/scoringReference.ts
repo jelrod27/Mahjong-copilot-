@@ -74,13 +74,11 @@ export function paymentForFan(fan: number): number {
 /** How the base payment gets redistributed depending on how the hand was won. */
 export const PAYMENT_RULES = {
   discard: {
-    description: 'The discarder pays double the base; the other two players each pay the base once.',
     discarderMultiplier: 2,
     otherMultiplier: 1,
     totalMultiplier: 4,
   },
   selfDraw: {
-    description: 'All three other players pay double the base.',
     perOpponentMultiplier: 2,
     totalMultiplier: 6,
   },
@@ -92,10 +90,7 @@ export interface FanEntry {
   description: string;
 }
 
-/**
- * Every standard (non-limit) fan source the engine awards, in
- * `engine/scoring.ts`'s `evaluateFans`. Names match the engine's fan names.
- */
+/** Display names are mapped to engine fan names in scoringReference.test.ts. */
 export const FAN_TABLE: FanEntry[] = [
   { name: 'Chicken Hand', fan: '0', description: 'A winning hand with no scoring elements.' },
   { name: 'Self-Drawn Win', fan: '1', description: 'Win by drawing the tile yourself, not from a discard.' },

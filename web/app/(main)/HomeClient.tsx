@@ -134,8 +134,7 @@ export default function HomePage({ totalLessons, levelCount }: { totalLessons: n
         </div>
       </section>
 
-      {/* The Parlour: ongoing progress. Also carries the rank pill — demoted
-          out of the hero, but kept visible here rather than dropped. */}
+      {/* Keep rank visible here outside the hero. */}
       <Link href="/parlour" className="block group">
         <Card className="border-l-4 border-l-highlight p-5 transition-all hover:scale-[1.01]">
           <div className="flex items-center gap-4">
@@ -164,7 +163,6 @@ export default function HomePage({ totalLessons, levelCount }: { totalLessons: n
         </Card>
       </Link>
 
-      {/* Daily Hand: the appointment */}
       {daily && (
         <Link href={daily.playedToday ? '/progress' : '/play/game?daily=1'} className="block group">
           <Card className={`border-l-4 p-5 transition-all hover:scale-[1.01] ${
@@ -201,7 +199,6 @@ export default function HomePage({ totalLessons, levelCount }: { totalLessons: n
         </Link>
       )}
 
-      {/* Dashboard Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 space-y-4">
           <h2 className="font-display text-2xs text-info uppercase tracking-[0.3em] ml-1">
@@ -250,7 +247,6 @@ export default function HomePage({ totalLessons, levelCount }: { totalLessons: n
           </Link>
         </div>
 
-        {/* Sidebar Column */}
         <div className="lg:col-span-4 space-y-4">
           <h2 className="font-display text-2xs text-info uppercase tracking-[0.3em] ml-1">
             TILE OF THE DAY

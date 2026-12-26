@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
  * specific animation classes, which `animate-pulse` is not among.
  */
 
-export interface LoadingStateProps {
+interface LoadingStateProps {
   /** Announced and displayed. Defaults to a generic wait message. */
   label?: string;
   className?: string;
@@ -28,5 +28,3 @@ export function LoadingState({ label = 'Loading…', className }: LoadingStatePr
     </div>
   );
 }
-
-export default LoadingState;

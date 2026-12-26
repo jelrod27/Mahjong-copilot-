@@ -1,8 +1,6 @@
 import { chromium } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 
-// Absolute path from a previous session used to be baked in here, which made
-// the script silently unrunnable for anyone else. Override with PROTO_OUT.
 const OUT = process.env.PROTO_OUT ?? './proto-out';
 const PORT = process.env.PROTO_PORT ?? '3000';
 await mkdir(OUT, { recursive: true });
@@ -71,7 +69,7 @@ for (const v of VARIANTS) {
       canvases: document.querySelectorAll(
         '.proto-three-mount canvas, .proto-three-board canvas',
       ).length,
-      // Everything a screen reader can name in the discard sea.
+      // DOM count of aria-label attributes in the discard sea.
       seaAccessible: document.querySelectorAll('[data-proto-discard-sea] [aria-label]').length,
       ticks: window.__protoTicks ?? 0,
       renders: window.__protoRenders ?? 0,

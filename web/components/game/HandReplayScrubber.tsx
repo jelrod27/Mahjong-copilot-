@@ -13,14 +13,7 @@ interface HandReplayScrubberProps {
   gameState: GameState;
 }
 
-/**
- * Post-hand timeline scrubber: walk through every turn of a completed hand
- * in order. This is a reviewer's view — it doesn't re-run the engine to
- * reconstruct intermediate tile layouts (which would require snapshotting
- * the initial wall), but it surfaces the *decision* at every turn so a
- * learner can replay their own reasoning. Pairs with the review insights
- * below it for "this is where you should have done X" context.
- */
+/** Review the completed hand's discard log without reconstructing intermediate layouts. */
 export default function HandReplayScrubber({ gameState }: HandReplayScrubberProps) {
   const playerCount = gameState.players.length;
   const turns = useMemo(
@@ -100,7 +93,7 @@ export default function HandReplayScrubber({ gameState }: HandReplayScrubberProp
             <button
               type="button"
               onClick={() => setCursor(0)}
-              disabled={scrubberInert || cursorSafe === 0}
+              disabled={cursorSafe === 0}
               aria-label="Jump to first turn"
               className="ds-btn font-display text-[8px] px-2 py-1 disabled:opacity-40 disabled:cursor-not-allowed"
             >
@@ -109,7 +102,7 @@ export default function HandReplayScrubber({ gameState }: HandReplayScrubberProp
             <button
               type="button"
               onClick={() => step(-1)}
-              disabled={scrubberInert || cursorSafe === 0}
+              disabled={cursorSafe === 0}
               aria-label="Previous turn"
               className="ds-btn px-2 py-1 font-display text-[8px] disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -118,7 +111,7 @@ export default function HandReplayScrubber({ gameState }: HandReplayScrubberProp
             <input
               type="range"
               min={0}
-              max={Math.max(0, turns.length - 1)}
+              max={turns.length - 1}
               value={cursorSafe}
               onChange={e => setCursor(Number(e.target.value))}
               disabled={scrubberInert}
@@ -128,7 +121,7 @@ export default function HandReplayScrubber({ gameState }: HandReplayScrubberProp
             <button
               type="button"
               onClick={() => step(1)}
-              disabled={scrubberInert || cursorSafe >= turns.length - 1}
+              disabled={cursorSafe >= turns.length - 1}
               aria-label="Next turn"
               className="ds-btn px-2 py-1 font-display text-[8px] disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -137,7 +130,7 @@ export default function HandReplayScrubber({ gameState }: HandReplayScrubberProp
             <button
               type="button"
               onClick={() => setCursor(turns.length - 1)}
-              disabled={scrubberInert || cursorSafe >= turns.length - 1}
+              disabled={cursorSafe >= turns.length - 1}
               aria-label="Jump to final turn"
               className="ds-btn font-display text-[8px] px-2 py-1 disabled:opacity-40 disabled:cursor-not-allowed"
             >

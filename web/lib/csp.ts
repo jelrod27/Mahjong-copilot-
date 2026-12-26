@@ -28,7 +28,6 @@ export function sentryIngestOrigin(dsn: string | undefined): string | null {
     // A non-http(s) scheme parses as an opaque origin whose `.origin` is the
     // string "null", which would ship as a literal host in the header.
     if (protocol !== 'https:' && protocol !== 'http:') return null;
-    if (!host) return null;
     return `${protocol}//${host}`;
   } catch {
     return null;

@@ -22,9 +22,6 @@ export interface AiTurnRunnerOptions {
   getGame: () => GameState | null;
   /** Called when the chain finishes or is cancelled. */
   onComplete?: () => void;
-  /** Special-action pause after draw before win/kong (ms). */
-  specialActionDelayMs?: number;
-  claimDelayMs?: number;
   /**
    * Seat this chain acts for. Defaults to `game.currentPlayerIndex`, which is
    * correct for draw and discard. During a claim window it is NOT — the window
@@ -99,7 +96,7 @@ export function startAiTurn(
       const isSpecial =
         decision.action.type === 'DECLARE_WIN' || decision.action.type === 'DECLARE_KONG';
       const delay = isSpecial
-        ? (options.specialActionDelayMs ?? 500)
+        ? 500
         : options.delays.discard;
 
       schedule(delay, () => {
@@ -121,7 +118,7 @@ export function startAiTurn(
       applyWithDiscardFallback(player.id, decision.action);
     });
   } else if (game.turnPhase === 'claim' && game.lastDiscardedBy !== player.id) {
-    schedule(options.claimDelayMs ?? 150, () => {
+    schedule(150, () => {
       const live = options.getGame() ?? game;
       if (live.phase !== GamePhase.PLAYING || live.turnPhase !== 'claim') {
         finish();

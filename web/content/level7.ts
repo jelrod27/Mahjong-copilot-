@@ -1,20 +1,7 @@
-// Level 7: Playing a Hand
-// How a hand actually runs — the turn loop, claiming, and the dealer.
-//
-// Levels 1-6 teach what things ARE (tiles, sets, hands, scoring, strategy).
-// Nothing taught how a turn actually works: that you hold 13 and draw to 14,
-// that a claim jumps the queue and skips players, that chow is legal only from
-// one specific seat, or that the dealer keeps the deal on a draw as well as a
-// win. A player met all of it in their first hand with no preparation.
-//
-// Every rule below was read out of the engine, not from general mahjong
-// knowledge — house rules vary enormously and this curriculum has already
-// shipped numbers that contradicted `engine/scoring.ts` once. Source of truth:
+// Engine sources for the rules taught in this level
 //   - hand size, wall, draw           engine/turnManager.ts
 //   - claim legality, priority, ties  engine/claiming.ts
 //   - dealer, seat winds, rounds      engine/matchManager.ts
-// Where a rule is easy to get wrong, the lesson says what the engine does and
-// the comment here cites the line.
 
 import type { Level } from './level1';
 import { NOTEN_PENALTY_PER_NOTEN } from '@/engine/turnManager';
@@ -26,7 +13,6 @@ export const Level7: Level = {
   recommendedAction: "Take this before your first real game.",
   unlockRequirement: "Complete Level 6",
   lessons: [
-    // ---------------------------------------------------------------
     {
       id: "7-1",
       title: "How Does a Turn Work in Mahjong?",
@@ -65,7 +51,6 @@ export const Level7: Level = {
       quiz: [
         {
           id: "7-1-q1",
-          type: "multiple-choice",
           question: "Without kongs or bonus tiles, how many tiles are in your hand between turns?",
           options: ["12", "13", "14", "16"],
           correctAnswer: "13",
@@ -73,7 +58,6 @@ export const Level7: Level = {
         },
         {
           id: "7-1-q2",
-          type: "multiple-choice",
           question: "You draw your 14th tile and it completes four sets and a pair worth enough fan to declare. What now?",
           options: [
             "Discard your worst tile, then declare on your next turn",
@@ -88,7 +72,6 @@ export const Level7: Level = {
       nextLessonId: "7-2"
     },
 
-    // ---------------------------------------------------------------
     {
       id: "7-2",
       title: "The Wall and the Deal",
@@ -132,7 +115,6 @@ export const Level7: Level = {
       quiz: [
         {
           id: "7-2-q1",
-          type: "multiple-choice",
           question: "The last tile is drawn and nobody has won. What happens?",
           options: [
             "The dealer automatically wins",
@@ -145,7 +127,6 @@ export const Level7: Level = {
         },
         {
           id: "7-2-q2",
-          type: "multiple-choice",
           question: "Why does declaring a kong not cost you your turn?",
           options: [
             "Kongs are scored separately from the turn order",
@@ -160,7 +141,6 @@ export const Level7: Level = {
       nextLessonId: "7-3"
     },
 
-    // ---------------------------------------------------------------
     {
       id: "7-3",
       title: "Claiming a Discard",
@@ -204,7 +184,6 @@ export const Level7: Level = {
       quiz: [
         {
           id: "7-3-q1",
-          type: "multiple-choice",
           question: "What is the main cost of claiming a discard?",
           options: [
             "You lose your next turn",
@@ -219,7 +198,6 @@ export const Level7: Level = {
       nextLessonId: "7-4"
     },
 
-    // ---------------------------------------------------------------
     {
       id: "7-4",
       title: "Which Player Can You Chow From in Mahjong?",
@@ -258,7 +236,6 @@ export const Level7: Level = {
       quiz: [
         {
           id: "7-4-q1",
-          type: "multiple-choice",
           question: "The player across the table discards the exact tile that completes your run. Can you chow it?",
           options: [
             "Yes, any discard can be chowed",
@@ -271,7 +248,6 @@ export const Level7: Level = {
         },
         {
           id: "7-4-q2",
-          type: "multiple-choice",
           question: "Which claim can you make on a discard from ANY player at the table?",
           options: ["Chow only", "Pung and kong", "Only claims made on your own turn", "None — all claims are seat-restricted"],
           correctAnswer: "Pung and kong",
@@ -281,7 +257,6 @@ export const Level7: Level = {
       nextLessonId: "7-5"
     },
 
-    // ---------------------------------------------------------------
     {
       id: "7-5",
       title: "Who Wins a Mahjong Discard?",
@@ -320,7 +295,6 @@ export const Level7: Level = {
       quiz: [
         {
           id: "7-5-q1",
-          type: "multiple-choice",
           question: "One player can chow the discard, another can pung it. Who gets the tile?",
           options: [
             "The chow — runs take precedence",
@@ -333,7 +307,6 @@ export const Level7: Level = {
         },
         {
           id: "7-5-q2",
-          type: "multiple-choice",
           question: "Two players both want to pung the same discard. How is it settled?",
           options: [
             "The player with the higher-scoring hand",
@@ -348,7 +321,6 @@ export const Level7: Level = {
       nextLessonId: "7-6"
     },
 
-    // ---------------------------------------------------------------
     {
       id: "7-6",
       title: "Claims Skip Players",
@@ -393,7 +365,6 @@ export const Level7: Level = {
       quiz: [
         {
           id: "7-6-q1",
-          type: "multiple-choice",
           question: "You discard. The player two seats after you pungs it. What happens to the player directly after you?",
           options: [
             "They draw first, then play passes to the claimant",
@@ -408,7 +379,6 @@ export const Level7: Level = {
       nextLessonId: "7-7"
     },
 
-    // ---------------------------------------------------------------
     {
       id: "7-7",
       title: "Dealer, Seat Winds and Rounds",
@@ -455,7 +425,6 @@ export const Level7: Level = {
       quiz: [
         {
           id: "7-7-q1",
-          type: "multiple-choice",
           question: "A hand ends in a draw. Who deals the next hand?",
           options: [
             "The same dealer — the deal is retained on a draw",
@@ -468,7 +437,6 @@ export const Level7: Level = {
         },
         {
           id: "7-7-q2",
-          type: "multiple-choice",
           question: "Why is a set of the current round's wind worth collecting?",
           options: [
             "It scores for any player, not just the one whose seat it is",
@@ -483,7 +451,6 @@ export const Level7: Level = {
       nextLessonId: "7-8"
     },
 
-    // ---------------------------------------------------------------
     {
       id: "7-8",
       title: "A Hong Kong Mahjong Hand From Deal to Win",
@@ -549,7 +516,6 @@ export const Level7: Level = {
       quiz: [
         {
           id: "7-8-q1",
-          type: "multiple-choice",
           question: "In the example, why couldn't you chow the 9 dot?",
           options: [
             "You had already exposed a set",
@@ -562,7 +528,6 @@ export const Level7: Level = {
         },
         {
           id: "7-8-q2",
-          type: "multiple-choice",
           question: "You are one tile from winning and the wall runs out. What do you get?",
           options: [
             "Nothing — only a completed win pays",
@@ -574,7 +539,6 @@ export const Level7: Level = {
           explanation: "A drawn hand is not neutral. Noten players pay, and tenpai players collect — which is why steering a dead hand toward tenpai is still worth doing."
         }
       ],
-      nextLessonId: undefined
     }
   ]
 };

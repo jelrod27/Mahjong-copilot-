@@ -48,9 +48,7 @@ const REACTION_MS = 2800;
  *   the player's meld count grows (they just claimed something) and shows
  *   "smug". Fires when the player wins as a separate triumphant pop.
  *
- * Voice line is returned alongside emotion so the seat can pop a reaction
- * toast bubble. Same pickVoiceLine helper used in tests, deterministic via
- * a custom rng prop if needed.
+ * The seat can display the voice line in a reaction toast.
  */
 export function useNpcEmotion(
   gameState: GameState,
@@ -106,10 +104,10 @@ export function useNpcEmotion(
   const prevPhase = useRef(gameState.phase);
   // Track other players' EXPOSED melds to detect claims AGAINST this npc.
   // Concealed kongs add a meld without claiming anything — exclude them.
-  const countOthersExposedMelds = (gs: GameState) => gs.players.reduce(
+  const othersMelds = gameState.players.reduce(
     (s, p, i) => (i === playerIndex ? s : s + p.melds.filter(m => !m.isConcealed).length), 0,
   );
-  const prevOthersMelds = useRef(countOthersExposedMelds(gameState));
+  const prevOthersMelds = useRef(othersMelds);
   // Track tenpai so the bark fires once on entry, not every render.
   const wasTenpai = useRef(false);
 
@@ -127,7 +125,6 @@ export function useNpcEmotion(
   }, [player.melds.length, npcId]);
 
   // Bark: someone claimed THIS character's discard.
-  const othersMelds = countOthersExposedMelds(gameState);
   useEffect(() => {
     if (
       othersMelds > prevOthersMelds.current &&

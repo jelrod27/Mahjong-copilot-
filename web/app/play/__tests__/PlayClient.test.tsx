@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { initializeMatch } from '@/engine/matchManager';
@@ -24,11 +24,8 @@ function seedSave(finished = false) {
 }
 
 beforeEach(() => {
-  localStorage.clear();
   push.mockClear();
 });
-
-afterEach(() => localStorage.clear());
 
 describe('saved match protection', () => {
   it.each(['Start game', 'Training table'])('preserves the save until %s is confirmed', async name => {

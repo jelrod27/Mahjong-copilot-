@@ -12,10 +12,7 @@ import { subscribeToSubtitles, TileSubtitle } from '@/lib/tileVoice';
 export default function VoiceSubtitle() {
   const [subtitle, setSubtitle] = useState<TileSubtitle | null>(null);
 
-  useEffect(() => {
-    const unsubscribe = subscribeToSubtitles(setSubtitle);
-    return () => { unsubscribe(); };
-  }, []);
+  useEffect(() => subscribeToSubtitles(setSubtitle), []);
 
   useEffect(() => {
     if (!subtitle) return;

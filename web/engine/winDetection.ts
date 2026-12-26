@@ -62,9 +62,6 @@ export function isWinningHand(tiles: Tile[]): boolean {
  * For a player with exposed melds, the concealed hand will have fewer than
  * 14 tiles (e.g., 11 hand + 3 meld = 14 total). isWinningHand() alone only
  * checks the concealed hand, so it will fail for players with any melds exposed.
- *
- * Special hands (thirteen orphans, seven pairs) require all 14 tiles concealed,
- * so they can only win via self-draw when the player has no exposed melds.
  */
 export function canPlayerWin(hand: Tile[], melds: MeldInfo[]): boolean {
   const nonBonusHand = hand.filter(t => t.type !== TileType.BONUS);
@@ -129,14 +126,12 @@ export function findDecompositions(tiles: Tile[]): HandDecomposition[] {
     });
   }
 
-  if (isSevenPairs(handTiles)) {
-    const pairs = getSevenPairsDecomposition(handTiles);
-    if (pairs) {
-      results.push({
-        melds: pairs.map(p => ({ tiles: p, type: 'pair' as const, isConcealed: true })),
-        pair: [],
-      });
-    }
+  const pairs = getSevenPairsDecomposition(handTiles);
+  if (pairs) {
+    results.push({
+      melds: pairs.map(p => ({ tiles: p, type: 'pair' as const, isConcealed: true })),
+      pair: [],
+    });
   }
 
   // Standard decomposition
@@ -221,47 +216,43 @@ function findStandardDecompositions(
   if (remaining.length !== expectedRemaining) return;
 
   // Try extracting the first tile as part of a pung
-  if (remaining.length >= 3) {
-    const first = remaining[0];
-    const pungTiles = remaining.filter(t => tilesMatch(t, first));
+  const first = remaining[0];
+  const pungTiles = remaining.filter(t => tilesMatch(t, first));
 
-    if (pungTiles.length >= 3) {
-      const pung = pungTiles.slice(0, 3);
-      const rest = removeFromArray(remaining, pung);
+  if (pungTiles.length >= 3) {
+    const pung = pungTiles.slice(0, 3);
+    const rest = removeFromArray(remaining, pung);
+    findStandardDecompositions(rest, [
+      ...currentMelds,
+      { tiles: pung, type: 'pung', isConcealed: true },
+    ], results);
+  }
+
+  // Try extracting as part of a chow (suit tiles only)
+  if (first.type === TileType.SUIT && first.number !== undefined) {
+    const n = first.number;
+    const suit = first.suit;
+    const t2 = remaining.find(t => t.suit === suit && t.number === n + 1 && t.id !== first.id);
+    const t3 = remaining.find(t => t.suit === suit && t.number === n + 2 && t.id !== first.id && t.id !== t2?.id);
+
+    if (t2 && t3) {
+      const chow = [first, t2, t3];
+      const rest = removeFromArray(remaining, chow);
       findStandardDecompositions(rest, [
         ...currentMelds,
-        { tiles: pung, type: 'pung', isConcealed: true },
+        { tiles: chow, type: 'chow', isConcealed: true },
       ], results);
-    }
-
-    // Try extracting as part of a chow (suit tiles only)
-    if (first.type === TileType.SUIT && first.number !== undefined) {
-      const n = first.number;
-      const suit = first.suit;
-      const t2 = remaining.find(t => t.suit === suit && t.number === n + 1 && t.id !== first.id);
-      const t3 = remaining.find(t => t.suit === suit && t.number === n + 2 && t.id !== first.id && t.id !== t2?.id);
-
-      if (t2 && t3) {
-        const chow = [first, t2, t3];
-        const rest = removeFromArray(remaining, chow);
-        findStandardDecompositions(rest, [
-          ...currentMelds,
-          { tiles: chow, type: 'chow', isConcealed: true },
-        ], results);
-      }
     }
   }
 
   // Try extracting the first tile as part of a pair (if we have exactly pair + melds remaining)
-  if (remaining.length === expectedRemaining) {
-    for (let i = 1; i < remaining.length; i++) {
-      if (tilesMatch(remaining[0], remaining[i])) {
-        const pair = [remaining[0], remaining[i]];
-        const rest = removeFromArray(remaining, pair);
-        // Now try to decompose the rest into exactly meldsNeeded melds (no more pair)
-        findMeldsOnly(rest, currentMelds, pair, results);
-        break; // Only try one pair extraction per position to avoid duplicates
-      }
+  for (let i = 1; i < remaining.length; i++) {
+    if (tilesMatch(remaining[0], remaining[i])) {
+      const pair = [remaining[0], remaining[i]];
+      const rest = removeFromArray(remaining, pair);
+      // Now try to decompose the rest into exactly meldsNeeded melds (no more pair)
+      findMeldsOnly(rest, currentMelds, pair, results);
+      break; // Only try one pair extraction per position to avoid duplicates
     }
   }
 }
@@ -317,22 +308,22 @@ function findMeldsOnly(
 // Special hands
 // ============================================
 
+const THIRTEEN_ORPHANS = new Set([
+  'dot_1', 'dot_9', 'bamboo_1', 'bamboo_9', 'character_1', 'character_9',
+  'wind_east', 'wind_south', 'wind_west', 'wind_north',
+  'dragon_red', 'dragon_green', 'dragon_white',
+]);
+
 /** Thirteen Orphans: one each of all terminals + honors, plus one duplicate */
 export function isThirteenOrphans(tiles: Tile[]): boolean {
   if (tiles.length !== 14) return false;
-
-  const required = new Set([
-    'dot_1', 'dot_9', 'bamboo_1', 'bamboo_9', 'character_1', 'character_9',
-    'wind_east', 'wind_south', 'wind_west', 'wind_north',
-    'dragon_red', 'dragon_green', 'dragon_white',
-  ]);
 
   const keys = tiles.map(t => tileKey(t));
   const found = new Set<string>();
   let extraCount = 0;
 
   for (const k of keys) {
-    if (required.has(k)) {
+    if (THIRTEEN_ORPHANS.has(k)) {
       if (found.has(k)) {
         extraCount++;
       } else {
@@ -447,17 +438,11 @@ export function calculateShanten(hand: Tile[], melds: MeldInfo[] = []): number {
 }
 
 function thirteenOrphansShanten(tiles: Tile[]): number {
-  const required = [
-    'dot_1', 'dot_9', 'bamboo_1', 'bamboo_9', 'character_1', 'character_9',
-    'wind_east', 'wind_south', 'wind_west', 'wind_north',
-    'dragon_red', 'dragon_green', 'dragon_white',
-  ];
-
   const keys = tiles.map(t => tileKey(t));
   let found = 0;
   let hasPair = false;
 
-  for (const req of required) {
+  for (const req of THIRTEEN_ORPHANS) {
     const count = keys.filter(k => k === req).length;
     if (count >= 1) found++;
     if (count >= 2) hasPair = true;

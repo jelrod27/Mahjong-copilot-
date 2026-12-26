@@ -133,16 +133,8 @@ export interface FourKongDrawResult {
   scoreChanges: number[];
 }
 
-export const getCurrentPlayer = (gameState: GameState): Player => {
-  return gameState.players[gameState.currentPlayerIndex];
-};
-
 export const isGameFinished = (gameState: GameState): boolean => {
   return gameState.phase === GamePhase.FINISHED;
-};
-
-export const getRemainingTiles = (gameState: GameState): number => {
-  return gameState.wall.length;
 };
 
 export const gameStateToJson = (gameState: GameState): Record<string, any> => {
@@ -162,8 +154,6 @@ export const gameStateToJson = (gameState: GameState): Record<string, any> => {
       ...c,
       tiles: c.tiles.map(t => tileToJson(t)),
     })),
-    claimablePlayers: gameState.claimablePlayers,
-    passedPlayers: gameState.passedPlayers,
     createdAt: gameState.createdAt.toISOString(),
     finishedAt: gameState.finishedAt ? gameState.finishedAt.toISOString() : undefined,
     turnStartedAt: gameState.turnStartedAt ? gameState.turnStartedAt.toISOString() : undefined,

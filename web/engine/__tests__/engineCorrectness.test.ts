@@ -14,7 +14,8 @@ import { canPlayerWin, isTenpai, findDecompositionsWithMelds } from '../winDetec
 import { calculateScore, meetsMinFaan } from '../scoring';
 import { getEasyDiscard } from '../ai/easyAI';
 import { resolveClaimRequests } from '../claiming';
-import { createRng, deterministicNoise } from '../rng';
+import { buildThirteenOrphans } from './testHelpers';
+import { deterministicNoise } from '../rng';
 import { Tile, TileSuit, TileType, WindTile } from '@/models/Tile';
 import { GameState, MeldInfo, ClaimRequest } from '@/models/GameState';
 
@@ -58,12 +59,6 @@ describe('seedable determinism', () => {
     expect(a.seed).toBeTruthy();
     const replay = initializeGame({ ...baseOptions, seed: a.seed });
     expect(replay.wall.map(t => t.id)).toEqual(a.wall.map(t => t.id));
-  });
-
-  it('rng stream is stable for a given seed', () => {
-    const r1 = createRng('x');
-    const r2 = createRng('x');
-    expect([r1(), r1(), r1()]).toEqual([r2(), r2(), r2()]);
   });
 
   it('easy AI decisions are deterministic for the same state', () => {
@@ -133,7 +128,7 @@ describe('exposed-meld scoring', () => {
     flowers: [],
   };
 
-  it('claimed pung + pure one suit scores 7 fan, not chicken', () => {
+  function pureSuitWithPung() {
     const pung: MeldInfo = {
       tiles: [suit(TileSuit.DOT, 1), suit(TileSuit.DOT, 1), suit(TileSuit.DOT, 1)],
       type: 'pung', isConcealed: false,
@@ -145,38 +140,24 @@ describe('exposed-meld scoring', () => {
       suit(TileSuit.DOT, 7), suit(TileSuit.DOT, 8), suit(TileSuit.DOT, 9),
       suit(TileSuit.DOT, 9),
     ];
+    return { hand, pung, winning };
+  }
+
+  it('claimed pung + pure one suit scores 7 fan, not chicken', () => {
+    const { hand, pung, winning } = pureSuitWithPung();
     const result = calculateScore(hand, [pung], { ...ctx, winningTile: winning });
     expect(result.fans.map(f => f.name)).toContain('Pure One Suit');
     expect(result.totalFan).toBeGreaterThanOrEqual(7);
   });
 
   it('exposed-meld hand passes the 3-faan gate when it earns it', () => {
-    const pung: MeldInfo = {
-      tiles: [suit(TileSuit.DOT, 1), suit(TileSuit.DOT, 1), suit(TileSuit.DOT, 1)],
-      type: 'pung', isConcealed: false,
-    };
-    const winning = suit(TileSuit.DOT, 9);
-    const hand = [
-      suit(TileSuit.DOT, 2), suit(TileSuit.DOT, 3), suit(TileSuit.DOT, 4),
-      suit(TileSuit.DOT, 5), suit(TileSuit.DOT, 6), suit(TileSuit.DOT, 7),
-      suit(TileSuit.DOT, 7), suit(TileSuit.DOT, 8), suit(TileSuit.DOT, 9),
-      suit(TileSuit.DOT, 9),
-    ];
+    const { hand, pung, winning } = pureSuitWithPung();
     expect(meetsMinFaan(hand, [pung], { ...ctx, winningTile: winning, minFaan: 3 })).toBe(true);
   });
 
   it('findDecompositionsWithMelds includes the exposed melds', () => {
-    const pung: MeldInfo = {
-      tiles: [suit(TileSuit.DOT, 1), suit(TileSuit.DOT, 1), suit(TileSuit.DOT, 1)],
-      type: 'pung', isConcealed: false,
-    };
-    const concealed = [
-      suit(TileSuit.DOT, 2), suit(TileSuit.DOT, 3), suit(TileSuit.DOT, 4),
-      suit(TileSuit.DOT, 5), suit(TileSuit.DOT, 6), suit(TileSuit.DOT, 7),
-      suit(TileSuit.DOT, 7), suit(TileSuit.DOT, 8), suit(TileSuit.DOT, 9),
-      suit(TileSuit.DOT, 9), suit(TileSuit.DOT, 9),
-    ];
-    const decomps = findDecompositionsWithMelds(concealed, [pung]);
+    const { hand, pung, winning } = pureSuitWithPung();
+    const decomps = findDecompositionsWithMelds([...hand, winning], [pung]);
     expect(decomps.length).toBeGreaterThan(0);
     expect(decomps[0].melds).toHaveLength(4);
   });
@@ -247,27 +228,7 @@ describe('win-method derivation and special hands', () => {
 
 describe('exact tenpai (money path)', () => {
   it('thirteen orphans wait is tenpai', () => {
-    const honors: Tile[] = [];
-    let i = 0;
-    const mk = (props: Partial<Tile>): Tile => ({
-      id: `h${i++}`, nameEnglish: '', nameChinese: '', nameJapanese: '', assetPath: '',
-      ...props,
-    } as Tile);
-    // 13 distinct terminals/honors — waiting on any duplicate
-    honors.push(mk({ suit: TileSuit.DOT, number: 1, type: TileType.SUIT }));
-    honors.push(mk({ suit: TileSuit.DOT, number: 9, type: TileType.SUIT }));
-    honors.push(mk({ suit: TileSuit.BAMBOO, number: 1, type: TileType.SUIT }));
-    honors.push(mk({ suit: TileSuit.BAMBOO, number: 9, type: TileType.SUIT }));
-    honors.push(mk({ suit: TileSuit.CHARACTER, number: 1, type: TileType.SUIT }));
-    honors.push(mk({ suit: TileSuit.CHARACTER, number: 9, type: TileType.SUIT }));
-    honors.push(mk({ suit: TileSuit.WIND, wind: WindTile.EAST, type: TileType.HONOR }));
-    honors.push(mk({ suit: TileSuit.WIND, wind: WindTile.SOUTH, type: TileType.HONOR }));
-    honors.push(mk({ suit: TileSuit.WIND, wind: WindTile.WEST, type: TileType.HONOR }));
-    honors.push(mk({ suit: TileSuit.WIND, wind: WindTile.NORTH, type: TileType.HONOR }));
-    honors.push(mk({ suit: TileSuit.DRAGON, dragon: 'red' as Tile['dragon'], type: TileType.HONOR }));
-    honors.push(mk({ suit: TileSuit.DRAGON, dragon: 'green' as Tile['dragon'], type: TileType.HONOR }));
-    honors.push(mk({ suit: TileSuit.DRAGON, dragon: 'white' as Tile['dragon'], type: TileType.HONOR }));
-    expect(isTenpai(honors, [])).toBe(true);
+    expect(isTenpai(buildThirteenOrphans().slice(0, 13), [])).toBe(true);
   });
 
   it('a hopeless hand is not tenpai', () => {

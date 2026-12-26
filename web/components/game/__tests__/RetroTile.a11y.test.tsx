@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import RetroTile from '../RetroTile';
-import { TileFactory, TileSuit, TileType, WindTile, DragonTile } from '@/models/Tile';
+import { TileFactory, TileSuit, WindTile, DragonTile } from '@/models/Tile';
 import type { Tile } from '@/models/Tile';
 
 /**
@@ -85,9 +85,7 @@ describe('tile accessible name', () => {
   });
 
   it('names a face-down tile that cannot be clicked', () => {
-    // Every tile in an opponent's hand. The "?" on the back is aria-hidden,
-    // so without a name here the whole hand announces as nothing. This branch
-    // returns before the face-up wrapper, so it needs its own name.
+    // Concealed kong backs need a name because their question mark is aria-hidden.
     render(<RetroTile tile={threeBamboo()} showBack />);
     expect(screen.getByRole('img', { name: 'Face-down tile' })).toBeInTheDocument();
   });

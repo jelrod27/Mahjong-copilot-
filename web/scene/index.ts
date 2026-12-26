@@ -5,8 +5,7 @@
  * settled truth a renderer draws. It is complete on its own — a renderer that
  * ignores every animation and simply draws the latest projection is correct.
  *
- * Nothing here imports React, three.js or a DOM API, and nothing here reads
- * renderer-local state. Both are asserted structurally in `__tests__`.
+ * Keep this module independent of React, three.js, DOM APIs and renderer-local state.
  */
 
 export { projectScene } from './projection';

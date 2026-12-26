@@ -9,7 +9,7 @@
  * `match.currentHand`, and Dates arrive as ISO strings.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { loadGame, saveGame, canResume } from '../matchStorage';
 import { SAVE_VERSION, SUPPORTED_SAVE_VERSIONS, validateSavedGamePayload } from '../savedGameValidator';
 import { initializeMatch } from '@/engine/matchManager';
@@ -116,21 +116,12 @@ function storedPayload(): Record<string, unknown> {
 }
 
 describe('save-format migration', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-  });
-
   it('loads a version-1 save intact instead of deleting it', () => {
     localStorage.setItem(KEY, JSON.stringify(v1Payload()));
 
     const loaded = loadGame();
 
     expect(loaded).not.toBeNull();
-    // The save is kept, not cleared.
     expect(localStorage.getItem(KEY)).not.toBeNull();
 
     const match = loaded!.match!;
@@ -172,10 +163,8 @@ describe('save-format migration', () => {
     loadGame();
 
     const stored = storedPayload();
-    // The record on disk is no longer legacy...
     expect(stored['version']).toBe(2);
     expect(stored['version']).not.toBe(original['version']);
-    // ...and nothing else about it moved.
     expect(stored['match']).toEqual(original['match']);
     expect(stored['game']).toEqual(original['game']);
     expect(stored['savedAt']).toBe(original['savedAt']);
@@ -186,9 +175,6 @@ describe('save-format migration', () => {
     expect(reloaded!.game!.players[0].hand.map(t => t.id)).toEqual(['bamboo_1_1', 'dot_5_1']);
   });
 
-  // These two pin the production constant against a hand-written history, so a
-  // version dropped from SUPPORTED_SAVE_VERSIONS fails here instead of silently
-  // deleting every save written at that version.
   it('supports every save version ever written', () => {
     expect([...SUPPORTED_SAVE_VERSIONS].sort()).toEqual(HISTORICAL_SAVE_VERSIONS);
   });
@@ -328,7 +314,6 @@ describe('validateSavedGamePayload', () => {
  * and winningTile are aliases: they point at a tile one of those already owns.
  */
 describe('physical tile ownership', () => {
-  /** The `game` payload, ready to mutate. */
   function game(payload: Record<string, unknown>): Record<string, unknown> {
     return payload['game'] as Record<string, unknown>;
   }
@@ -472,14 +457,6 @@ describe('physical tile ownership', () => {
 });
 
 describe('presentation log', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-  });
-
   /** A current-version payload carrying whatever the test wants under presentationLog. */
   function payloadWithLog(presentationLog: unknown): Record<string, unknown> {
     return { ...v1Payload(), version: SAVE_VERSION, presentationLog };
@@ -523,24 +500,14 @@ describe('presentation log', () => {
     expect(localStorage.getItem(KEY)).not.toBeNull();
   });
 
-  /** Seed storage with a log larger than any single match could produce. */
-  function seedOversizedLog(): void {
+  it('discards an oversized log but restores the authoritative match', () => {
     const events = Array.from({ length: 5001 }, (_, seq) => ({ kind: 'discard', seq }));
     localStorage.setItem(KEY, JSON.stringify(payloadWithLog({ version: 1, events })));
-  }
-
-  it('discards a log too large to be one match', () => {
-    seedOversizedLog();
-
-    expect(loadGame()!.presentationLog).toBeUndefined();
-  });
-
-  it('restores the authoritative match despite an oversized log', () => {
-    seedOversizedLog();
 
     const loaded = loadGame();
 
     expect(loaded).not.toBeNull();
+    expect(loaded!.presentationLog).toBeUndefined();
     expect(loaded!.match!.handNumber).toBe(3);
     expect(loaded!.game!.id).toBe('hand-from-v1');
     expect(localStorage.getItem(KEY)).not.toBeNull();
@@ -580,14 +547,6 @@ describe('presentation log', () => {
 });
 
 describe('the written save', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-  });
-
   function writeRealMatch(): Record<string, unknown> {
     const match = initializeMatch({
       mode: 'quick',

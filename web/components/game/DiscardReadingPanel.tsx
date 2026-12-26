@@ -9,8 +9,6 @@ import RetroTile from './RetroTile';
 interface DiscardReadingPanelProps {
   game: GameState;
   humanPlayerId: string;
-  /** Compact single-bar mode (mobile) */
-  compact?: boolean;
 }
 
 interface OpponentReading {
@@ -18,7 +16,6 @@ interface OpponentReading {
   name: string;
   /** Tiles they've discarded, grouped and sorted by suit then number */
   bySuit: Record<string, Tile[]>;
-  /** Total discards */
   total: number;
   /** Suits they have never discarded — learner signal that they may be collecting those */
   quietSuits: TileSuit[];
@@ -35,18 +32,12 @@ const MAIN_SUITS: TileSuit[] = [TileSuit.BAMBOO, TileSuit.CHARACTER, TileSuit.DO
 /** Ordered groups rendered in the per-opponent breakdown. */
 const GROUP_KEYS: string[] = [...MAIN_SUITS, 'honor'];
 
-export default function DiscardReadingPanel({ game, humanPlayerId, compact = false }: DiscardReadingPanelProps) {
+export default function DiscardReadingPanel({ game, humanPlayerId }: DiscardReadingPanelProps) {
   const [expanded, setExpanded] = useState(false);
 
-  // GameBoard re-renders on every tick (claim timer, toasts, faan projection).
-  // Memoise so we only regroup/sort when a discard pile actually changes.
-  const discardSig = game.players
-    .map(p => `${p.id}:${(game.playerDiscards[p.id] ?? []).length}`)
-    .join('|');
   const readings = useMemo(
-    () => buildReadings(game, humanPlayerId),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- discardSig captures the hot path; full `game` would thrash
-    [discardSig, humanPlayerId],
+    () => buildReadings(game.players, game.playerDiscards, humanPlayerId),
+    [game.players, game.playerDiscards, humanPlayerId],
   );
   const insight = useMemo(() => summariseInsight(readings), [readings]);
 
@@ -68,10 +59,6 @@ export default function DiscardReadingPanel({ game, humanPlayerId, compact = fal
       </span>
     </button>
   );
-
-  if (compact && !expanded) {
-    return <div className="game-hud-surface" data-testid="discard-reading-panel">{header}</div>;
-  }
 
   return (
     <div className="game-hud-surface" data-testid="discard-reading-panel">
@@ -134,12 +121,16 @@ export default function DiscardReadingPanel({ game, humanPlayerId, compact = fal
   );
 }
 
-function buildReadings(game: GameState, humanPlayerId: string): OpponentReading[] {
+function buildReadings(
+  players: GameState['players'],
+  playerDiscards: GameState['playerDiscards'],
+  humanPlayerId: string,
+): OpponentReading[] {
   const readings: OpponentReading[] = [];
 
-  for (const player of game.players) {
+  for (const player of players) {
     if (player.id === humanPlayerId) continue;
-    const discards = game.playerDiscards[player.id] ?? [];
+    const discards = playerDiscards[player.id] ?? [];
     if (discards.length === 0) continue;
 
     const bySuit: Record<string, Tile[]> = {};

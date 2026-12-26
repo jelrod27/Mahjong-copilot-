@@ -10,27 +10,13 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { initializeGame, applyAction, getLegalClaims, buildWinScoringContext, canActInClaimWindow, GameOptions } from '../turnManager';
+import { initializeGame, applyAction, getLegalClaims, buildWinScoringContext, canActInClaimWindow } from '../turnManager';
+import { allAIOptions } from './testHelpers';
 import { initializeMatch, advanceMatch } from '../matchManager';
 import { calculateScore, calculatePayment } from '../scoring';
 import { getAIDecision, getAIClaimDecision } from '../ai';
 import { GameState, GamePhase } from '@/models/GameState';
 import { ScoringResult } from '../types';
-
-function allAIOptions(seed: string): GameOptions {
-  return {
-    playerNames: ['P0', 'P1', 'P2', 'P3'],
-    aiPlayers: [
-      { index: 0, difficulty: 'easy' },
-      { index: 1, difficulty: 'medium' },
-      { index: 2, difficulty: 'hard' },
-      { index: 3, difficulty: 'medium' },
-    ],
-    humanPlayerId: 'p0',
-    minFaan: 1,
-    seed,
-  };
-}
 
 function countTiles(state: GameState): number {
   const inHands = state.players.reduce((s, p) => s + p.hand.length, 0);

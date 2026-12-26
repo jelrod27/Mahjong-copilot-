@@ -1,5 +1,4 @@
 import { UserProgress, LearningLevel, LevelProgress } from '@/models/UserProgress';
-import { userProgressToJson } from '@/models/UserProgress';
 import StorageService from '@/lib/storageService';
 import { recordQuizCompletion, QuizMode } from '@/lib/gameStats';
 
@@ -9,7 +8,6 @@ export interface ProgressState {
   errorMessage: string | null;
 }
 
-export const PROGRESS_INITIALIZE = 'PROGRESS_INITIALIZE' as const;
 export const PROGRESS_LOAD_START = 'PROGRESS_LOAD_START' as const;
 export const PROGRESS_LOAD_SUCCESS = 'PROGRESS_LOAD_SUCCESS' as const;
 export const PROGRESS_LOAD_FAILURE = 'PROGRESS_LOAD_FAILURE' as const;
@@ -28,7 +26,6 @@ export interface QuizCompletedPayload {
 }
 
 export type ProgressAction =
-  | { type: typeof PROGRESS_INITIALIZE }
   | { type: typeof PROGRESS_LOAD_START }
   | { type: typeof PROGRESS_LOAD_SUCCESS; payload: UserProgress }
   | { type: typeof PROGRESS_LOAD_FAILURE; payload: string }

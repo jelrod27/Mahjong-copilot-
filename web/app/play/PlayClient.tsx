@@ -9,7 +9,12 @@ import { useBrowserValue } from '@/hooks/useBrowserValue';
 import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 
-type Difficulty = 'easy' | 'medium' | 'hard';
+const DIFFICULTY_OPTIONS = [
+  { value: 'easy', label: 'EASY — Random AI' },
+  { value: 'medium', label: 'MEDIUM — Smart AI' },
+  { value: 'hard', label: 'HARD — Strategic AI' },
+] as const;
+type Difficulty = typeof DIFFICULTY_OPTIONS[number]['value'];
 type MinFaan = 0 | 1 | 3;
 
 const MIN_FAAN_OPTIONS: { value: MinFaan; label: string; description: string }[] = [
@@ -25,9 +30,7 @@ export default function PlayPage() {
   // Family is the default. Training and guided play have their own presets.
   const [minFaan, setMinFaan] = useState<MinFaan>(1);
   const [pendingGameUrl, setPendingGameUrl] = useState<string | null>(null);
-  // hasSavedGame() only checks that a blob exists; canResume() also rejects
-  // a match whose phase is 'finished'. Using the weaker one showed "Resume
-  // saved game" after a completed match and routed to a dead game.
+  // A finished match can still be in storage, but resuming it leads to a dead game.
   const canResume = useBrowserValue(hasResumableGame, false);
 
   const startGame = (url: string) => {
@@ -45,21 +48,8 @@ export default function PlayPage() {
     startGame(url);
   };
 
-  const handleStart = () => {
-    requestStart(`/play/game?difficulty=${difficulty}&mode=${mode}&minFaan=${minFaan}`);
-  };
-
-  const handleResume = () => {
-    router.push('/play/game');
-  };
-
-  const handleTrainingTable = () => {
-    requestStart('/play/game?table=training&mode=quick&difficulty=easy&minFaan=0');
-  };
-
   return (
     <div className="flex flex-col items-center p-3 md:p-4">
-      {/* Title */}
       <div className="text-center mb-4 md:mb-8">
         {/* One title, two visual lines. Two <h1>s gave screen readers two
             competing document titles and muddied the heading outline. */}
@@ -81,7 +71,7 @@ export default function PlayPage() {
           <button
             type="button"
             data-testid="resume-game-button"
-            onClick={handleResume}
+            onClick={() => router.push('/play/game')}
             className="ds-btn mt-2 min-h-[48px] border-highlight/50 px-8 py-3 font-display text-sm font-semibold text-highlight md:text-base"
           >
             Resume saved game
@@ -96,7 +86,7 @@ export default function PlayPage() {
         <button
           type="button"
           data-testid="training-table-button"
-          onClick={handleTrainingTable}
+          onClick={() => requestStart('/play/game?table=training&mode=quick&difficulty=easy&minFaan=0')}
           className="ds-btn min-h-12 px-4 py-3 font-display text-sm font-semibold md:text-base"
         >
           Training table
@@ -104,11 +94,10 @@ export default function PlayPage() {
         <p className="mb-3 mt-1 max-w-xs text-center font-sans text-[11px] text-muted-foreground">
           Easy AI, 0-faan wins, 20s claim window.
         </p>
-        {/* Start button */}
         <button
           type="button"
           data-testid="start-game-button"
-          onClick={handleStart}
+          onClick={() => requestStart(`/play/game?difficulty=${difficulty}&mode=${mode}&minFaan=${minFaan}`)}
           className="ds-btn-success min-h-[48px] px-8 py-3 font-display text-sm font-bold tracking-wide md:text-base"
         >
           Start game
@@ -124,7 +113,6 @@ export default function PlayPage() {
           Customize game
         </summary>
         <div className="mt-3 space-y-2">
-          {/* Game mode selector */}
           <div className="ds-panel p-3 md:p-4 mb-3 md:mb-4 w-full max-w-xs">
             <div className="font-display text-xs text-info mb-3 text-center">
               GAME MODE
@@ -145,31 +133,22 @@ export default function PlayPage() {
             </div>
           </div>
 
-          {/* Difficulty selector */}
           <div className="ds-panel p-3 md:p-4 mb-3 md:mb-4 w-full max-w-xs">
             <div className="font-display text-xs text-info mb-3 text-center">
               SELECT DIFFICULTY
             </div>
             <div className="flex flex-col gap-2">
-              {(['easy', 'medium', 'hard'] as Difficulty[]).map((d) => {
-                const primary: Record<Difficulty, string> = {
-                  easy: 'EASY — Random AI',
-                  medium: 'MEDIUM — Smart AI',
-                  hard: 'HARD — Strategic AI',
-                };
-                return (
-                  <SelectableButton
-                    key={d}
-                    selected={difficulty === d}
-                    onClick={() => setDifficulty(d)}
-                    primary={primary[d]}
-                  />
-                );
-              })}
+              {DIFFICULTY_OPTIONS.map(({ value, label }) => (
+                <SelectableButton
+                  key={value}
+                  selected={difficulty === value}
+                  onClick={() => setDifficulty(value)}
+                  primary={label}
+                />
+              ))}
             </div>
           </div>
 
-          {/* Faan minimum (table rule) selector */}
           <div className="ds-panel p-3 md:p-4 mb-4 md:mb-6 w-full max-w-xs">
             <div className="font-display text-xs text-info mb-3 text-center">
               TABLE RULE
@@ -201,7 +180,6 @@ export default function PlayPage() {
         Story mode — climb nine floors of rivals and wake the house.
       </p>
 
-      {/* Quick reference */}
       <div className="mt-4 md:mt-8 ds-panel p-3 w-full max-w-xs">
         <h2 className="font-display text-xs text-highlight mb-2">QUICK RULES</h2>
         <ul className="list-disc pl-4 font-sans text-sm text-muted-foreground space-y-2">

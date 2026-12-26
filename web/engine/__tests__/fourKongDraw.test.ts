@@ -135,13 +135,14 @@ describe('four-kong abortive draw', () => {
     expect(result?.deadWall).toHaveLength(state.deadWall.length - 1);
   });
 
+  const dotPung = (): MeldInfo => ({
+    tiles: [dot(5, 1), dot(5, 2), dot(5, 3)],
+    type: 'pung',
+    isConcealed: false,
+  });
+
   it('aborts when an added kong successfully completes a fourth kong', () => {
-    const pung: MeldInfo = {
-      tiles: [dot(5, 1), dot(5, 2), dot(5, 3)],
-      type: 'pung',
-      isConcealed: false,
-    };
-    const state = makeState({ declarerHand: [dot(5, 4)], declarerMelds: [pung] });
+    const state = makeState({ declarerHand: [dot(5, 4)], declarerMelds: [dotPung()] });
     const wallBefore = state.wall.length;
 
     const result = applyAction(state, 'declarer', { type: 'DECLARE_KONG', tile: dot(5, 4) });
@@ -152,12 +153,7 @@ describe('four-kong abortive draw', () => {
   });
 
   it('aborts after a deferred added kong completes the fourth kong and all robbers pass', () => {
-    const pung: MeldInfo = {
-      tiles: [dot(5, 1), dot(5, 2), dot(5, 3)],
-      type: 'pung',
-      isConcealed: false,
-    };
-    const state = makeState({ declarerHand: [dot(5, 4)], declarerMelds: [pung], robbingKong: true });
+    const state = makeState({ declarerHand: [dot(5, 4)], declarerMelds: [dotPung()], robbingKong: true });
     const afterDeclaration = applyAction(state, 'declarer', { type: 'DECLARE_KONG', tile: dot(5, 4) });
     expect(afterDeclaration?.isRobKongOpportunity).toBe(true);
     expect(afterDeclaration?.claimablePlayers).toEqual(['ai_2']);
@@ -172,12 +168,7 @@ describe('four-kong abortive draw', () => {
   });
 
   it('does not count an added kong that is robbed', () => {
-    const pung: MeldInfo = {
-      tiles: [dot(5, 1), dot(5, 2), dot(5, 3)],
-      type: 'pung',
-      isConcealed: false,
-    };
-    const state = makeState({ declarerHand: [dot(5, 4)], declarerMelds: [pung], robbingKong: true });
+    const state = makeState({ declarerHand: [dot(5, 4)], declarerMelds: [dotPung()], robbingKong: true });
     const afterDeclaration = applyAction(state, 'declarer', { type: 'DECLARE_KONG', tile: dot(5, 4) });
 
     const result = applyAction(afterDeclaration!, 'ai_2', { type: 'CLAIM', claimType: 'win', tilesFromHand: [] });

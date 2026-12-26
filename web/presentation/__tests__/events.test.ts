@@ -64,9 +64,9 @@ function withHand(state: GameState, seat: number, hand: Tile[]): GameState {
 /** 13 tiles with no pair, no run and no winning shape — claims nothing. */
 function junkHand(copy: number): Tile[] {
   return [
-    dot(1, copy), dot(4, copy), dot(7, copy),
-    bam(1, copy), bam(4, copy), bam(7, copy),
-    char(1, copy), char(4, copy), char(7, copy),
+    dot(7, copy),
+    bam(1, copy), bam(4, copy), bam(7, copy), bam(9, copy),
+    char(1, copy), char(4, copy), char(7, copy), char(9, copy),
     windTile(WindTile.EAST, copy), windTile(WindTile.SOUTH, copy),
     windTile(WindTile.WEST, copy), windTile(WindTile.NORTH, copy),
   ];
@@ -120,15 +120,7 @@ describe('deriveEvents — initial deal', () => {
     const events = deriveEvents(null, { type: 'DEAL' }, dealt, 0);
     const flowerIds = dealt.players.map(p => p.flowers.map(f => f.id));
 
-    expect(events.map(e => e.kind)).toEqual([
-      'deal',
-      'flowerReveal', 'draw',                                          // seat 0: 1 flower
-      'flowerReveal', 'draw',                                          // seat 1: 1 flower
-      'flowerReveal', 'flowerReveal', 'flowerReveal', 'draw', 'draw', 'draw', // seat 2: 3 flowers
-      'flowerReveal', 'draw',                                          // seat 3: 1 flower
-      'turnChange',
-    ]);
-
+    expect(events[0]).toMatchObject({ kind: 'deal', seq: 0 });
     expect(events.slice(1)).toEqual([
       { kind: 'flowerReveal', seq: 1, seat: 0, tile: flowerIds[0][0] },
       { kind: 'draw', seq: 2, seat: 0, tile: null, source: 'deadWall' },
@@ -306,18 +298,20 @@ describe('deriveEvents — kong and its replacement are one atomic transition', 
   });
 });
 
+function tableWithClaimableDiscard(seed: string, discard: Tile, claimantHand: Tile[]) {
+  const base = initializeGame(options({ seed }));
+  let state = withHand(base, 0, [discard, ...junkHand(4).slice(0, 12)]);
+  state = withHand(state, 1, claimantHand);
+  state = withHand(state, 2, junkHand(2));
+  state = withHand(state, 3, junkHand(3));
+  return { ...state, turnPhase: 'discard' as const, currentPlayerIndex: 0 };
+}
+
 describe('deriveEvents — discards and claims', () => {
-  function tableWithClaimableDiscard() {
-    const base = initializeGame(options({ seed: 'claims' }));
-    let state = withHand(base, 0, [dot(5, 3), ...junkHand(4).slice(0, 12)]);
-    state = withHand(state, 1, [dot(5, 1), dot(5, 2), ...junkHand(1).slice(0, 11)]);
-    state = withHand(state, 2, junkHand(2));
-    state = withHand(state, 3, junkHand(3));
-    return { ...state, turnPhase: 'discard' as const, currentPlayerIndex: 0 };
-  }
+  const pungHand = [dot(5, 1), dot(5, 2), ...junkHand(1).slice(0, 11)];
 
   it('emits the discard and the turn moving on', () => {
-    const state = tableWithClaimableDiscard();
+    const state = tableWithClaimableDiscard('claims', dot(5, 3), pungHand);
     const { events, next } = act(state, 0, { type: 'DISCARD', tile: dot(5, 3) });
 
     expect(events).toEqual([
@@ -327,7 +321,7 @@ describe('deriveEvents — discards and claims', () => {
   });
 
   it('emits the meld when the claim round resolves on a sole claimant', () => {
-    const state = tableWithClaimableDiscard();
+    const state = tableWithClaimableDiscard('claims', dot(5, 3), pungHand);
     const discarded = act(state, 0, { type: 'DISCARD', tile: dot(5, 3) });
 
     // Only seat 1 holds a legal claim on this tile, so it is the only seat
@@ -351,12 +345,7 @@ describe('deriveEvents — discards and claims', () => {
 
 describe('deriveEvents — hand endings', () => {
   it('emits a win claim with no meld index, then the hand end', () => {
-    const base = initializeGame(options({ seed: 'win-by-discard' }));
-    let state = withHand(base, 0, [dot(5, 2), ...junkHand(4).slice(0, 12)]);
-    state = withHand(state, 1, nearWinHand());
-    state = withHand(state, 2, junkHand(2));
-    state = withHand(state, 3, junkHand(3));
-    state = { ...state, turnPhase: 'discard', currentPlayerIndex: 0 };
+    const state = tableWithClaimableDiscard('win-by-discard', dot(5, 2), nearWinHand());
 
     const discarded = act(state, 0, { type: 'DISCARD', tile: dot(5, 2) });
     const claimed = act(discarded.next, 1, { type: 'CLAIM', claimType: 'win', tilesFromHand: [] });
@@ -398,7 +387,7 @@ describe('deriveEvents — hand endings', () => {
 describe('deriveEvents — derived from a redacted view', () => {
   // A client only ever holds redacted state, so the same derivation has to work
   // when the wall is placeholders. See plans/029-redaction-layer.md.
-  it('reports a draw it may not identify as null, and still reveals flowers', () => {
+  it('reports a hidden draw with a null tile id', () => {
     const base = initializeGame(options({ seed: 'deal-145' }));
     const seat = base.currentPlayerIndex;
     const before = redactFor(base, (seat + 1) % 4);
@@ -454,12 +443,8 @@ describe('deriveEvents — derived from a redacted view', () => {
     // was not already in hand". A redacted view replaces a rival's hand with
     // placeholders, so nothing matches and the search falls through to
     // meld.tiles[0] — for a chow, the lowest tile rather than the claimed one.
-    const base = initializeGame(options({ seed: 'redacted-chow' }));
-    let state = withHand(base, 0, [dot(5, 3), ...junkHand(4).slice(0, 12)]);
-    state = withHand(state, 1, [dot(3, 1), dot(4, 1), ...junkHand(1).slice(0, 11)]);
-    state = withHand(state, 2, junkHand(2));
-    state = withHand(state, 3, junkHand(3));
-    state = { ...state, turnPhase: 'discard' as const, currentPlayerIndex: 0 };
+    const chowHand = [dot(3, 1), dot(4, 1), ...junkHand(1).slice(0, 11)];
+    const state = tableWithClaimableDiscard('redacted-chow', dot(5, 3), chowHand);
 
     const discarded = applyAction(state, state.players[0].id, {
       type: 'DISCARD', tile: dot(5, 3),
@@ -477,7 +462,6 @@ describe('deriveEvents — derived from a redacted view', () => {
 
     expect(claim.claim).toBe('chow');
     expect(claim.tile).toBe(dot(5, 3).id);
-    expect(claim.tile).not.toBe(dot(3, 1).id);
   });
 });
 

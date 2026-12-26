@@ -11,7 +11,7 @@ import CharacterPortrait from '@/components/npc/CharacterPortrait';
 import { NPCS, NpcId } from '@/content/npcs';
 import type { NpcCommentaryResponse } from '@/app/api/npc-commentary/route';
 
-export interface FloorMatchContext {
+interface FloorMatchContext {
   playerScore?: number;
   rivalScore?: number;
   handsPlayed?: number;

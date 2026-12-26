@@ -28,7 +28,6 @@ export default function ChowSelector({ options, discardedTile, onSelect, onPass 
       </div>
       <div className="flex flex-col items-center gap-1.5 md:gap-2">
         {options.map((handTiles, i) => {
-          // Build the full 3-tile sequence and sort by number
           const fullSeq = [...handTiles, discardedTile].sort(
             (a, b) => (a.number ?? 0) - (b.number ?? 0)
           );

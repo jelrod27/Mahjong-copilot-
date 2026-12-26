@@ -4,11 +4,6 @@
  * Rasterises the existing SVG CharacterPortrait rig into textures so the NPCs
  * can live in the 3D scene instead of floating above it as DOM plaques.
  *
- * Deliberately reuses `components/npc/CharacterPortrait` rather than
- * re-authoring the characters: that component is 566 lines of hand-built rig
- * covering every character x emotion, and it stays the single source of truth
- * for what a character looks like. This only turns it into pixels.
- *
  * The rig is cut into four depth slices rather than rasterised whole. A single
  * flat plane facing the camera is a postcard no matter how well it is lit —
  * the README's "cardboard standee" finding. Four slices spaced along z give the
@@ -25,7 +20,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
-import { NPCS, type NpcId, type NpcEmotion } from '@/content/npcs';
+import type { NpcId, NpcEmotion } from '@/content/npcs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -47,32 +42,6 @@ const LAYER_GROUPS: Record<PortraitLayer, readonly string[]> = {
   face: ['face'],
   front: ['front'],
 };
-
-/**
- * Slices whose artwork changes with emotion. Only the expression rig does —
- * hair, neck and accessory are fixed per character — and the texture cache
- * leans on that, so `slicesAreEmotionStable` in the tests guards it.
- */
-const EMOTION_DEPENDENT: Record<PortraitLayer, boolean> = {
-  back: false,
-  body: false,
-  face: true,
-  front: false,
-};
-
-/**
- * True when the rig would render an `<img>` rather than its SVG.
- *
- * CharacterPortrait short-circuits to a plain image whenever
- * `portraitImageSet[emotion]` is populated — the documented "round 2 art-swap"
- * path. That markup has no viewBox and no data-layer groups, so slicing it
- * yields four empty documents and the character rasterises to four fully
- * transparent textures: invisible at their seat, with nothing logged. Callers
- * have to know the difference rather than discover it as a missing NPC.
- */
-export function hasImageOverride(character: NpcId, emotion: NpcEmotion): boolean {
-  return Boolean(NPCS[character]?.portraitImageSet?.[emotion]);
-}
 
 /** Renders the portrait component to a standalone SVG document string. */
 export function portraitSvg(character: NpcId, emotion: NpcEmotion): string {
@@ -195,20 +164,13 @@ async function rasterise(svg: string, width: number, height: number): Promise<HT
  * emotion, which is what keeps a reaction down to one rasterisation.
  */
 function cacheKey(character: NpcId, emotion: NpcEmotion, layer: PortraitLayer, size: number) {
-  return EMOTION_DEPENDENT[layer]
+  return layer === 'face'
     ? `${character}:${emotion}:${layer}:${size}`
     : `${character}:${layer}:${size}`;
 }
 
 const canvasCache = new Map<string, Promise<HTMLCanvasElement>>();
-/**
- * Sliced documents, keyed by character:emotion:size.
- *
- * Slicing produces all four layers at once, so doing it per layer meant four
- * full `renderToStaticMarkup` passes over the 566-line rig and four DOMParser
- * passes to keep one document and throw three away — twelve of each for a
- * three-character table. Cached at the set level, three quarters of that goes.
- */
+// Rendering and slicing produce all four layers together. Cache them as a set.
 const sliceCache = new Map<string, SlicedPortrait>();
 
 function slicesFor(character: NpcId, emotion: NpcEmotion, size: number): SlicedPortrait {
@@ -232,30 +194,8 @@ export function renderPortraitLayer(
   let pending = canvasCache.get(key);
   if (!pending) {
     const sliced = slicesFor(character, emotion, size);
-    // Height comes from the slicer, which derived it from the rig's own
-    // viewBox. Hardcoding `size * 1.2` here duplicated that ratio in a second
-    // place: the two agree only while framing is 'bust', and 'face' framing is
-    // square, so any viewBox change would have stretched every character with
-    // no test able to see it.
     pending = rasterise(sliced.layers[layer], size, sliced.height);
     canvasCache.set(key, pending);
   }
   return pending;
-}
-
-/** All four slices of a character, back to front. */
-export function renderPortraitLayers(
-  character: NpcId,
-  emotion: NpcEmotion,
-  size = 512,
-): Promise<HTMLCanvasElement[]> {
-  return Promise.all(
-    PORTRAIT_LAYERS.map((layer) => renderPortraitLayer(character, emotion, layer, size)),
-  );
-}
-
-/** Test seam: the caches are module-level and would leak between cases. */
-export function clearPortraitCache() {
-  canvasCache.clear();
-  sliceCache.clear();
 }

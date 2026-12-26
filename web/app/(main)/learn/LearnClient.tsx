@@ -8,14 +8,7 @@ import useCompletedLessons from '@/hooks/useCompletedLessons';
 import { nextForCredit } from './courseProgress';
 import { Meter } from '@/components/ui/meter';
 
-/**
- * Top-level path visualization, derived from level data so it cannot drift.
- *
- * This was previously a hardcoded literal whose last step was "Full Game" — a
- * level that has never existed. The comment above it claimed it was "pulled
- * from level data", which made the drift invisible to anyone who read it and
- * believed it. Deriving it for real is the only way that comment becomes true.
- */
+// Derive the path from the same levels as the course cards.
 const PATH_STEPS: string[] = AllLevels.map(level => level.title);
 
 
@@ -25,19 +18,14 @@ export default function LearnPage() {
 
   const next = nextForCredit(completedLessons);
 
-  const getLevelProgress = (levelId: number) => {
-    const level = AllLevels.find(l => l.id === levelId);
-    if (!level) return { completed: 0, total: 0, percent: 0 };
+  const levels = AllLevels.map(level => {
     const completed = level.lessons.filter(l => completedLessons.includes(l.id)).length;
-    return {
-      completed,
-      total: level.lessons.length,
-      percent: (completed / level.lessons.length) * 100,
-    };
-  };
+    const total = level.lessons.length;
+    return { level, progress: { completed, total, percent: (completed / total) * 100 } };
+  });
 
-  const totalCompleted = AllLevels.reduce((sum, level) => sum + getLevelProgress(level.id).completed, 0);
-  const totalLessons = AllLevels.reduce((sum, l) => sum + l.lessons.length, 0);
+  const totalCompleted = levels.reduce((sum, { progress }) => sum + progress.completed, 0);
+  const totalLessons = levels.reduce((sum, { progress }) => sum + progress.total, 0);
   const overallProgress = (totalCompleted / totalLessons) * 100;
 
   return (
@@ -53,7 +41,6 @@ export default function LearnPage() {
         </p>
       </div>
 
-      {/* Level Grid */}
       <div className="p-4 space-y-3">
         <div className="ds-card p-4 border-info/40 bg-info/5">
           <p className="font-display text-[10px] text-info tracking-wider mb-2">YOUR PATH</p>
@@ -61,9 +48,8 @@ export default function LearnPage() {
             {PATH_STEPS.join(' → ')}
           </p>
         </div>
-        {AllLevels.map((level, index) => {
+        {levels.map(({ level, progress }, index) => {
           const unlocked = !next || level.id <= next.level.id;
-          const progress = getLevelProgress(level.id);
           const isComplete = progress.completed === progress.total;
 
           return (
@@ -88,7 +74,6 @@ export default function LearnPage() {
         })}
       </div>
 
-      {/* All Complete */}
       {totalCompleted === totalLessons && (
         <div className="mx-4 ds-card p-8 text-center mb-8 border-highlight">
           <p className="text-5xl mb-2">🏆</p>
@@ -118,7 +103,6 @@ function LevelCard({
   const minutes = Math.max(level.lessons.length * 2, 5);
   return (
     <div className="flex items-center">
-      {/* Level number */}
       <div
         className={`w-12 h-12 rounded-lg flex items-center justify-center mr-4 shrink-0 ${
           isComplete
@@ -137,7 +121,6 @@ function LevelCard({
         )}
       </div>
 
-      {/* Info */}
       <div className="flex-1 min-w-0">
         <p className={`text-[17px] font-sans mb-0.5 ${!unlocked ? 'text-muted-foreground' : 'text-foreground'}`}>
           {level.title}
@@ -159,7 +142,6 @@ function LevelCard({
             : `Credit Locked — complete “${previousLevelTitle}” to unlock.`}
         </p>
 
-        {/* Progress bar */}
         {unlocked && (
           <div className="flex items-center gap-2">
             <Meter
@@ -175,7 +157,6 @@ function LevelCard({
         )}
       </div>
 
-      {/* Arrow / Lock */}
       <div className="ml-2">
         {unlocked ? (
           <span className="text-3xl text-info font-light">›</span>

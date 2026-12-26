@@ -5,26 +5,10 @@
 import { describe, it, expect } from 'vitest';
 import { getMediumDiscard, getMediumClaimDecision } from '../mediumAI';
 import { getHardDiscard, getHardClaimDecision } from '../hardAI';
-import { calculateShanten } from '../../winDetection';
 import {
-  dot, bam, char, windTile, dragonTile, flowerTile, makePlayer,
+  dot, bam, char, windTile, dragonTile, flowerTile, makePlayer, buildFakeState,
 } from '../../__tests__/testHelpers';
 import { WindTile, DragonTile, TileSuit, TileType, Tile } from '@/models/Tile';
-import { GamePhase, MeldInfo } from '@/models/GameState';
-
-function buildFakeState(player: any, opponents: any[] = [], discardPile: any[] = []) {
-  const players = [player, ...opponents];
-  return {
-    id: 'test', variant: 'Hong Kong Mahjong',
-    phase: GamePhase.PLAYING, turnPhase: 'discard' as const,
-    currentPlayerIndex: 0, players,
-    wall: Array(40).fill(dot(9, 4)), deadWall: [], discardPile,
-    playerDiscards: Object.fromEntries(players.map((p: any) => [p.id, []])),
-    pendingClaims: [], prevailingWind: WindTile.EAST, finalScores: {},
-    createdAt: new Date(), turnHistory: [], turnTimeLimit: 20,
-    claimablePlayers: [], passedPlayers: [],
-  };
-}
 
 describe('Kong evaluation - best-discard search', () => {
   it('medium AI declares kong when it improves shanten across all discard choices', () => {
@@ -42,6 +26,8 @@ describe('Kong evaluation - best-discard search', () => {
     const state = buildFakeState(player);
     const decision = getMediumDiscard(state, 0);
     expect(decision.action.type).toBe('DECLARE_KONG');
+    expect(decision.reasoning).toMatch(/kong/i);
+    expect(decision.reasoning).toMatch(/shanten/i);
   });
 
   it('hard AI declares kong when it improves shanten across best discard', () => {
@@ -59,6 +45,8 @@ describe('Kong evaluation - best-discard search', () => {
     const state = buildFakeState(player);
     const decision = getHardDiscard(state, 0);
     expect(decision.action.type).toBe('DECLARE_KONG');
+    expect(decision.reasoning).toMatch(/kong/i);
+    expect(decision.reasoning).toMatch(/shanten/i);
   });
 
   it('medium AI does NOT declare kong when keeping the quad is better (seven pairs path)', () => {
@@ -203,47 +191,5 @@ describe('Claim tile removal - Set-based lookup', () => {
     }];
     const decision = getMediumClaimDecision(state, 0, claims);
     expect(['CLAIM', 'PASS']).toContain(decision.action.type);
-  });
-});
-
-describe('Kong decision reasoning', () => {
-  it('medium AI kong decision includes shanten comparison in reasoning', () => {
-    const player = makePlayer({
-      id: 'ai_1', name: 'AI 1', isAI: true, aiDifficulty: 'medium',
-      hand: [
-        dot(1, 1), dot(1, 2), dot(1, 3), dot(1, 4),
-        bam(2, 1), bam(3, 1), bam(4, 1),
-        char(5, 1), char(6, 1), char(7, 1),
-        dot(9, 1), dot(9, 2),
-        windTile(WindTile.NORTH, 1),
-      ],
-      seatWind: WindTile.EAST,
-    });
-    const state = buildFakeState(player);
-    const decision = getMediumDiscard(state, 0);
-    if (decision.action.type === 'DECLARE_KONG') {
-      expect(decision.reasoning.toLowerCase()).toContain('kong');
-      expect(decision.reasoning.toLowerCase()).toContain('shanten');
-    }
-  });
-
-  it('hard AI kong decision includes shanten comparison in reasoning', () => {
-    const player = makePlayer({
-      id: 'ai_1', name: 'AI 1', isAI: true, aiDifficulty: 'hard',
-      hand: [
-        dot(1, 1), dot(1, 2), dot(1, 3), dot(1, 4),
-        bam(2, 1), bam(3, 1), bam(4, 1),
-        char(5, 1), char(6, 1), char(7, 1),
-        dot(9, 1), dot(9, 2),
-        windTile(WindTile.NORTH, 1),
-      ],
-      seatWind: WindTile.EAST,
-    });
-    const state = buildFakeState(player);
-    const decision = getHardDiscard(state, 0);
-    if (decision.action.type === 'DECLARE_KONG') {
-      expect(decision.reasoning.toLowerCase()).toContain('kong');
-      expect(decision.reasoning.toLowerCase()).toContain('shanten');
-    }
   });
 });

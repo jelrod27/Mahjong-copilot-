@@ -4,12 +4,11 @@ import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
 
 type GameResultsOverlayProps = {
   children: ReactNode;
-  className?: string;
 };
 
 /** Full-screen dimmed felt-style backdrop for post-hand / match / practice modals. */
-export function GameResultsOverlay({ children, className = '' }: GameResultsOverlayProps) {
-  return <div className={`game-results-overlay ${className}`.trim()}>{children}</div>;
+export function GameResultsOverlay({ children }: GameResultsOverlayProps) {
+  return <div className="game-results-overlay">{children}</div>;
 }
 
 type GameResultsSheetProps = HTMLAttributes<HTMLDivElement>;

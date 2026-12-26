@@ -7,14 +7,7 @@ import {
 import { checkRateLimit, getClientIp } from '@/lib/apiRateLimit';
 import type { HandReviewSummary, ReviewInsight } from '@/engine/reviewAnalyzer';
 
-interface PostHandCoachRequest {
-  mode: 'post-hand';
-  summary: HandReviewSummary;
-  question?: string;
-}
-
 interface LiveTipCoachRequest {
-  mode: 'live-tip';
   tutorMessage: string;
   adviceType: 'discard' | 'claim' | 'general';
   handTiles: string[];
@@ -23,7 +16,6 @@ interface LiveTipCoachRequest {
   prevailingWind?: string;
   recentDiscards?: string[];
   projectedFaan?: number;
-  question?: string;
 }
 
 export interface CoachResponse {
@@ -259,29 +251,7 @@ export async function POST(request: Request) {
       question ? `Player's specific question: "${question}"` : 'Give a clear post-hand coaching breakdown.',
     ].join('\n');
 
-    const result = await generateGeminiJson<Partial<Omit<CoachResponse, 'source'>>>({
-      prompt,
-      systemInstruction: UNCLE_GAM_SYSTEM_INSTRUCTION,
-      schema: COACH_SCHEMA,
-      model: GEMINI_MODEL_BALANCED,
-      maxOutputTokens: 320,
-      temperature: 0.4,
-    });
-
-    const headline = typeof result?.headline === 'string' ? result.headline.trim() : '';
-    const explanation = typeof result?.explanation === 'string' ? result.explanation.trim() : '';
-    const nextTip = typeof result?.nextTip === 'string' ? result.nextTip.trim() : '';
-
-    if (!headline || !explanation || !nextTip) {
-      return NextResponse.json(fallback);
-    }
-
-    return NextResponse.json({
-      source: 'gemini',
-      headline,
-      explanation,
-      nextTip,
-    } satisfies CoachResponse);
+    return coachResponse(prompt, fallback, 320, 0.4);
   }
 
   // mode === 'live-tip'
@@ -296,7 +266,6 @@ export async function POST(request: Request) {
   }
 
   const liveBody: LiveTipCoachRequest = {
-    mode: 'live-tip',
     tutorMessage: rawBody.tutorMessage,
     adviceType: rawBody.adviceType as LiveTipCoachRequest['adviceType'],
     handTiles: rawBody.handTiles,
@@ -305,7 +274,6 @@ export async function POST(request: Request) {
     prevailingWind: typeof rawBody.prevailingWind === 'string' ? rawBody.prevailingWind : undefined,
     recentDiscards: isStringArray(rawBody.recentDiscards) ? rawBody.recentDiscards : [],
     projectedFaan: typeof rawBody.projectedFaan === 'number' ? rawBody.projectedFaan : undefined,
-    question,
   };
 
   const fallback = buildOfflineLiveTipFallback(liveBody);
@@ -328,13 +296,17 @@ export async function POST(request: Request) {
     question ? `Player's question: "${question}"` : 'Explain the reasoning clearly in plain English.',
   ].join('\n');
 
+  return coachResponse(prompt, fallback, 280, 0.35);
+}
+
+async function coachResponse(prompt: string, fallback: CoachResponse, maxOutputTokens: number, temperature: number) {
   const result = await generateGeminiJson<Partial<Omit<CoachResponse, 'source'>>>({
     prompt,
     systemInstruction: UNCLE_GAM_SYSTEM_INSTRUCTION,
     schema: COACH_SCHEMA,
     model: GEMINI_MODEL_BALANCED,
-    maxOutputTokens: 280,
-    temperature: 0.35,
+    maxOutputTokens,
+    temperature,
   });
 
   const headline = typeof result?.headline === 'string' ? result.headline.trim() : '';

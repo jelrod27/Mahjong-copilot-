@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Flower2, ChevronRight } from 'lucide-react';
-import { Player } from '@/models/GameState';
+import type { GameState, Player } from '@/models/GameState';
 import { WindTile } from '@/models/Tile';
-import { GameState } from '@/models/GameState';
 import ExposedMelds from './ExposedMelds';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
 import { useNpcEmotion } from '@/components/npc/useNpcEmotion';
@@ -39,11 +38,6 @@ const WIND_LABELS: Record<WindTile, string> = {
   [WindTile.NORTH]: 'N',
 };
 
-/**
- * Opponent seat with NPC personality. Renders the character portrait, name,
- * a transient voice bubble when the character reacts to a game event, and
- * the existing face-down tile bar from OpponentHand below.
- */
 export default function OpponentSeat({
   player,
   position,
@@ -56,7 +50,6 @@ export default function OpponentSeat({
 }: OpponentSeatProps) {
   const npc = NPCS[npcId];
   const { emotion, voiceLine, eventNonce } = useNpcEmotion(gameState, playerIndex, npcId);
-  const isVertical = position === 'left' || position === 'right';
   const tileCount = player.hand.length;
 
   // Replay a one-shot wiggle animation on every reactive event — using an

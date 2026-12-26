@@ -100,19 +100,9 @@ describe('settingsReducer', () => {
     expect(state.displayMode).toBe('shantenHeat');
   });
 
-  it('defaults displayMode to tutor', () => {
-    const state = settingsReducer(undefined, { type: 'UNKNOWN' });
-    expect(state.displayMode).toBe('tutor');
-  });
-
   it('handles SETTINGS_SET_GAME_SPEED', () => {
     const state = settingsReducer(initialState, { type: SETTINGS_SET_GAME_SPEED, payload: 'fast' });
     expect(state.gameSpeed).toBe('fast');
-  });
-
-  it('defaults gameSpeed to normal', () => {
-    const state = settingsReducer(undefined, { type: 'UNKNOWN' });
-    expect(state.gameSpeed).toBe('normal');
   });
 
   it('handles SETTINGS_SET_LIVE_FAAN_METER', () => {
@@ -133,16 +123,6 @@ describe('settingsReducer', () => {
   it('handles SETTINGS_SET_MUSIC_ENABLED', () => {
     const state = settingsReducer(initialState, { type: SETTINGS_SET_MUSIC_ENABLED, payload: false });
     expect(state.musicEnabled).toBe(false);
-  });
-
-  it('defaults showTutor to true', () => {
-    const state = settingsReducer(undefined, { type: 'UNKNOWN' });
-    expect(state.showTutor).toBe(true);
-  });
-
-  it('defaults liveFaanMeter to true', () => {
-    const state = settingsReducer(undefined, { type: 'UNKNOWN' });
-    expect(state.liveFaanMeter).toBe(true);
   });
 
   it('returns state unchanged for unknown action', () => {

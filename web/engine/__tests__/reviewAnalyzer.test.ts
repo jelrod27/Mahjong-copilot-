@@ -6,6 +6,7 @@ import {
 } from '../reviewAnalyzer';
 import { GameState, GamePhase, PlayerAction } from '@/models/GameState';
 import { Tile, TileSuit, TileType, WindTile } from '@/models/Tile';
+import { makePlayer } from './testHelpers';
 
 function makeTile(id: string, overrides: Partial<Tile> = {}): Tile {
   return {
@@ -28,50 +29,10 @@ function makeBaseGameState(overrides: Partial<GameState> = {}): GameState {
     phase: GamePhase.FINISHED,
     turnPhase: 'endOfTurn',
     players: [
-      {
-        id: 'human',
-        name: 'Human',
-        isAI: false,
-        hand: [],
-        melds: [],
-        score: 0,
-        seatWind: WindTile.EAST,
-        isDealer: true,
-        flowers: [],
-      },
-      {
-        id: 'ai-1',
-        name: 'AI 1',
-        isAI: true,
-        hand: [],
-        melds: [],
-        score: 0,
-        seatWind: WindTile.SOUTH,
-        isDealer: false,
-        flowers: [],
-      },
-      {
-        id: 'ai-2',
-        name: 'AI 2',
-        isAI: true,
-        hand: [],
-        melds: [],
-        score: 0,
-        seatWind: WindTile.WEST,
-        isDealer: false,
-        flowers: [],
-      },
-      {
-        id: 'ai-3',
-        name: 'AI 3',
-        isAI: true,
-        hand: [],
-        melds: [],
-        score: 0,
-        seatWind: WindTile.NORTH,
-        isDealer: false,
-        flowers: [],
-      },
+      makePlayer({ id: 'human', name: 'Human', hand: [], isDealer: true, seatWind: WindTile.EAST }),
+      makePlayer({ id: 'ai-1', name: 'AI 1', hand: [], isAI: true, seatWind: WindTile.SOUTH }),
+      makePlayer({ id: 'ai-2', name: 'AI 2', hand: [], isAI: true, seatWind: WindTile.WEST }),
+      makePlayer({ id: 'ai-3', name: 'AI 3', hand: [], isAI: true, seatWind: WindTile.NORTH }),
     ],
     currentPlayerIndex: 0,
     wall: [],

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useBrowserValue } from '@/hooks/useBrowserValue';
@@ -29,7 +29,6 @@ import DailyResultDialog from '@/components/daily/DailyResultDialog';
 import { dailyChallenge, sharedOutcome, finishDailyAttempt, DailyResult } from '@/lib/dailyHand';
 import { recordCompletedMatch } from '@/lib/completedMatchStats';
 import { computeFinalRankings } from '@/engine/matchManager';
-import { useEffect, useRef } from 'react';
 import { resolveBeginnerAssist } from '@/lib/beginnerAssist';
 
 const URL_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
@@ -335,7 +334,6 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
             canDeclareKong={controller.canDeclareKong}
             canDeclareWin={controller.canDeclareWin}
             winShortfall={controller.winShortfall}
-            hasClaimOptions={controller.claimOptions.length > 0}
             claimOptions={controller.claimOptions}
             claimTimer={controller.claimTimer}
             claimTimeoutMs={controller.claimTimeoutMs}
@@ -350,7 +348,6 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
       {/* Daily Hand result — replaces the match-over flow */}
       {dailyMatchOver && dailyState && <DailyResultDialog state={dailyState} replay={dailyState.replay} friend={friend} />}
 
-      {/* Parlour: rival greets you before the first tile */}
       {floorDef && showPreMatch && !controller.isMatchOver && (
         <FloorDialog
           npcId={floorDef.rival}
@@ -400,7 +397,6 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
         />
       )}
 
-      {/* Between hands — show hand result */}
       {controller.match && controller.isGameOver && ((guided && controller.isMatchOver) || controller.match.phase === 'betweenHands') && (
         <HandResultScreen
           gameState={controller.game}
@@ -410,7 +406,6 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
         />
       )}
 
-      {/* Match over — show final standings */}
       {controller.isMatchOver && controller.match && !dailyMode && !guided && (!floorDef || postMatchDialogDismissed) && (
         <MatchOverScreen
           match={controller.match}

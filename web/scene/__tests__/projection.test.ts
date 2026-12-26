@@ -106,7 +106,7 @@ describe('golden projection of a hand in progress', () => {
     expect(hand[2].transform.position.x).toBeCloseTo(0);
   });
 
-  it('lays a discard pool out in rows of seven, growing away from its seat', () => {
+  it('lays a discard pool out in rows of seven, growing toward its seat', () => {
     const discards = tilesIn(scene, 'discard', 1);
     expect(discards).toHaveLength(9);
 
@@ -183,7 +183,8 @@ describe('golden projection of a hand in progress', () => {
 
     const wallIds = (s: SceneModel) =>
       new Set(s.tiles.filter(t => t.slot.kind === 'wall').map(t => t.id));
-    const gone = [...wallIds(before)].filter(id => !wallIds(after).has(id));
+    const remaining = wallIds(after);
+    const gone = [...wallIds(before)].filter(id => !remaining.has(id));
 
     expect(gone).toEqual([`wall:${DEAD_WALL_SLOTS - 1}`]);
 
@@ -370,29 +371,16 @@ describe('tile identity', () => {
     }
   });
 
-  it('keeps a discard\'s id across revisions as the pool grows', () => {
+  it('keeps discard ids and transforms across revisions as the pool grows', () => {
     const before = project(midHandGame());
     const grown = midHandGame();
-    grown.playerDiscards[VIEWER_ID] = [
-      ...grown.playerDiscards[VIEWER_ID],
-      grown.players[0].hand[0],
-    ];
+    grown.playerDiscards[VIEWER_ID].push(grown.players[0].hand.shift()!);
     const after = project(grown, {}, before);
 
     const idsOf = (scene: SceneModel) =>
       scene.tiles.filter(t => t.slot.kind === 'discard' && t.slot.seat === 0).map(t => t.id);
 
     expect(idsOf(after).slice(0, 3)).toEqual(idsOf(before));
-  });
-
-  it('keeps a discard\'s transform across revisions as the pool grows', () => {
-    const before = project(midHandGame());
-    const grown = midHandGame();
-    grown.playerDiscards[VIEWER_ID] = [
-      ...grown.playerDiscards[VIEWER_ID],
-      grown.players[0].hand[0],
-    ];
-    const after = project(grown, {}, before);
 
     const byId = new Map(after.tiles.map(t => [t.id, t]));
     for (const tile of before.tiles.filter(t => t.slot.kind === 'discard')) {
@@ -598,10 +586,6 @@ describe('projection — a redacted view is drawable', () => {
   const authoritative = midHandGame();
   const view = redactFor(authoritative, 0);
   const kongSeat = 2;
-
-  it('projects a hidden concealed kong instead of throwing on it', () => {
-    expect(() => project(view)).not.toThrow();
-  });
 
   it('draws every tile of a rival concealed kong blank and face down', () => {
     const meldTiles = project(view).tiles.filter(

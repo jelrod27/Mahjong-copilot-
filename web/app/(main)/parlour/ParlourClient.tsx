@@ -21,7 +21,6 @@ export default function ParlourPage() {
   const progress = useBrowserValue<ParlourProgress | null>(getParlourProgress, null);
 
   const cleared = progress?.highestCleared ?? 0;
-  const litFloors = cleared;
   const nextFloor = progress ? getFloor(cleared + 1) : undefined;
   const rival = nextFloor && NPCS[nextFloor.rival];
   const gamGreeting = cleared === 0
@@ -40,14 +39,14 @@ export default function ParlourPage() {
         </p>
         <Meter
           className="mt-3"
-          value={litFloors}
+          value={cleared}
           max={PARLOUR_FLOORS.length}
           tone="highlight"
           track="surface"
           label="Floors lit"
         />
         <p className="mt-1 font-sans text-[11px] text-muted-foreground">
-          {litFloors}/{PARLOUR_FLOORS.length} floors lit
+          {cleared}/{PARLOUR_FLOORS.length} floors lit
         </p>
       </div>
 

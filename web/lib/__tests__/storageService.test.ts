@@ -3,13 +3,14 @@ import {
   saveGame,
   loadGame,
   clearSavedGame,
-  hasSavedGame,
   canResume,
 } from '../matchStorage';
 import StorageService from '../storageService';
 import { MatchState } from '@/models/MatchState';
-import { GameState } from '@/models/GameState';
+import { initializeMatch } from '@/engine/matchManager';
 import { WindTile } from '@/models/Tile';
+
+const KEY = 'mahjong_match_in_progress';
 
 function createMockMatch(overrides: Partial<MatchState> = {}): MatchState {
   return {
@@ -33,24 +34,6 @@ function createMockMatch(overrides: Partial<MatchState> = {}): MatchState {
 }
 
 describe('storageService', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-  });
-
-  it('hasSavedGame returns false when empty', () => {
-    expect(hasSavedGame()).toBe(false);
-  });
-
-  it('hasSavedGame returns true after a save', () => {
-    const match = createMockMatch();
-    saveGame(match, null);
-    expect(hasSavedGame()).toBe(true);
-  });
-
   it('canResume returns false when empty', () => {
     expect(canResume()).toBe(false);
   });
@@ -63,7 +46,6 @@ describe('storageService', () => {
     });
     try {
       expect(canResume()).toBe(false);
-      expect(hasSavedGame()).toBe(false);
       expect(loadGame()).toBeNull();
       expect(() => saveGame(createMockMatch(), null)).not.toThrow();
       expect(() => clearSavedGame()).not.toThrow();
@@ -87,6 +69,7 @@ describe('storageService', () => {
   it('saves and loads a match round-trip', () => {
     const match = createMockMatch({ handNumber: 3, playerScores: [620, 480, 480, 420] });
     saveGame(match, null);
+    expect(localStorage.getItem(KEY)).not.toBeNull();
 
     const loaded = loadGame();
     expect(loaded).not.toBeNull();
@@ -101,67 +84,40 @@ describe('storageService', () => {
   it('cleared storage removes everything', () => {
     saveGame(createMockMatch(), null);
     clearSavedGame();
-    expect(hasSavedGame()).toBe(false);
+    expect(localStorage.getItem(KEY)).toBeNull();
     expect(loadGame()).toBeNull();
   });
 
   it('loadGame handles corrupted JSON gracefully', () => {
-    localStorage.setItem('mahjong_match_in_progress', 'not-json');
+    localStorage.setItem(KEY, 'not-json');
     expect(loadGame()).toBeNull();
-    expect(hasSavedGame()).toBe(false);
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 
   it('loadGame handles version mismatch gracefully', () => {
-    localStorage.setItem(
-      'mahjong_match_in_progress',
-      JSON.stringify({ match: { mode: 'quick' }, version: 999 })
-    );
+    saveGame(createMockMatch(), null);
+    expect(loadGame()?.match?.phase).toBe('playing');
+    const valid = JSON.parse(localStorage.getItem(KEY)!);
+    localStorage.setItem(KEY, JSON.stringify({ ...valid, version: 999 }));
     expect(loadGame()).toBeNull();
-    expect(hasSavedGame()).toBe(false);
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 
-  it('saveGame + loadGame survive Date and tile roundtrip', () => {
-    // Minimal hand snapshot to cover tile+date deserialization.
-    // Requires exactly 4 players so the saved-game validator accepts it.
-    function minPlayer(id: string): import('@/models/GameState').Player {
-      return {
-        id,
-        name: id,
-        isAI: false,
-        hand: [],
-        melds: [],
-        score: 0,
-        seatWind: WindTile.EAST,
-        isDealer: false,
-        flowers: [],
-      };
-    }
-    const game: Partial<GameState> = {
-      id: 'test-hand',
-      phase: 'playing' as any,
-      turnPhase: 'draw',
-      players: [minPlayer('p1'), minPlayer('p2'), minPlayer('p3'), minPlayer('p4')],
-      currentPlayerIndex: 0,
-      wall: [],
-      deadWall: [],
-      discardPile: [],
-      playerDiscards: {},
-      prevailingWind: WindTile.EAST,
-      finalScores: {},
-      createdAt: new Date('2024-01-15T10:30:00Z'),
-      turnHistory: [],
-      turnTimeLimit: 20,
-    };
+  it('restores the game date and dealt tiles after a save', () => {
+    const match = initializeMatch({
+      mode: 'quick', difficulty: 'easy', humanPlayerId: 'player-0',
+      playerNames: ['You', 'West AI', 'North AI', 'East AI'], seed: 'storage-roundtrip',
+    });
+    const game = match.currentHand!;
+    saveGame(match, game);
 
-    const match = createMockMatch({ currentHand: null });
-    saveGame(match, game as GameState);
-
-    const loaded = loadGame();
-    expect(loaded).not.toBeNull();
-    expect(loaded!.game).not.toBeNull();
-    expect(loaded!.game!.id).toBe('test-hand');
-    expect(loaded!.game!.createdAt).toBeInstanceOf(Date);
-    expect(loaded!.match!.currentRound).toBe(WindTile.EAST);
+    const loaded = loadGame()!;
+    expect(loaded.match!.currentRound).toBe(WindTile.EAST);
+    expect(loaded.game!.id).toBe(game.id);
+    expect(loaded.game!.createdAt).toBeInstanceOf(Date);
+    expect(loaded.game!.createdAt).toEqual(game.createdAt);
+    expect(game.players[0].hand.length).toBeGreaterThan(0);
+    expect(loaded.game!.players[0].hand).toEqual(game.players[0].hand);
   });
 });
 

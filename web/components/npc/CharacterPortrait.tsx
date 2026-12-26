@@ -23,8 +23,7 @@ const SIZE_PX: Record<NonNullable<CharacterPortraitProps['size']>, number> = {
 };
 
 /**
- * Stylized SVG character portrait. Composed of swappable face / hair /
- * expression rig so a single component renders all 3 NPCs × 6 emotions.
+ * The portrait rig combines a character’s face and hair with their current expression.
  *
  * Style is deliberately stylized cartoon — clean fills, two-tone shading,
  * limited palette. The point is that each character is recognisably distinct
@@ -199,21 +198,17 @@ function HairBack({
       );
     case 'long-straight':
       return (
-        <>
-          <path
-            d="M 48 80 Q 50 40 100 40 Q 150 40 152 80 L 156 220 L 132 226 Q 132 180 132 130 Q 100 100 68 130 Q 68 180 68 226 L 44 220 Z"
-            fill={fill}
-          />
-        </>
+        <path
+          d="M 48 80 Q 50 40 100 40 Q 150 40 152 80 L 156 220 L 132 226 Q 132 180 132 130 Q 100 100 68 130 Q 68 180 68 226 L 44 220 Z"
+          fill={fill}
+        />
       );
     case 'long-sleek':
       return (
-        <>
-          <path
-            d="M 48 84 Q 50 36 100 32 Q 150 36 152 84 L 162 230 L 134 232 Q 134 184 134 132 Q 100 96 66 132 Q 66 184 66 232 L 38 230 Z"
-            fill={fill}
-          />
-        </>
+        <path
+          d="M 48 84 Q 50 36 100 32 Q 150 36 152 84 L 162 230 L 134 232 Q 134 184 134 132 Q 100 96 66 132 Q 66 184 66 232 L 38 230 Z"
+          fill={fill}
+        />
       );
   }
 }
@@ -340,13 +335,12 @@ function Eyes({
   return (
     <>
       {renderEyes()}
-      {showLashes && <Eyelashes emotion={emotion} character={character} />}
+      {showLashes && <Eyelashes emotion={emotion} character={character} stroke={lash} />}
     </>
   );
 }
 
-function Eyelashes({ emotion, character }: { emotion: NpcEmotion; character: NpcId }) {
-  const stroke = character === 'aki' ? '#2a1830' : '#1a1320';
+function Eyelashes({ emotion, character, stroke }: { emotion: NpcEmotion; character: NpcId; stroke: string }) {
   const bold = character === 'sora' || character === 'riko';
   const w = bold ? 2.2 : 1.8;
   if (emotion === 'smug') {
@@ -482,9 +476,7 @@ function Mouth({
       );
     case 'surprised':
       return (
-        <>
-          <ellipse cx="100" cy="160" rx="6" ry="8" fill={inner} stroke={lip} strokeWidth="1.5" />
-        </>
+        <ellipse cx="100" cy="160" rx="6" ry="8" fill={inner} stroke={lip} strokeWidth="1.5" />
       );
     case 'frustrated':
       return <path d="M 90 162 Q 100 156 110 162" stroke={lip} strokeWidth="2.2" fill="none" strokeLinecap="round" />;
@@ -507,7 +499,6 @@ function BlushMarks({
   color: string;
   emotion: NpcEmotion;
 }) {
-  // Skip blush on neutral expressions; pop for emotional ones.
   const intensity = emotion === 'triumphant' || emotion === 'surprised'
     ? 0.55
     : emotion === 'smug' || emotion === 'frustrated'
@@ -553,17 +544,12 @@ function Accessory({ kind, character }: { kind: NpcVisualTraits['accessory']; ch
       );
     case 'choker':
       return (
-        <>
-          <path
-            d="M 76 198 Q 100 206 124 198 L 124 204 Q 100 212 76 204 Z"
-            fill="#1a1320"
-            stroke={character === 'sora' ? '#e8384f' : '#f5b731'}
-            strokeWidth="0.8"
-          />
-          {character === 'aki' && (
-            <path d="M 88 200 Q 100 204 112 200" stroke="#8b2040" strokeWidth="1.2" fill="none" />
-          )}
-        </>
+        <path
+          d="M 76 198 Q 100 206 124 198 L 124 204 Q 100 212 76 204 Z"
+          fill="#1a1320"
+          stroke={character === 'sora' ? '#e8384f' : '#f5b731'}
+          strokeWidth="0.8"
+        />
       );
   }
 }

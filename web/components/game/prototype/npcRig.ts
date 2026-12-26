@@ -96,7 +96,6 @@ interface Rig {
   group: THREE.Group;
   layers: Map<PortraitLayer, THREE.Mesh>;
   npcId: NpcId;
-  seat: number;
   emotion: NpcEmotion;
   /** Facing with no gaze applied: the camera/table blend for this seat. */
   restYaw: number;
@@ -113,7 +112,6 @@ export interface NpcRigSet {
   ensure(
     playerId: string,
     npcId: NpcId,
-    seat: number,
     pos: { x: number; z: number },
     camera: THREE.Camera,
   ): void;
@@ -125,7 +123,6 @@ export interface NpcRigSet {
   update(dt: number): boolean;
   /** Removes rigs for players not in `seen`. */
   sweep(seen: Set<string>): void;
-  has(playerId: string): boolean;
   ids(): string[];
   dispose(): void;
 }
@@ -135,22 +132,15 @@ export function createNpcRigSet(
   tableY: number,
   cameraPitch: number,
   invalidate: () => void,
-  textureSize = 512,
 ): NpcRigSet {
   const rigs = new Map<string, Rig>();
   const planeGeometry = new THREE.PlaneGeometry(PLANE_W, PLANE_H);
-  /**
-   * Set once the rig set is torn down.
-   *
-   * Rasterisation is async, so a slice can resolve after unmount or after a
-   * variant switch. Without this the callback would find its mesh (layers are
-   * never cleared), build a texture, assign it to a material whose dispose()
-   * has already run, and poke a frame loop that no longer exists.
-   */
+  // Ignore late texture loads after teardown. A swept rig is guarded separately
+  // by the missing layer check because destroy clears its layers.
   let disposed = false;
 
   function applyLayerTexture(rig: Rig, layer: PortraitLayer, token: number) {
-    renderPortraitLayer(rig.npcId, rig.emotion, layer, textureSize).then((canvas) => {
+    renderPortraitLayer(rig.npcId, rig.emotion, layer).then((canvas) => {
       if (disposed) return;
       // The face slice re-rasterises on every reaction; if the character has
       // reacted again in the meantime this result is already stale.
@@ -190,7 +180,7 @@ export function createNpcRigSet(
     rig.layers.clear();
   }
 
-  function build(playerId: string, npcId: NpcId, seat: number, pos: { x: number; z: number }): Rig {
+  function build(npcId: NpcId, pos: { x: number; z: number }): Rig {
     const group = new THREE.Group();
     group.rotation.order = 'YXZ'; // yaw first, then the pitch-back and lean
     group.rotation.x = -cameraPitch;
@@ -222,7 +212,6 @@ export function createNpcRigSet(
       group,
       layers,
       npcId,
-      seat,
       emotion: 'idle',
       restYaw: 0,
       camYaw: 0,
@@ -245,7 +234,7 @@ export function createNpcRigSet(
   }
 
   return {
-    ensure(playerId, npcId, seat, pos, camera) {
+    ensure(playerId, npcId, pos, camera) {
       let rig = rigs.get(playerId);
       if (rig && rig.npcId !== npcId) {
         // Different character in the same seat: rebuild rather than repaint.
@@ -254,7 +243,7 @@ export function createNpcRigSet(
         rig = undefined;
       }
       if (!rig) {
-        rig = build(playerId, npcId, seat, pos);
+        rig = build(npcId, pos);
         rigs.set(playerId, rig);
         rig.restYaw = restingYaw(rig, camera);
         rig.yaw = rig.restYaw;
@@ -262,7 +251,6 @@ export function createNpcRigSet(
         rig.group.rotation.y = rig.yaw;
         return;
       }
-      rig.seat = seat;
       rig.group.position.x = pos.x;
       rig.group.position.z = pos.z;
       rig.restYaw = restingYaw(rig, camera);
@@ -311,24 +299,16 @@ export function createNpcRigSet(
       const lk = 1 - Math.exp(-LEAN_EASE * dt);
       let moving = false;
       for (const rig of rigs.values()) {
-        const dy = shortestAngle(rig.yaw, rig.targetYaw);
-        if (Math.abs(dy) > 0.0008) {
-          rig.yaw += dy * yk;
-          rig.group.rotation.y = rig.yaw;
-          moving = true;
-        } else if (rig.yaw !== rig.targetYaw) {
-          rig.yaw = rig.targetYaw;
+        if (rig.yaw !== rig.targetYaw) {
+          const dy = shortestAngle(rig.yaw, rig.targetYaw);
+          rig.yaw = Math.abs(dy) > 0.0008 ? rig.yaw + dy * yk : rig.targetYaw;
           rig.group.rotation.y = rig.yaw;
           moving = true;
         }
 
-        const dl = rig.targetLean - rig.lean;
-        if (Math.abs(dl) > 0.0008) {
-          rig.lean += dl * lk;
-          rig.group.rotation.x = -cameraPitch + rig.lean;
-          moving = true;
-        } else if (rig.lean !== rig.targetLean) {
-          rig.lean = rig.targetLean;
+        if (rig.lean !== rig.targetLean) {
+          const dl = rig.targetLean - rig.lean;
+          rig.lean = Math.abs(dl) > 0.0008 ? rig.lean + dl * lk : rig.targetLean;
           rig.group.rotation.x = -cameraPitch + rig.lean;
           moving = true;
         }
@@ -344,7 +324,6 @@ export function createNpcRigSet(
       }
     },
 
-    has: (playerId) => rigs.has(playerId),
     ids: () => Array.from(rigs.keys()),
 
     dispose() {

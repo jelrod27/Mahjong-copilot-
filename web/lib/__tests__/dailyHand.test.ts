@@ -1,14 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   dailyDateKey, dailySeed, finishDailyAttempt, dailyChallenge, challengeLink, sharedOutcome, getDailyState, recordDailyResult, buildShareText,
 } from '../dailyHand';
 
-const KEY = '16bit-mahjong-daily';
 const T0 = new Date('2026-06-10T15:00:00Z');
-
-beforeEach(() => {
-  window.localStorage.removeItem(KEY);
-});
 
 describe('daily seed', () => {
   it('derives a UTC date key so every player gets the same hand', () => {
@@ -76,8 +71,7 @@ describe('share card', () => {
   });
 
   it('contains only printable ASCII (no emoji)', () => {
-    recordDailyResult({ outcome: 'win', fan: 6, points: 512, scoreChange: 1024 }, T0);
-    const text = buildShareText(getDailyState(T0));
+    const text = winShareText();
     expect([...text].every(c => c === '\n' || (c.charCodeAt(0) >= 32 && c.charCodeAt(0) < 127))).toBe(true);
   });
 });

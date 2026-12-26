@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import useGameController from '@/components/game/useGameController';
 import GameBoard from '@/components/game/GameBoard';
 import GameOverScreen from '@/components/game/GameOverScreen';
@@ -24,7 +23,6 @@ type Mode =
   | 'practice-game';
 
 export default function PracticePage() {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>('menu');
   const [showHints, setShowHints] = useState(true);
 
@@ -56,10 +54,6 @@ export default function PracticePage() {
     />
   );
 }
-
-/* ─────────────────────────────────────────
-   Practice Menu
-   ───────────────────────────────────────── */
 
 interface ModeCard {
   key: Mode;
@@ -137,14 +131,12 @@ function PracticeMenu({ onSelect }: { onSelect: (mode: Mode) => void }) {
 
   return (
     <div className="min-h-screen">
-      {/* Header */}
       <PageHeader
         eyebrow="PRACTICE"
         title="Sharpen Your Skills"
         description="Quizzes and guided play to reinforce what you've learned."
       />
 
-      {/* Mode Cards */}
       <div className="p-4 space-y-3">
         {MODES.map(m => {
           const entry = m.quizMode ? stats?.quizzes?.[m.quizMode] : undefined;
@@ -207,10 +199,6 @@ function PracticeMenu({ onSelect }: { onSelect: (mode: Mode) => void }) {
   );
 }
 
-/* ─────────────────────────────────────────
-   Practice Game (existing)
-   ───────────────────────────────────────── */
-
 function PracticeGame({
   showHints,
   onToggleHints,
@@ -251,7 +239,6 @@ function PracticeGame({
         onPass={controller.pass}
         canDeclareKong={controller.canDeclareKong}
         canDeclareWin={controller.canDeclareWin}
-        hasClaimOptions={controller.claimOptions.length > 0}
         claimOptions={controller.claimOptions}
         claimTimer={controller.claimTimer}
       />

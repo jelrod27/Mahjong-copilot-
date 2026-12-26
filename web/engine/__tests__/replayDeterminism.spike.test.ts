@@ -11,7 +11,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { initializeGame, applyAction, GameOptions } from '../turnManager';
+import { initializeGame, applyAction } from '../turnManager';
+import { allAIOptions } from './testHelpers';
 import { gameStateToJson } from '@/models/GameState';
 import { GameState, GamePhase } from '@/models/GameState';
 import { getAIDecision } from '../ai';
@@ -19,21 +20,6 @@ import { getAIDecision } from '../ai';
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function allAIOptions(seed: string): GameOptions {
-  return {
-    playerNames: ['P0', 'P1', 'P2', 'P3'],
-    aiPlayers: [
-      { index: 0, difficulty: 'easy' },
-      { index: 1, difficulty: 'medium' },
-      { index: 2, difficulty: 'hard' },
-      { index: 3, difficulty: 'medium' },
-    ],
-    humanPlayerId: 'p0',
-    minFaan: 1,
-    seed,
-  };
-}
 
 /**
  * Strip every non-deterministic timestamp field from a serialised state so two

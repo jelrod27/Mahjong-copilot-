@@ -28,7 +28,7 @@ export default function LessonPage() {
   const [currentSection, setCurrentSection] = useState<'content' | 'quiz' | 'interactive'>('content');
   const [quizIndex, setQuizIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
-  const [showExplanation, setShowExplanation] = useState(false);
+  const showExplanation = selectedAnswer !== null;
   const [correctAnswers, setCorrectAnswers] = useState(0);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [completionMessage, setCompletionMessage] = useState('');
@@ -75,9 +75,8 @@ export default function LessonPage() {
   };
 
   const handleAnswerSelect = (answer: string) => {
-    if (selectedAnswer) return;
+    if (showExplanation) return;
     setSelectedAnswer(answer);
-    setShowExplanation(true);
     if (answer === currentQuiz?.correctAnswer) {
       setCorrectAnswers(prev => prev + 1);
     }
@@ -89,7 +88,6 @@ export default function LessonPage() {
     } else {
       setQuizIndex(prev => prev + 1);
       setSelectedAnswer(null);
-      setShowExplanation(false);
     }
   };
 
@@ -97,7 +95,6 @@ export default function LessonPage() {
     setCurrentSection('quiz');
     setQuizIndex(0);
     setSelectedAnswer(null);
-    setShowExplanation(false);
     setCorrectAnswers(0);
   };
 
@@ -105,27 +102,19 @@ export default function LessonPage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Completion Modal */}
       {showCompletionModal && (() => {
         // The state update from markComplete may not have flushed yet, so
         // count the just-completed lesson manually to get the "after" total.
-        const completedInLevelAfter = level
-          ? level.lessons.filter(
-              l => completedLessons.includes(l.id) || l.id === lesson.id,
-            ).length
-          : 0;
-        const totalInLevel = level?.lessons.length ?? 0;
+        const completedInLevelAfter = level.lessons.filter(
+          l => completedLessons.includes(l.id) || l.id === lesson.id,
+        ).length;
+        const totalInLevel = level.lessons.length;
         const nextLesson = lesson.nextLessonId
-          ? level?.lessons.find(l => l.id === lesson.nextLessonId)
+          ? level.lessons.find(l => l.id === lesson.nextLessonId)
           : undefined;
 
-        const handleNextLesson = () => {
-          if (nextLesson) {
-            router.push(`/learn/${levelId}/${nextLesson.id}`);
-          } else {
-            router.push(backToLevel);
-          }
-        };
+        const handleNextLesson = () =>
+          router.push(nextLesson ? `${backToLevel}/${nextLesson.id}` : backToLevel);
 
         const handleQuickReview = () => {
           setShowCompletionModal(false);
@@ -169,26 +158,24 @@ export default function LessonPage() {
                 </div>
               )}
 
-              {totalInLevel > 0 && (
-                <div className="mb-5">
-                  <p className="font-display text-[10px] text-info tracking-wider mb-2">
-                    PROGRESS
-                  </p>
-                  <p
-                    className="text-sm font-sans text-foreground"
-                    data-testid="lesson-progress-gain"
-                  >
-                    {completedInLevelAfter} of {totalInLevel} lessons in {level?.title}
-                  </p>
-                  <Meter
-                    className="mt-1.5"
-                    value={completedInLevelAfter}
-                    max={totalInLevel}
-                    tone="highlight"
-                    label="Level progress"
-                  />
-                </div>
-              )}
+              <div className="mb-5">
+                <p className="font-display text-[10px] text-info tracking-wider mb-2">
+                  PROGRESS
+                </p>
+                <p
+                  className="text-sm font-sans text-foreground"
+                  data-testid="lesson-progress-gain"
+                >
+                  {completedInLevelAfter} of {totalInLevel} lessons in {level.title}
+                </p>
+                <Meter
+                  className="mt-1.5"
+                  value={completedInLevelAfter}
+                  max={totalInLevel}
+                  tone="highlight"
+                  label="Level progress"
+                />
+              </div>
 
               <div className="space-y-2">
                 <button
@@ -242,7 +229,6 @@ export default function LessonPage() {
         )}
       </div>
 
-      {/* Content Section */}
       {currentSection === 'content' && (
         <div className="flex-1 overflow-y-auto">
           <div className="p-6">
@@ -264,7 +250,6 @@ export default function LessonPage() {
             ))}
           </div>
 
-          {/* Tiles display */}
           {lesson.tiles && lesson.tiles.length > 0 && (
             <div className="px-6 py-4 bg-elevated/50">
               <h2 className="font-display text-xs text-info mb-4">TILES IN THIS LESSON</h2>
@@ -283,7 +268,6 @@ export default function LessonPage() {
             </div>
           )}
 
-          {/* Interactive button */}
           {hasBuilder && (
             <div className="p-6">
               <button
@@ -295,7 +279,6 @@ export default function LessonPage() {
             </div>
           )}
 
-          {/* Action buttons */}
           <div className="p-6">
             {readingAhead && (
               <p className="mb-4 text-sm">
@@ -332,10 +315,8 @@ export default function LessonPage() {
         </div>
       )}
 
-      {/* Quiz Section */}
       {currentSection === 'quiz' && currentQuiz && (
         <div className="flex-1 overflow-y-auto p-6">
-          {/* Progress */}
           <div className="mb-6">
             <p className="text-sm text-muted-foreground font-sans mb-2">
               Question {quizIndex + 1} of {lesson.quiz?.length}
@@ -348,7 +329,6 @@ export default function LessonPage() {
             />
           </div>
 
-          {/* Question */}
           <div className="mb-6">
             <h2 className="text-xl font-sans text-foreground leading-7">{currentQuiz.question}</h2>
             {currentQuiz.tileId && (() => {
@@ -361,37 +341,33 @@ export default function LessonPage() {
             })()}
           </div>
 
-          {/* Options */}
           <div className="space-y-2">
             {currentQuiz.options.map((option, index) => {
               const isSelected = selectedAnswer === option;
               const isCorrect = option === currentQuiz.correctAnswer;
-              const showResult = showExplanation;
 
               return (
                 <button
                   key={index}
                   className={`w-full flex items-center justify-between p-4 rounded-lg border-2 text-left font-sans text-lg transition-colors
-                    ${!showResult && !isSelected ? 'bg-elevated border-border/30 text-foreground' : ''}
-                    ${!showResult && isSelected ? 'bg-info/10 border-info text-foreground' : ''}
-                    ${showResult && isCorrect ? 'bg-success/10 border-success text-foreground' : ''}
-                    ${showResult && isSelected && !isCorrect ? 'bg-accent/10 border-accent text-foreground' : ''}
-                    ${showResult && !isCorrect && !isSelected ? 'bg-elevated border-border/20 text-muted-foreground' : ''}
+                    ${!showExplanation ? 'bg-elevated border-border/30 text-foreground' : ''}
+                    ${showExplanation && isCorrect ? 'bg-success/10 border-success text-foreground' : ''}
+                    ${showExplanation && isSelected && !isCorrect ? 'bg-accent/10 border-accent text-foreground' : ''}
+                    ${showExplanation && !isCorrect && !isSelected ? 'bg-elevated border-border/20 text-muted-foreground' : ''}
                   `}
                   onClick={() => handleAnswerSelect(option)}
                   disabled={showExplanation}
                 >
-                  <span className={showResult && isCorrect ? 'text-success' : ''}>
+                  <span className={showExplanation && isCorrect ? 'text-success' : ''}>
                     {option}
                   </span>
-                  {showResult && isCorrect && <span className="text-xl text-success font-bold">✓</span>}
-                  {showResult && isSelected && !isCorrect && <span className="text-xl text-accent font-bold">✗</span>}
+                  {showExplanation && isCorrect && <span className="text-xl text-success font-bold">✓</span>}
+                  {showExplanation && isSelected && !isCorrect && <span className="text-xl text-accent font-bold">✗</span>}
                 </button>
               );
             })}
           </div>
 
-          {/* Explanation */}
           {showExplanation && (
             <div className={`mt-6 ds-card p-4 border-l-4 ${
               selectedAnswer === currentQuiz.correctAnswer
@@ -405,7 +381,6 @@ export default function LessonPage() {
             </div>
           )}
 
-          {/* Next button */}
           {showExplanation && (
             <button
               className="ds-btn-success w-full mt-6 py-4 text-lg"
@@ -417,7 +392,6 @@ export default function LessonPage() {
         </div>
       )}
 
-      {/* Interactive Section */}
       {currentSection === 'interactive' && hasBuilder && (
         <div className="flex-1 flex flex-col">
           <div className="flex items-center p-4 border-b border-border/20 bg-elevated">

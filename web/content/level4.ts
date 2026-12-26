@@ -1,7 +1,7 @@
 // Level 4: Scoring Fundamentals
 // Learn how Hong Kong Mahjong scoring works — fans, payments, and common hands
 
-import {Lesson, Level} from './level1';
+import type { Level } from './level1';
 
 export const Level4: Level = {
   id: 4,
@@ -42,7 +42,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-1-1",
-          type: "multiple-choice",
           question: "What is the base payment for a zero-faan hand in Casual play?",
           options: ["4 points", "8 points", "16 points", "32 points"],
           correctAnswer: "8 points",
@@ -50,7 +49,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-1-2",
-          type: "multiple-choice",
           question: "What is the base payment for a hand with 3 fan?",
           options: ["24 points", "32 points", "48 points", "64 points"],
           correctAnswer: "64 points",
@@ -58,7 +56,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-1-3",
-          type: "multiple-choice",
           question: "What happens to the base payment at 10 or more fans?",
           options: ["It keeps doubling", "It's capped at 8,192 points", "The game ends immediately", "You get bonus tiles"],
           correctAnswer: "It's capped at 8,192 points",
@@ -93,7 +90,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-2-1",
-          type: "multiple-choice",
           question: "How many fans is a pung of Green Dragons worth?",
           options: ["0 fan", "1 fan", "2 fan", "3 fan"],
           correctAnswer: "1 fan",
@@ -101,7 +97,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-2-2",
-          type: "multiple-choice",
           question: "You have pungs of Red Dragon AND White Dragon. How many dragon fans?",
           options: ["1 fan", "2 fan", "3 fan", "It's a limit hand"],
           correctAnswer: "2 fan",
@@ -138,7 +133,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-3-1",
-          type: "multiple-choice",
           question: "You're sitting South. The prevailing wind is East. How much is a pung of South Wind?",
           options: ["0 fan", "1 fan (seat wind)", "1 fan (prevailing wind)", "2 fan"],
           correctAnswer: "1 fan (seat wind)",
@@ -146,7 +140,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-3-2",
-          type: "multiple-choice",
           question: "It's the East round and you're sitting East. How much is a pung of East Wind worth?",
           options: ["0 fan", "1 fan", "2 fan", "3 fan"],
           correctAnswer: "2 fan",
@@ -182,7 +175,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-4-1",
-          type: "multiple-choice",
           question: "You win by self-draw with no exposed melds. How many bonus fans?",
           options: ["0 fan", "1 fan", "2 fan", "3 fan"],
           correctAnswer: "2 fan",
@@ -190,7 +182,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-4-2",
-          type: "multiple-choice",
           question: "You claimed a pung earlier, then draw your winning tile. What bonus fans?",
           options: ["0 fan", "1 fan (self-drawn only)", "1 fan (concealed only)", "2 fan"],
           correctAnswer: "1 fan (self-drawn only)",
@@ -232,7 +223,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-5-1",
-          type: "multiple-choice",
           question: "How many fans is a Pure One Suit hand worth?",
           options: ["3 fan", "5 fan", "7 fan", "10 fan (limit)"],
           correctAnswer: "7 fan",
@@ -240,7 +230,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-5-2",
-          type: "multiple-choice",
           question: "Your hand has 4 pungs + 1 pair, and all tiles are Bamboo plus some winds. What patterns apply?",
           options: ["All Pungs only (3 fan)", "Mixed One Suit only (3 fan)", "Both All Pungs AND Mixed One Suit (6 fan)", "Pure One Suit (7 fan)"],
           correctAnswer: "Both All Pungs AND Mixed One Suit (6 fan)",
@@ -278,7 +267,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-6-1",
-          type: "multiple-choice",
           question: "You win by discard with 3 fan. How many total points do you receive?",
           options: ["64 points (from one player)", "192 points (64 each, from three players)", "256 points (128 from the discarder + 64 + 64 from the others)", "384 points (128 from all three)"],
           correctAnswer: "256 points (128 from the discarder + 64 + 64 from the others)",
@@ -286,7 +274,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-6-2",
-          type: "multiple-choice",
           question: "You self-draw with 2 final fan at a Family table. How many total points do you receive?",
           options: ["32 points", "96 points", "128 points", "192 points"],
           correctAnswer: "192 points",
@@ -294,7 +281,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-6-3",
-          type: "multiple-choice",
           question: "Why do self-drawn wins pay more than discard wins at the same final fan count?",
           options: ["They give bonus fans", "All 3 opponents pay double, not just the discarder", "The base points increase", "You get extra tiles"],
           correctAnswer: "All 3 opponents pay double, not just the discarder",
@@ -336,7 +322,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-7-1",
-          type: "multiple-choice",
           question: "Hand: 4 pungs of various tiles + pair. Self-drawn. 1 flower tile matching their seat wind. Seat wind pung included. How many fans?",
           options: ["3 fan", "5 fan", "6 fan", "7 fan"],
           correctAnswer: "6 fan",
@@ -344,7 +329,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-7-2",
-          type: "multiple-choice",
           question: "Hand: All tiles are Characters, with a pung of Green Dragons. Won by discard, concealed, no flowers. How many fans?",
           options: ["3 fan", "5 fan", "6 fan", "8 fan"],
           correctAnswer: "6 fan",
@@ -352,7 +336,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-7-3",
-          type: "multiple-choice",
           question: "Hand: All tiles are Dots, no honor tiles. Self-drawn, concealed, no flowers. How many fans?",
           options: ["7 fan", "9 fan", "10 fan (limit!)", "11 fan"],
           correctAnswer: "10 fan (limit!)",
@@ -395,7 +378,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-8-1",
-          type: "multiple-choice",
           question: "What's the base payment cap for a limit hand (10+ fan)?",
           options: ["128 points", "256 points", "512 points", "8,192 points"],
           correctAnswer: "8,192 points",
@@ -403,7 +385,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-8-2",
-          type: "multiple-choice",
           question: "Which strategy tip did we learn about scoring?",
           options: ["Always go for chicken hands", "Expose melds early for safety", "Waiting for a concealed self-draw multiplies your payout", "Flowers are the most important fan"],
           correctAnswer: "Waiting for a concealed self-draw multiplies your payout",

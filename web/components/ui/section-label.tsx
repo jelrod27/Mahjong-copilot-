@@ -2,14 +2,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Small-caps overline used above a heading or a card section.
- *
- * NOTE ON SCOPE — this is NOT the same component as
- * `components/game/GameResultsSectionLabel`. Plan 023 treated them as one and
- * asked for the game one to be "promoted", but they are visually distinct:
- * the game label is a *rail* — centred small caps flanked by two hairlines —
- * while this is a plain left-aligned overline. Promoting the rail and using it
- * for page eyebrows would have restyled every page header, which the plan's
- * own no-unapproved-visual-change rule forbids. They stay separate.
+ * Game results use a separate centred label flanked by hairlines.
  */
 
 type Tone = 'info' | 'highlight' | 'muted' | 'success';
@@ -21,7 +14,7 @@ const TONE_CLASS: Record<Tone, string> = {
   success: 'text-success',
 };
 
-export interface SectionLabelProps {
+interface SectionLabelProps {
   children: React.ReactNode;
   /** Colour role. Defaults to `info`, the dominant existing usage. */
   tone?: Tone;
@@ -35,5 +28,3 @@ export function SectionLabel({ children, tone = 'info', className }: SectionLabe
     </p>
   );
 }
-
-export default SectionLabel;

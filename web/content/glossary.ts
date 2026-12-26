@@ -2,9 +2,8 @@
  * Hong Kong Mahjong glossary — single source of truth for term definitions
  * shared between the /reference page and in-game help affordances.
  *
- * `aliases` lets a tooltip lookup hit the same entry whether the in-game
- * label says "Wall", "Tile Wall", or "牌山" — the lookup helper normalises
- * case and whitespace before matching.
+ * Lookup matches terms and aliases such as "Wall" and "Tile Wall"
+ * after normalising case and whitespace.
  */
 
 export interface GlossaryEntry {

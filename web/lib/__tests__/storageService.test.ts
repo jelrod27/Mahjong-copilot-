@@ -55,6 +55,23 @@ describe('storageService', () => {
     expect(canResume()).toBe(false);
   });
 
+  it('keeps solo play available when the browser denies access to localStorage', () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'localStorage')!;
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      get() { throw new DOMException('Storage blocked', 'SecurityError'); },
+    });
+    try {
+      expect(canResume()).toBe(false);
+      expect(hasSavedGame()).toBe(false);
+      expect(loadGame()).toBeNull();
+      expect(() => saveGame(createMockMatch(), null)).not.toThrow();
+      expect(() => clearSavedGame()).not.toThrow();
+    } finally {
+      Object.defineProperty(window, 'localStorage', original);
+    }
+  });
+
   it('canResume returns false for a finished match', () => {
     const match = createMockMatch({ phase: 'finished' });
     saveGame(match, null);

@@ -770,7 +770,9 @@ class MusicEngine {
         // repeats: either the next track in the rotation, or a fresh pass of
         // ornamentation over the same one.
         this.loopCount += 1;
-        const nextTrack = this.advanceRotation() ?? track;
+        // A single-track loop must also start from the authored notes.
+        // `track.notes` already includes the previous pass's intensity layers.
+        const nextTrack = this.advanceRotation() ?? TRACKS[track.id];
         this.skeleton = nextTrack.notes;
         this.current = { ...nextTrack, notes: this.buildPass(nextTrack) };
 

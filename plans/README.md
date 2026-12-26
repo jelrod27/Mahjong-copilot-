@@ -6,6 +6,7 @@
 |------|-------|--------|
 | 038 | [First discard to a shared room](038-harbour-arcade.md) | **DONE** |
 | 039 | [Search after the Harbour Arcade relaunch](039-search-relaunch.md) | **DONE** |
+| 040 | [Six high-impact regressions](040-high-impact-regressions.md) | **DONE** |
 
 ## Solo polish — 2026-11-14
 

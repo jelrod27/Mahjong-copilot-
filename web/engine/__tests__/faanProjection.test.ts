@@ -240,6 +240,20 @@ describe('projectFaan', () => {
       ];
       const result = projectFaan(hand, EMPTY_MELDS, WindTile.EAST, WindTile.EAST);
       expect(result.waits).not.toContain('east Wind');
+      expect(result.shanten).toBe(1);
+    });
+
+    it('only shows tenpai before a discard when a live wait can remain after it', () => {
+      const hand = [
+        bam(1), bam(2), dot(4), dot(5), dot(6), char(1), char(2), char(3),
+        char(9), char(9, 2), windTile(WindTile.NORTH),
+      ];
+      const withKong = (rank: number) => projectFaan(hand, [{
+        type: 'kong', tiles: [1, 2, 3, 4].map(copy => bam(rank, copy)), isConcealed: true,
+      }], WindTile.EAST, WindTile.EAST);
+
+      expect(withKong(3).shanten).toBe(1);
+      expect(withKong(4).shanten).toBe(0);
     });
   });
 

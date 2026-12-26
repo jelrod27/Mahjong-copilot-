@@ -3,16 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Playwright snapshots are per-platform: a baseline generated on macOS is
- * `-chromium-darwin.png`, CI on ubuntu looks for `-chromium-linux.png`. Only
- * darwin baselines are committed today, so on CI these would fail on a missing
- * file and turn every PR red — the opposite of this suite's purpose.
- *
- * Skip (loudly) when the current platform has no baseline. To enable on CI:
+ * macOS and Linux have separate committed baselines. If a platform's
+ * baseline is missing, skip loudly. To restore Linux snapshots:
  *   1. on Linux, run
  *        UPDATE_SNAPSHOTS=1 npm run test:e2e -- visual.spec.ts --update-snapshots
- *      (or download the `playwright-snapshots` artifact from any CI run, which
- *      runs exactly that command)
+ *      (or download the `playwright-snapshots` artifact that CI generates
+ *      on failure or when the Linux baseline is missing)
  *   2. commit the resulting `*-chromium-linux.png` files
  * These then run automatically — no code change needed.
  *

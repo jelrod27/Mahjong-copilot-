@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { tileSvgSrc } from '@/lib/tileArt';
 
 const options = [
   ['29-bamboos-4', 'Four Bamboo', 'Right number, different suit. Look for four circles.'],
@@ -12,7 +13,7 @@ const options = [
 
 function Face({ id, name }: { id: string; name: string }) {
   return (
-    <Image src={`/tiles/hk/${id}.svg`} alt={name} width={68} height={96}
+    <Image unoptimized src={tileSvgSrc(id)} alt={name} width={68} height={96}
       className="w-12 rounded-md bg-[#fffdf1] shadow-[0_3px_#d2bc90,0_6px_#88372e] sm:w-16" />
   );
 }

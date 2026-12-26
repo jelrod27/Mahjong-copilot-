@@ -23,5 +23,5 @@ import type { Tile } from '@/models/Tile';
 export function tileArtSrc(tile: Tile, format: 'svg' | 'png' = 'svg'): string {
   const svg = svgArtSrc(tile);
   if (format === 'svg') return svg;
-  return svg.replace('/tiles/hk/', '/tiles/hk-png/').replace(/\.svg$/, '.png');
+  return svg.replace('/tiles/hk/', '/tiles/hk-png/').replace(/\.svg(\?.*)?$/, '.png');
 }

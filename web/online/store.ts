@@ -54,17 +54,19 @@ export function memoryStore(): Store {
 
 // Compare the entire previous snapshot, including hidden claim responses and
 // presence changes. The public turn revision alone cannot serialize writes.
+// MSETEX gives the room and every retry mapping the same rolling expiry.
 const SWAP = `
-  local current = redis.call('GET', KEYS[1]) or ''
-  if current ~= ARGV[1] then return 0 end
+  local values = redis.call('MGET', unpack(KEYS))
+  if (values[1] or '') ~= ARGV[1] then return 0 end
+  local args = { #KEYS, KEYS[1], ARGV[2] }
   for i = 2, #KEYS do
-    local assigned = redis.call('GET', KEYS[i])
-    if assigned and assigned ~= ARGV[4] then return 0 end
+    if values[i] and values[i] ~= ARGV[4] then return 0 end
+    args[#args + 1] = KEYS[i]
+    args[#args + 1] = ARGV[4]
   end
-  redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
-  for i = 2, #KEYS do
-    redis.call('SET', KEYS[i], ARGV[4], 'EX', ARGV[3])
-  end
+  args[#args + 1] = 'EX'
+  args[#args + 1] = ARGV[3]
+  redis.call('MSETEX', unpack(args))
   return 1
 `;
 

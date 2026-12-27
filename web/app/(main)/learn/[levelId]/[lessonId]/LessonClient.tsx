@@ -23,7 +23,7 @@ export default function LessonPage() {
   const level = getLevelById(levelId);
   const lesson = level?.lessons.find(l => l.id === lessonId);
 
-  const { completedLessons, markComplete } = useCompletedLessons();
+  const { completedLessons, markComplete, progressUnavailable, refreshProgress } = useCompletedLessons();
 
   const [currentSection, setCurrentSection] = useState<'content' | 'quiz' | 'interactive'>('content');
   const [quizIndex, setQuizIndex] = useState(0);
@@ -59,13 +59,22 @@ export default function LessonPage() {
   const currentQuiz = lesson.quiz?.[quizIndex];
   const isLastQuiz = quizIndex === (lesson.quiz?.length || 0) - 1;
 
-  const handleComplete = () => {
-    if (readingAhead) {
+  const saveCompletion = () => {
+    const result = markComplete(lesson.id, ids => nextForCredit(ids)?.lesson.id === lesson.id);
+    if (result === 'ineligible') {
       setCompletion(null);
       setCurrentSection('content');
       return;
     }
-    setCompletion(markComplete(lesson.id) ? 'saved' : 'unsaved');
+    setCompletion(result);
+  };
+
+  const handleComplete = () => {
+    if (readingAhead) {
+      setCurrentSection('content');
+      return;
+    }
+    saveCompletion();
     if (hasQuiz) {
       const score = Math.round((correctAnswers / (lesson.quiz?.length || 1)) * 100);
       setCompletionMessage(`You scored ${score}% (${correctAnswers}/${lesson.quiz?.length} correct)`);
@@ -163,7 +172,7 @@ export default function LessonPage() {
                   <p role="alert" className="text-sm text-foreground">
                     We couldn’t save your progress in this browser. You can keep reading or try again.
                   </p>
-                  <button className="ds-btn w-full mt-2 py-2.5 text-sm" onClick={handleComplete}>
+                  <button className="ds-btn w-full mt-2 py-2.5 text-sm" onClick={saveCompletion}>
                     Retry save
                   </button>
                 </div>
@@ -291,14 +300,19 @@ export default function LessonPage() {
           )}
 
           <div className="p-6">
-            {readingAhead && (
+            {readingAhead && (progressUnavailable ? (
+              <div className="mb-4 text-sm">
+                <p role="status">We couldn’t read your progress. You can keep reading or try again.</p>
+                <button className="ds-btn mt-2" onClick={refreshProgress}>Retry loading progress</button>
+              </div>
+            ) : (
               <p className="mb-4 text-sm">
                 Read and practice freely. To earn course credit,{' '}
                 <Link href={`/learn/${next.level.id}/${next.lesson.id}`} className="text-info underline">
                   continue with {next.lesson.title}
                 </Link>.
               </p>
-            )}
+            ))}
             {hasQuiz ? (
               <button
                 className="ds-btn-success w-full py-4 text-lg"

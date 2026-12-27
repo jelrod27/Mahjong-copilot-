@@ -36,14 +36,27 @@ const URL_MODES = ['quick', 'full'] as const;
 
 export default function GameContent() {
   const searchParams = useSearchParams();
-  // Query-only navigation must not carry a previous table's controller into a new save slot.
-  return <GameEntry key={searchParams.toString()} searchParams={searchParams} />;
+  const router = useRouter();
+  const query = searchParams.toString();
+  const [attempt, setAttempt] = useState(0);
+
+  function playFloor(floor: number) {
+    const nextQuery = `floor=${floor}`;
+    // Replaying the same URL needs a fresh controller and pre-match dialog too.
+    if (nextQuery === query) setAttempt(n => n + 1);
+    else router.push(`/play/game?${nextQuery}`);
+  }
+
+  return <GameEntry key={`${attempt}:${query}`} searchParams={searchParams} playFloor={playFloor} />;
 }
 
-type GameEntryProps = { searchParams: ReturnType<typeof useSearchParams> };
+type GameEntryProps = {
+  searchParams: ReturnType<typeof useSearchParams>;
+  playFloor: (floor: number) => void;
+};
 
-function GameEntry({ searchParams }: GameEntryProps) {
-  const rawFloor = searchParams.get('floor');
+function GameEntry(props: GameEntryProps) {
+  const rawFloor = props.searchParams.get('floor');
   const floorDef = rawFloor && /^[1-9]$/.test(rawFloor) ? getFloor(Number(rawFloor)) : undefined;
   const floorUnlocked = useBrowserValue<boolean | null>(
     () => !floorDef || isFloorUnlocked(floorDef.floor),
@@ -64,10 +77,10 @@ function GameEntry({ searchParams }: GameEntryProps) {
       </div>
     );
   }
-  return <GameSession searchParams={searchParams} floorDef={floorDef} />;
+  return <GameSession {...props} floorDef={floorDef} />;
 }
 
-function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: ReturnType<typeof getFloor> }) {
+function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { floorDef: ReturnType<typeof getFloor> }) {
   const router = useRouter();
   const rawDifficulty = searchParams.get('difficulty');
   const difficulty: (typeof URL_DIFFICULTIES)[number] = (URL_DIFFICULTIES as readonly string[]).includes(
@@ -377,13 +390,10 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
               : 'Challenge again'
           }
           onAction={() => {
-            // Full navigation on purpose: same-route pushes would keep the
-            // finished match's controller state alive.
             if (floorHumanWon && floorDef.floor >= 9) {
               router.push('/parlour');
             } else {
-              const next = floorHumanWon ? floorDef.floor + 1 : floorDef.floor;
-              window.location.href = `/play/game?floor=${next}`;
+              playFloor(floorHumanWon ? floorDef.floor + 1 : floorDef.floor);
             }
           }}
           secondaryLabel={floorHumanWon ? 'See the table' : 'Back to the Parlour'}
@@ -411,9 +421,7 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
           match={controller.match}
           onPlayAgain={() => {
             if (floorDef) {
-              // Full navigation so the floor remount records attempts and
-              // shows pre-match dialogue again
-              window.location.href = `/play/game?floor=${floorDef.floor}`;
+              playFloor(floorDef.floor);
             } else {
               controller.startNewGame(effectiveDifficulty, mode);
             }

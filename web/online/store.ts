@@ -1,4 +1,5 @@
 import { createHash, randomInt } from 'node:crypto';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { gameStateFromJson } from '@/models/GameState';
 import type { RoomRequest, RoomView } from './protocol';
 import { hasTicket, newRoom, PUBLIC_WAIT_MS, type Room, updateRoom } from './room';
@@ -105,8 +106,38 @@ function roomCode(identity?: string) {
   return Array.from({ length: 8 }, (_, i) => alphabet[bytes ? bytes[i] % alphabet.length : randomInt(alphabet.length)]).join('');
 }
 
+const GZIP_PREFIX = 'gz1:';
+const MAX_ROOM_BYTES = 10 * 1024 * 1024;
+
+// Deploy the reader first. The switch only controls new writes.
+function encodeRoom(json: string) {
+  if (process.env.MAHJONG_ROOM_COMPRESSION !== '1') return json;
+  const size = Buffer.byteLength(json);
+  if (size > MAX_ROOM_BYTES) throw new RoomError('Room snapshot too large.', 503);
+  const packed = GZIP_PREFIX + gzipSync(json, { level: 3 }).toString('base64');
+  return packed.length < size ? packed : json;
+}
+
+function decodeRoom(raw: string) {
+  if (!raw.startsWith(GZIP_PREFIX)) return raw;
+  try {
+    const payload = raw.slice(GZIP_PREFIX.length);
+    const bytes = Buffer.from(payload, 'base64');
+    if (bytes.toString('base64') !== payload) throw new Error('Invalid base64');
+    const json = gunzipSync(bytes, { maxOutputLength: MAX_ROOM_BYTES });
+    return new TextDecoder('utf-8', { fatal: true }).decode(json);
+  } catch {
+    throw new RoomError('Invalid room snapshot.', 503);
+  }
+}
+
 function restore(raw: string): Room {
-  const parsed = JSON.parse(raw);
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new RoomError('Invalid room snapshot.', 503);
+  }
   if (!parsed || !Array.isArray(parsed.guests) || parsed.guests.length !== 4 ||
       !Number.isSafeInteger(parsed.revision) || typeof parsed.code !== 'string') {
     throw new RoomError('Invalid room snapshot.', 503);
@@ -139,7 +170,9 @@ export async function serveRoom(input: RoomRequest, store: Store): Promise<RoomV
     if (input.op !== 'create' && input.op !== 'find' && !raw) {
       throw new RoomError('Room not found or expired. Check your invite.', 404);
     }
-    const room = raw ? restore(raw) : newRoom(code, input.op === 'find', now);
+    // Compare decoded JSON for idle polls, but use the exact stored bytes for swaps.
+    const decoded = raw === null ? null : decodeRoom(raw);
+    const room = decoded !== null ? restore(decoded) : newRoom(code, input.op === 'find', now);
     if (input.op === 'create' && raw && (!identity || !hasTicket(room, input.ticket))) {
       collision++;
       continue;
@@ -157,7 +190,7 @@ export async function serveRoom(input: RoomRequest, store: Store): Promise<RoomV
     const response = updateRoom(room, input, now);
     if (assignment) room.guests[response.viewer]!.assignment ??= assignment;
     const value = JSON.stringify(room);
-    if (value === raw && (!assignment || assigned)) return response;
+    if (value === decoded && (!assignment || assigned)) return response;
 
     // Check the room and all mappings before writing either. A racing retry
     // that already joined another room wins, so re-read its assignment.
@@ -165,7 +198,7 @@ export async function serveRoom(input: RoomRequest, store: Store): Promise<RoomV
     for (const guest of room.guests) if (guest?.assignment) keys.add(guest.assignment);
     if (assignment) keys.add(assignment);
     const mappings = keys.size ? { code, keys: [...keys] } : undefined;
-    if (await store.swap(key, raw, value, ROOM_TTL, mappings)) return response;
+    if (await store.swap(key, raw, encodeRoom(value), ROOM_TTL, mappings)) return response;
   }
   throw new RoomError('The room is busy. Please try again.', 503);
 }

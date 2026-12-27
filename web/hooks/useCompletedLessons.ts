@@ -23,8 +23,12 @@ function snapshot() {
   try {
     return localStorage.getItem(COMPLETED_LESSONS_KEY);
   } catch {
-    return null;
+    return undefined;
   }
+}
+
+function refreshProgress() {
+  window.dispatchEvent(new Event(LESSONS_CHANGED));
 }
 
 function parseLessons(raw: string | null): string[] {
@@ -39,17 +43,28 @@ function parseLessons(raw: string | null): string[] {
 
 export default function useCompletedLessons() {
   const stored = useSyncExternalStore(subscribe, snapshot, () => null);
-  const completedLessons = useMemo(() => parseLessons(stored), [stored]);
+  const completedLessons = useMemo(() => parseLessons(stored ?? null), [stored]);
 
-  const markComplete = useCallback((lessonId: string) => {
-    const current = parseLessons(snapshot());
-    if (current.includes(lessonId)) return;
-    localStorage.setItem(
-      COMPLETED_LESSONS_KEY,
-      JSON.stringify([...current, lessonId]),
-    );
-    window.dispatchEvent(new Event(LESSONS_CHANGED));
+  const markComplete = useCallback((lessonId: string, isNext: (ids: string[]) => boolean) => {
+    try {
+      // A failed read must never turn into a write over existing credit.
+      const current = parseLessons(localStorage.getItem(COMPLETED_LESSONS_KEY));
+      if (!current.includes(lessonId)) {
+        if (!isNext(current)) {
+          refreshProgress();
+          return 'ineligible';
+        }
+        localStorage.setItem(
+          COMPLETED_LESSONS_KEY,
+          JSON.stringify([...current, lessonId]),
+        );
+      }
+    } catch {
+      return 'unsaved';
+    }
+    refreshProgress();
+    return 'saved';
   }, []);
 
-  return { completedLessons, markComplete };
+  return { completedLessons, markComplete, progressUnavailable: stored === undefined, refreshProgress };
 }

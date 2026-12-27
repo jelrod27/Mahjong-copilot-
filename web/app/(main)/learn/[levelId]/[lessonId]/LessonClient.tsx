@@ -23,14 +23,14 @@ export default function LessonPage() {
   const level = getLevelById(levelId);
   const lesson = level?.lessons.find(l => l.id === lessonId);
 
-  const { completedLessons, markComplete } = useCompletedLessons();
+  const { completedLessons, markComplete, progressUnavailable, refreshProgress } = useCompletedLessons();
 
   const [currentSection, setCurrentSection] = useState<'content' | 'quiz' | 'interactive'>('content');
   const [quizIndex, setQuizIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const showExplanation = selectedAnswer !== null;
   const [correctAnswers, setCorrectAnswers] = useState(0);
-  const [showCompletionModal, setShowCompletionModal] = useState(false);
+  const [completion, setCompletion] = useState<'saved' | 'unsaved' | null>(null);
   const [completionMessage, setCompletionMessage] = useState('');
 
   if (!level || !lesson) {
@@ -59,19 +59,28 @@ export default function LessonPage() {
   const currentQuiz = lesson.quiz?.[quizIndex];
   const isLastQuiz = quizIndex === (lesson.quiz?.length || 0) - 1;
 
+  const saveCompletion = () => {
+    const result = markComplete(lesson.id, ids => nextForCredit(ids)?.lesson.id === lesson.id);
+    if (result === 'ineligible') {
+      setCompletion(null);
+      setCurrentSection('content');
+      return;
+    }
+    setCompletion(result);
+  };
+
   const handleComplete = () => {
     if (readingAhead) {
       setCurrentSection('content');
       return;
     }
-    markComplete(lesson.id);
+    saveCompletion();
     if (hasQuiz) {
       const score = Math.round((correctAnswers / (lesson.quiz?.length || 1)) * 100);
       setCompletionMessage(`You scored ${score}% (${correctAnswers}/${lesson.quiz?.length} correct)`);
     } else {
       setCompletionMessage('Great job! On to the next lesson.');
     }
-    setShowCompletionModal(true);
   };
 
   const handleAnswerSelect = (answer: string) => {
@@ -102,7 +111,7 @@ export default function LessonPage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {showCompletionModal && (() => {
+      {completion && (() => {
         // The state update from markComplete may not have flushed yet, so
         // count the just-completed lesson manually to get the "after" total.
         const completedInLevelAfter = level.lessons.filter(
@@ -117,14 +126,14 @@ export default function LessonPage() {
           router.push(nextLesson ? `${backToLevel}/${nextLesson.id}` : backToLevel);
 
         const handleQuickReview = () => {
-          setShowCompletionModal(false);
+          setCompletion(null);
           setCurrentSection('content');
         };
 
         return (
           <Modal
             open
-            onOpenChange={next => { if (!next) setShowCompletionModal(false); }}
+            onOpenChange={next => { if (!next) setCompletion(null); }}
             ariaLabelledBy="lesson-complete-title"
             ariaDescribedBy="lesson-complete-summary"
             className="items-center"
@@ -158,24 +167,35 @@ export default function LessonPage() {
                 </div>
               )}
 
-              <div className="mb-5">
-                <p className="font-display text-[10px] text-info tracking-wider mb-2">
-                  PROGRESS
-                </p>
-                <p
-                  className="text-sm font-sans text-foreground"
-                  data-testid="lesson-progress-gain"
-                >
-                  {completedInLevelAfter} of {totalInLevel} lessons in {level.title}
-                </p>
-                <Meter
-                  className="mt-1.5"
-                  value={completedInLevelAfter}
-                  max={totalInLevel}
-                  tone="highlight"
-                  label="Level progress"
-                />
-              </div>
+              {completion === 'unsaved' ? (
+                <div className="mb-5">
+                  <p role="alert" className="text-sm text-foreground">
+                    We couldn’t save your progress in this browser. You can keep reading or try again.
+                  </p>
+                  <button className="ds-btn w-full mt-2 py-2.5 text-sm" onClick={saveCompletion}>
+                    Retry save
+                  </button>
+                </div>
+              ) : (
+                <div className="mb-5">
+                  <p className="font-display text-[10px] text-info tracking-wider mb-2">
+                    PROGRESS
+                  </p>
+                  <p
+                    className="text-sm font-sans text-foreground"
+                    data-testid="lesson-progress-gain"
+                  >
+                    {completedInLevelAfter} of {totalInLevel} lessons in {level.title}
+                  </p>
+                  <Meter
+                    className="mt-1.5"
+                    value={completedInLevelAfter}
+                    max={totalInLevel}
+                    tone="highlight"
+                    label="Level progress"
+                  />
+                </div>
+              )}
 
               <div className="space-y-2">
                 <button
@@ -280,14 +300,19 @@ export default function LessonPage() {
           )}
 
           <div className="p-6">
-            {readingAhead && (
+            {readingAhead && (progressUnavailable ? (
+              <div className="mb-4 text-sm">
+                <p role="status">We couldn’t read your progress. You can keep reading or try again.</p>
+                <button className="ds-btn mt-2" onClick={refreshProgress}>Retry loading progress</button>
+              </div>
+            ) : (
               <p className="mb-4 text-sm">
                 Read and practice freely. To earn course credit,{' '}
                 <Link href={`/learn/${next.level.id}/${next.lesson.id}`} className="text-info underline">
                   continue with {next.lesson.title}
                 </Link>.
               </p>
-            )}
+            ))}
             {hasQuiz ? (
               <button
                 className="ds-btn-success w-full py-4 text-lg"

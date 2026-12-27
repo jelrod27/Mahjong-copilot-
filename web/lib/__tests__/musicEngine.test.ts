@@ -583,8 +583,33 @@ describe('loop boundary', () => {
   });
   afterEach(() => {
     musicEngine.stop();
+    musicEngine.setDrive(0);
+    vi.useRealTimers();
     const ctx = FakeAudioContext.live;
     if (ctx) ctx.currentTime = 0;
+  });
+
+  it('schedules the same number of voices on every danger loop at full drive', () => {
+    vi.useFakeTimers();
+    musicEngine.setDrive(1);
+    musicEngine.play('danger');
+    const ctx = FakeAudioContext.live!;
+
+    // At full drive the 32-step motif lasts ~4.1s. Sample just before each
+    // boundary so the lookahead hasn't picked up the next opening notes.
+    const counts: number[] = [];
+    let elapsed = 0;
+    for (let pass = 0; pass < 4; pass++) {
+      const before = createdOscs.length + bufferSources.length;
+      while (elapsed < 4000 + pass * 4100) {
+        elapsed += 25;
+        ctx.currentTime = elapsed / 1000;
+        vi.advanceTimersByTime(25);
+      }
+      counts.push(createdOscs.length + bufferSources.length - before);
+    }
+    expect(counts[0]).toBeGreaterThan(0);
+    expect(counts).toEqual(Array(4).fill(counts[0]));
   });
 
   // A smoke test, and labelled as one: it drives 120 simulated seconds through

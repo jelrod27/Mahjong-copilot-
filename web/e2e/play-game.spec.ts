@@ -106,6 +106,24 @@ test.describe('Solo play', () => {
 });
 
 test.describe('Practice mode', () => {
+  test('a practice discard leaves the saved solo match untouched', async ({ page }) => {
+    await page.goto('/play/game?difficulty=hard&mode=full');
+    await expectGameBoardReady(page);
+    await expect(page.getByTestId('discard-tile-button')).toBeVisible();
+    await page.goto('/practice');
+    const soloSave = () => page.evaluate(() => localStorage.getItem('mahjong_match_in_progress'));
+    const before = await soloSave();
+    expect(JSON.parse(before!).match).toMatchObject({ difficulty: 'hard', mode: 'full' });
+
+    await page.getByRole('button', { name: /Play with Hints/i }).click();
+    const tiles = page.getByTestId('human-hand-tile');
+    await expect(tiles).toHaveCount(14);
+    await tiles.first().click();
+    await page.getByTestId('discard-tile-button').click();
+    await expect(tiles).toHaveCount(13);
+    expect(await soloSave()).toBe(before);
+  });
+
   test('menu card opens in-game HUD', async ({ page }) => {
     await page.goto('/practice');
     // Redesigned practice menu: "Play with Hints" is a mode card (button),
@@ -114,6 +132,8 @@ test.describe('Practice mode', () => {
     await expect(playWithHints).toBeVisible();
     await playWithHints.click();
     await expectGameBoardReady(page);
+    await expect(page.getByTestId('human-hand-tile')).toHaveCount(14);
+    expect(await page.evaluate(() => localStorage.getItem('mahjong_match_in_progress'))).toBeNull();
   });
 });
 

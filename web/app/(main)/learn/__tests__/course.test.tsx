@@ -50,6 +50,86 @@ describe('public course navigation', () => {
   });
 });
 
+describe('set builder lessons', () => {
+  function openHandLesson() {
+    const lessons = AllLevels.flatMap(level => level.lessons.map(lesson => lesson.id));
+    localStorage.setItem(storageKey, JSON.stringify(lessons.slice(0, lessons.indexOf('3-7'))));
+    params = { levelId: '3', lessonId: '3-7' };
+    render(<LessonClient />);
+    return userEvent.setup();
+  }
+
+  it.each(['2-6', '3-7'])('lets learners select four separate East Winds in %s', async lessonId => {
+    params = { levelId: lessonId[0], lessonId };
+    render(<LessonClient />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /try set builder/i }));
+
+    const east = screen.getAllByRole('button', { name: '東' });
+    expect(east).toHaveLength(4);
+    await user.click(east[0]);
+    for (const [index, name] of ['Pair', 'Pung', 'Kong'].entries()) {
+      await user.click(east[index + 1]);
+      expect(screen.getByText(new RegExp(`Selected \\(${index + 2}/`))).toBeVisible();
+      if (lessonId === '2-6') {
+        await user.click(screen.getByText('Check Set'));
+        expect(screen.getByText(`✓ Valid ${name}!`)).toBeVisible();
+      }
+    }
+  });
+
+  it('prevents skipping the hand exercise from the 3-7 reading page', () => {
+    openHandLesson();
+    expect(screen.queryByRole('button', { name: /complete lesson/i })).toBeNull();
+  });
+
+  it('rejects seven honor pairs when 3-7 asks for four sets and a pair', async () => {
+    const user = openHandLesson();
+    await user.click(screen.getByRole('button', { name: /try set builder/i }));
+    for (const honor of ['東', '南', '西', '北', '中', '發', '白']) {
+      const [first, second] = screen.getAllByRole('button', { name: honor });
+      await user.click(first);
+      await user.click(second);
+    }
+    await user.click(screen.getByText('Check Hand'));
+    expect(screen.queryByText('Complete Lesson')).toBeNull();
+  });
+
+  it('requires four sets and a pair in 3-7, even after checking a valid chow', async () => {
+    const user = openHandLesson();
+    await user.click(screen.getByRole('button', { name: /try set builder/i }));
+    for (const rank of ['1', '2', '3']) {
+      await user.click(screen.getAllByRole('button', { name: rank })[0]);
+    }
+    await user.click(screen.getByRole('button', { name: /^Check/ }));
+    expect(screen.queryByText('Complete Lesson')).toBeNull();
+
+    for (const wind of ['東', '南', '西']) {
+      const copies = screen.getAllByRole('button', { name: wind });
+      for (const tile of copies.slice(0, 3)) await user.click(tile);
+    }
+    const [north, secondNorth] = screen.getAllByRole('button', { name: '北' });
+    const [red] = screen.getAllByRole('button', { name: '中' });
+    await user.click(north);
+    await user.click(red);
+    expect(screen.getByText('Selected (14/14)')).toBeVisible();
+    await user.click(screen.getByText('Check Hand'));
+    expect(screen.queryByText('Complete Lesson')).toBeNull();
+
+    await user.click(red);
+    await user.click(secondNorth);
+    await user.click(screen.getByText('Check Hand'));
+    expect(screen.getByText('Complete Lesson')).toBeVisible();
+
+    await user.click(north);
+    expect(screen.queryByText('Complete Lesson')).toBeNull();
+    await user.click(north);
+    await user.click(screen.getByText('Check Hand'));
+    await user.click(screen.getByRole('button', { name: 'Complete Lesson' }));
+    expect(screen.getByText('Lesson Complete!')).toBeVisible();
+  });
+});
+
 describe('course credit', () => {
   it('updates lesson eligibility when another tab completes or clears prerequisites', () => {
     params = { levelId: '2', lessonId: '2-1' };

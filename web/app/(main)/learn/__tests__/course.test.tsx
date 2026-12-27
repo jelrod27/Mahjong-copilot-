@@ -130,6 +130,51 @@ describe('set builder lessons', () => {
 });
 
 describe('course credit', () => {
+  it('does not overwrite prior credit if the browser blocks reading progress', async () => {
+    const prior = JSON.stringify(['1-1', '1-2']);
+    localStorage.setItem(storageKey, prior);
+    params = { levelId: '1', lessonId: '1-1' };
+    const read = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    try {
+      render(<LessonClient />);
+      await userEvent.click(screen.getByRole('button', { name: /complete lesson/i }));
+      expect(screen.getByRole('alert')).toHaveTextContent(/couldn.t save/i);
+    } finally {
+      read.mockRestore();
+    }
+    expect(localStorage.getItem(storageKey)).toBe(prior);
+  });
+
+  it('shows unsaved completion and lets the learner retry without losing previous credit', async () => {
+    const completed = AllLevels[0].lessons.map(lesson => lesson.id);
+    localStorage.setItem(storageKey, JSON.stringify(completed));
+    params = { levelId: '2', lessonId: '2-1' };
+    const user = userEvent.setup();
+    const { unmount } = render(<LessonClient />);
+    const write = vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('Full', 'QuotaExceededError');
+    });
+    try {
+      await user.click(screen.getByRole('button', { name: /complete lesson/i }));
+    } finally {
+      write.mockRestore();
+    }
+
+    expect(screen.getByRole('dialog', { name: /lesson complete/i })).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(/couldn.t save/i);
+    expect(screen.queryByTestId('lesson-progress-gain')).toBeNull();
+    expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(completed);
+
+    await user.click(screen.getByRole('button', { name: /retry save/i }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('lesson-progress-gain')).toHaveTextContent(/^1 of /);
+    unmount();
+    render(<LevelClient />);
+    expect(screen.getByText(/^1\/\d+ lessons$/)).toBeVisible();
+  });
+
   it('updates lesson eligibility when another tab completes or clears prerequisites', () => {
     params = { levelId: '2', lessonId: '2-1' };
     render(<LessonClient />);

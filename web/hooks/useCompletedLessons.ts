@@ -42,13 +42,19 @@ export default function useCompletedLessons() {
   const completedLessons = useMemo(() => parseLessons(stored), [stored]);
 
   const markComplete = useCallback((lessonId: string) => {
-    const current = parseLessons(snapshot());
-    if (current.includes(lessonId)) return;
-    localStorage.setItem(
-      COMPLETED_LESSONS_KEY,
-      JSON.stringify([...current, lessonId]),
-    );
+    try {
+      // A failed read must never turn into a write over existing credit.
+      const current = parseLessons(localStorage.getItem(COMPLETED_LESSONS_KEY));
+      if (current.includes(lessonId)) return true;
+      localStorage.setItem(
+        COMPLETED_LESSONS_KEY,
+        JSON.stringify([...current, lessonId]),
+      );
+    } catch {
+      return false;
+    }
     window.dispatchEvent(new Event(LESSONS_CHANGED));
+    return true;
   }, []);
 
   return { completedLessons, markComplete };

@@ -1213,6 +1213,26 @@ describe('Earthly Hand survives claim resolution', () => {
     turnTimeLimit: 20,
   };
 
+  it('opens a win claim on the dealer’s first discard for a hand otherwise below 3 faan', () => {
+    const state = initializeGame({ ...defaultOptions, seed: 'test-earthly', minFaan: 3 });
+    const north = windTile(WindTile.NORTH, 1);
+    state.players[1].hand = [
+      dot(1), dot(2), dot(3), dot(4), dot(5), dot(6),
+      bam(1, 2), bam(2), bam(3), char(7, 2), char(8, 3), char(9), windTile(WindTile.NORTH, 2),
+    ];
+    state.players[1].flowers = [flowerTile('Plum', 1)];
+
+    const drawn = applyAction(state, 'human-1', { type: 'DRAW' })!;
+    const discarded = applyAction(drawn, 'human-1', { type: 'DISCARD', tile: north })!;
+    expect(discarded.claimablePlayers).toEqual(['ai_1']);
+
+    const finished = applyAction(discarded, 'ai_1', {
+      type: 'CLAIM', claimType: 'win', tilesFromHand: [],
+    })!;
+    expect(finished.winnerId).toBe('ai_1');
+    expect(buildWinScoringContext(finished)?.isEarthly).toBe(true);
+  });
+
   it('still scores as Earthly after the claimed tile leaves the pool', () => {
     const finished = applyAction(claimState, 'ai_2', {
       type: 'CLAIM', claimType: 'win', tilesFromHand: [],

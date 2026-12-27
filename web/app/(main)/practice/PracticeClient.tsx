@@ -220,7 +220,7 @@ function PracticeGame({
   onToggleHints: () => void;
   onBack: () => void;
 }) {
-  const controller = useGameController('easy');
+  const controller = useGameController('easy', 'quick', true, true, undefined, 'off', 'practice');
 
   if (!controller.game) {
     return (

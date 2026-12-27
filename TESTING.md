@@ -1,4 +1,6 @@
-# Mahjong Learning App - Testing Guide
+# 16-Bit Mahjong — React Native testing guide
+
+This guide covers the original mobile app. See [Testing](README.md#testing) for the current web app.
 
 ## Prerequisites
 
@@ -31,8 +33,8 @@ xcode-select --version
 
 ```bash
 # Clone the repo
-git clone https://github.com/deephouse23/Mahjong-copilot-.git
-cd Mahjong-copilot-
+git clone https://github.com/jelrod27/16bitmahjong.git
+cd 16bitmahjong
 
 # Install dependencies
 npm install

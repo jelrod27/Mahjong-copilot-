@@ -31,7 +31,7 @@ is not a composition problem; it is a synthesis problem, and it cannot be fixed
 by rewriting patterns.
 
 There is a second, deeper problem: **the audio and the visuals are telling
-different stories.** The product is named "16 Bit Mahjong", which pushed the
+different stories.** The product is named "16-Bit Mahjong", which pushed the
 audio toward chiptune. But the actual visual design is a warm Hong Kong parlour
 — Noto Serif SC display type, jade and gold, felt tables, hand-drawn NPC
 portraits. Chiptune fights that. Every additional hour spent polishing the
@@ -173,7 +173,7 @@ decisions at the top of this section.**
 
 ## Commands you will need
 
-From `/Users/justinelrod/Projects/Mahjong-copilot-/web`:
+From `web/`:
 
 | Purpose   | Command                                | Expected |
 |-----------|----------------------------------------|----------|

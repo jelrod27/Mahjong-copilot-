@@ -144,8 +144,7 @@ need to be this small — Step 3 raises the floor.
 
 ## Commands you will need
 
-All from `/Users/justinelrod/Projects/Mahjong-copilot-/web` (or the `web/`
-subdirectory of your worktree).
+Run all commands from `web/` in your worktree.
 
 | Purpose   | Command                                     | Expected |
 |-----------|---------------------------------------------|----------|

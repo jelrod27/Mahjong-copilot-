@@ -1,15 +1,15 @@
-# 16 Bit Mahjong Visual Overhaul PRD
+# 16-Bit Mahjong Visual Overhaul PRD
 
 **Date:** 2026-05-08
 **Status:** Draft PRD — implementation partially in flight (PRs #63–#65)
 **Owner:** Justin Elrod
-**Companion to:** `prd-mahjong-copilot-dx-ui-player-experience.md`
+**Companion to:** `prd-16bitmahjong-dx-ui-player-experience.md`
 
 ---
 
 ## 1. Executive Summary
 
-The player-experience PRD made the game *legible* — beginners can now read the board, follow the rules, and progress through learning content. This PRD makes the game *feel*. It scopes the visual identity decisions, art-asset pipeline, NPC character system, animation depth, and rollout plan that take 16 Bit Mahjong from "competent learning tool with retro polish" to "a game players want to look at."
+The player-experience PRD made the game *legible* — beginners can now read the board, follow the rules, and progress through learning content. This PRD makes the game *feel*. It scopes the visual identity decisions, art-asset pipeline, NPC character system, animation depth, and rollout plan that take 16-Bit Mahjong from "competent learning tool with retro polish" to "a game players want to look at."
 
 Four PRs have already shipped pieces of this work without a PRD: #63 (NPC system + felt table), #64 (animations), #65 (cosmetic palettes/felts/rosters + portrait art-swap mechanism — open). They built the *system*. The remaining work is mostly content and asset decisions — the kind of choices a PRD is for.
 

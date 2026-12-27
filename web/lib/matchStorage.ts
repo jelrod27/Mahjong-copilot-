@@ -65,7 +65,12 @@ function persistMigration(migrated: Record<string, unknown>, slot: MatchSaveSlot
 }
 
 function isBrowser(): boolean {
-  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+  try {
+    return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
+  } catch {
+    // Some browsers throw SecurityError on the storage getter itself.
+    return false;
+  }
 }
 
 export function hasSavedGame(): boolean {

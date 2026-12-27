@@ -6,6 +6,7 @@ import { newRoom, updateRoom } from '@/online/room';
 import type { RoomView } from '@/online/protocol';
 import { calendarLink } from '@/components/community/CalendarInvite';
 import RoomEntry from '../RoomEntry';
+import Room from '../Room';
 import OnlineHand from '../OnlineHand';
 import { readRooms, rememberSeat, roomTicket } from '../roomStorage';
 
@@ -209,4 +210,21 @@ it('uses the same canonical zone in the definition and the meeting for a time zo
   expect(invite).toContain('TZID:Asia/Kolkata\r\n');
   expect(invite).toContain('DTSTART;TZID=Asia/Kolkata:20270310T193000');
   expect(invite).toContain('TZOFFSETTO:+0530');
+});
+
+it('stops announcing reconnects while paused and refreshes before enabling room actions', async () => {
+  vi.useFakeTimers();
+  const { room } = fixture();
+  fetchMock.mockImplementation(async () => Response.json({ ...room, phase: 'finished' }));
+  render(<Provider store={store}><Room code={code} token={room.token} initialFavorite={false} onExpired={vi.fn()} /></Provider>);
+  await act(async () => { await vi.advanceTimersByTimeAsync(117_000); });
+  fetchMock.mockRejectedValueOnce(new Error('Offline'));
+  await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+  expect(screen.getByRole('alert')).toHaveTextContent('Reconnecting');
+  await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText(/Rematch/)).toBeDisabled();
+  await act(async () => { fireEvent.click(screen.getByText('Resume updates')); });
+  expect(JSON.parse(fetchMock.mock.lastCall![1].body).op).toBe('poll');
+  expect(screen.getByText(/Rematch/)).toBeEnabled();
 });

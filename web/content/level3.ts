@@ -249,7 +249,7 @@ export const Level3: Level = {
       content: [
         "Time to practice building complete winning hands!",
         "",
-        "Remember the formula: 4 SETS + 1 PAIR",
+        "Select 14 tiles for four chows or pungs and one pair. Tap 'Check Hand' to check the shape.",
         "",
         "Try building:",
         "• An All Pungs hand",
@@ -261,28 +261,9 @@ export const Level3: Level = {
         "• Start by picking your pair (2 identical tiles)",
         "• Then build 4 sets around it",
         "• Remember: Chows only work with suit tiles",
-        "• Honors can only be Pungs/Kongs"
+        "• Use honors for pungs or your pair. Leave kongs out of this 14-tile exercise."
       ],
-      interactiveType: 'set-builder',
-      interactiveData: {
-        availableTileIds: [
-          // Full set for hand building
-          "dot-1", "dot-2", "dot-3", "dot-4", "dot-5", "dot-6", "dot-7", "dot-8", "dot-9",
-          "dot-1", "dot-2", "dot-3", "dot-4", "dot-5", "dot-6", "dot-7", "dot-8", "dot-9",
-          "bamboo-1", "bamboo-2", "bamboo-3", "bamboo-4", "bamboo-5", "bamboo-6", "bamboo-7", "bamboo-8", "bamboo-9",
-          "bamboo-1", "bamboo-2", "bamboo-3", "bamboo-4", "bamboo-5", "bamboo-6", "bamboo-7", "bamboo-8", "bamboo-9",
-          "character-1", "character-2", "character-3", "character-4", "character-5", "character-6", "character-7", "character-8", "character-9",
-          "character-1", "character-2", "character-3", "character-4", "character-5", "character-6", "character-7", "character-8", "character-9",
-          // Multiple copies of honors
-          "wind-east", "wind-east", "wind-east", "wind-east",
-          "wind-south", "wind-south", "wind-south", "wind-south",
-          "wind-west", "wind-west", "wind-west", "wind-west",
-          "wind-north", "wind-north", "wind-north", "wind-north",
-          "dragon-red", "dragon-red", "dragon-red", "dragon-red",
-          "dragon-green", "dragon-green", "dragon-green", "dragon-green",
-          "dragon-white", "dragon-white", "dragon-white", "dragon-white",
-        ]
-      }
+      interactiveType: 'hand-builder'
     },
 
     // LESSON 8: Summary

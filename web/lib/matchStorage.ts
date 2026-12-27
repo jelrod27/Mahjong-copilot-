@@ -77,7 +77,7 @@ export function saveGame(match: MatchState | null, game: GameState | null, slot:
   if (!isBrowser()) return;
   try {
     const payload: SavedGame = {
-      match,
+      match: match?.phase === 'playing' && game ? { ...match, currentHand: game } : match,
       game,
       savedAt: new Date().toISOString(),
       version: SAVE_VERSION,
@@ -88,40 +88,9 @@ export function saveGame(match: MatchState | null, game: GameState | null, slot:
   }
 }
 
-/**
- * Read the stored save. `persist` writes a migrated payload back, which only the
- * resume path wants — a screen merely asking whether a save exists should not pay
- * for a full serialise and write.
- */
-function readSavedGame(persist: boolean, slot: MatchSaveSlot): SavedGame | null {
-  if (!isBrowser()) return null;
+function decodeSave(migrated: Record<string, unknown>): SavedGame | null {
+  if (!validateSavedGamePayload(migrated).ok) return null;
   try {
-    const raw = localStorage.getItem(keyFor(slot));
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-
-    // Gate the version as stored — an unrecognised version never reaches the
-    // migrator, and the shape rules below are only ever applied to a payload the
-    // migrator has brought up to the current format.
-    if (!isObject(parsed) || !isSupportedSaveVersion(parsed)) {
-      clearSavedGame(slot);
-      return null;
-    }
-
-    const migrated = migrateSavedPayload(parsed);
-    if (!migrated) {
-      clearSavedGame(slot);
-      return null;
-    }
-
-    const validation = validateSavedGamePayload(migrated);
-    if (!validation.ok) {
-      clearSavedGame(slot);
-      return null;
-    }
-
-    if (persist && migrated !== parsed) persistMigration(migrated, slot);
-
     const rawMatch = migrated['match'];
     const rawGame = migrated['game'];
     const match = rawMatch ? matchStateFromJson(rawMatch as Record<string, any>) : null;
@@ -139,6 +108,67 @@ function readSavedGame(persist: boolean, slot: MatchSaveSlot): SavedGame | null 
       version: SAVE_VERSION,
       presentationLog: readPresentationLog(migrated),
     };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Read the stored save. `persist` writes a migrated payload back, which only the
+ * resume path wants — a screen merely asking whether a save exists should not pay
+ * for a full serialise and write.
+ */
+function readSavedGame(persist: boolean, slot: MatchSaveSlot): SavedGame | null {
+  if (!isBrowser()) return null;
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(keyFor(slot));
+  } catch {
+    // A blocked read says nothing about the saved match's integrity.
+    return null;
+  }
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+
+    // Gate the version as stored — an unrecognised version never reaches the
+    // migrator, and the shape rules below are only ever applied to a payload the
+    // migrator has brought up to the current format.
+    if (!isObject(parsed) || !isSupportedSaveVersion(parsed)) {
+      clearSavedGame(slot);
+      return null;
+    }
+
+    const migrated = migrateSavedPayload(parsed);
+    if (!migrated) {
+      clearSavedGame(slot);
+      return null;
+    }
+
+    const saved = decodeSave(migrated);
+    if (saved) {
+      if (persist && migrated !== parsed) persistMigration(migrated, slot);
+      return saved;
+    }
+
+    // Earlier writers could leave the opening deal in currentHand. Prefer
+    // the live game and fall back to that older snapshot only if necessary.
+    const match = migrated.match;
+    if (isObject(match) && (match.phase === 'playing' || match.phase === 'betweenHands')) {
+      const candidates = [migrated.game, match.currentHand].filter(isObject);
+      // A lost recap must not cost the player the already-settled match.
+      const betweenHands = match.phase === 'betweenHands';
+      for (const game of betweenHands ? [...candidates, null] : candidates) {
+        const repaired = { ...migrated, game, match: { ...match, currentHand: betweenHands ? null : game } };
+        const restored = decodeSave(repaired);
+        if (restored) {
+          if (persist) persistMigration(repaired, slot);
+          return restored;
+        }
+      }
+    }
+    clearSavedGame(slot);
+    return null;
   } catch {
     clearSavedGame(slot);
     return null;

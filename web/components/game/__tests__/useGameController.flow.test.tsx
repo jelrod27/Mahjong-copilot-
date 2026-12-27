@@ -301,6 +301,21 @@ describe('saved-game resume', () => {
     expect(initializeMatchMock).toHaveBeenCalledTimes(1);
   });
 
+  it.each([HUMAN_ID, 'unknown'])('deals for the local player after a missing recap (saved ID %s)', humanPlayerId => {
+    const { match } = seedLocalStorage({
+      phase: 'betweenHands', currentHand: null, handNumber: 2, totalHandsPlayed: 1, humanPlayerId,
+      playerScores: [620, 460, 460, 460],
+    });
+    const nextHand = makeGame({ id: 'next-hand' });
+    startNextHandMock.mockImplementationOnce(saved => ({ ...saved, phase: 'playing', currentHand: nextHand }));
+
+    const { result } = renderHook(() => useGameController('easy', 'quick'));
+    expect(startNextHandMock).toHaveBeenCalledWith({ ...match, humanPlayerId: HUMAN_ID });
+    expect(result.current.game?.id).toBe('next-hand');
+    expect(result.current.match?.playerScores).toEqual([620, 460, 460, 460]);
+    expect(advanceMatchMock).not.toHaveBeenCalled();
+  });
+
   it('restores the latest hand score and payments from a Parlour save', () => {
     const game = makeGame({ phase: GamePhase.FINISHED });
     const scoringResult = {

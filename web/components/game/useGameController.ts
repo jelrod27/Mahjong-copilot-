@@ -307,11 +307,16 @@ export default function useGameController(
     initialized.current = true;
     const saved = readActiveSave();
     if (saved) {
+      // Scores are already settled between hands. If the recap is missing,
+      // continue the match instead of waiting forever for a board to render.
+      const resumed = saved.match.phase === 'betweenHands' && !saved.game
+        ? startNextHand({ ...saved.match, humanPlayerId: HUMAN_ID })
+        : saved.match;
       // Restores a match from localStorage on mount. The saved blob is not
       // reachable during render and this deliberately runs once.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setMatch(saved.match);
-      setGame(saved.game ?? saved.match.currentHand ?? null);
+      setMatch(resumed);
+      setGame(saved.game ?? resumed.currentHand);
       setDifficulty(saved.match.difficulty);
     } else {
       startNewGame(initialDifficulty, initialMode);

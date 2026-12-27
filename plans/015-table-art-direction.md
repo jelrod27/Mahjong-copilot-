@@ -135,7 +135,7 @@ tile: { bg: "#FFF8E1", border: "#8B7355" },
 
 ## Commands you will need
 
-From `/Users/justinelrod/Projects/Mahjong-copilot-/web`:
+From `web/`:
 
 | Purpose   | Command                                     | Expected |
 |-----------|---------------------------------------------|----------|

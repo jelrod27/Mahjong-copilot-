@@ -1,9 +1,9 @@
-# 16 Bit Mahjong DX, UI, and Player Experience PRD
+# 16-Bit Mahjong DX, UI, and Player Experience PRD
 
 **Date:** 2026-04-30  
 **Status:** ✅ **CLOSED** — all P0/P1/P2 items shipped (closed 2026-05-08)  
 **Owner:** Justin Elrod  
-**Product:** 16 Bit Mahjong / Mahjong Copilot  
+**Product:** 16-Bit Mahjong
 **Primary codebase:** `web/` — Next.js 14, React 18, TypeScript, Redux Toolkit, Tailwind CSS  
 **Variant focus:** Hong Kong Mahjong first  
 
@@ -46,7 +46,7 @@ Every numbered requirement in this PRD is shipped on `main`. Closure map:
 
 ## 1. Executive Summary
 
-16 Bit Mahjong already has the hard part: a real game engine, working Hong Kong Mahjong gameplay, AI opponents, learning screens, practice flows, and reference material. The next product push should make the app feel less like a Mahjong implementation with educational pages bolted on, and more like a true beginner-friendly Mahjong tutor.
+16-Bit Mahjong already has the hard part: a real game engine, working Hong Kong Mahjong gameplay, AI opponents, learning screens, practice flows, and reference material. The next product push should make the app feel less like a Mahjong implementation with educational pages bolted on, and more like a true beginner-friendly Mahjong tutor.
 
 The core problem is not engine depth. The core problem is comprehension. A new player can reach the game board, select tiles, discard, claim, and browse reference material, but the UI too often assumes the player already understands Mahjong vocabulary and decision logic.
 

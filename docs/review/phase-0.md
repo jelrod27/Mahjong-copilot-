@@ -7,8 +7,8 @@ plus hands-on play of every route in a live dev server.
 ## The one-paragraph verdict
 
 This is a competent, honest mahjong app with a real engine, real tests, and a
-genuinely good in-game coaching layer wearing the name "16 Bit Mahjong" without
-earning the "16 Bit" part. The play loop teaches well; everything around the play
+genuinely good in-game coaching layer wearing the name "16-Bit Mahjong" without
+earning the "16-Bit" part. The play loop teaches well; everything around the play
 loop is courseware. There is no music, no world, no rival, no tomorrow. A player
 who finishes Lesson 1 is handed Lesson 2's wall of text and 46 more after it.
 The bones are strong. The soul is missing.
@@ -124,7 +124,7 @@ Two disconnected halves:
 The warm parlor look (deep green felt, gold serif display, vignette, tile
 palettes, table felts) is coherent and calm, and the semantic token system in
 `tailwind.config.ts`/`globals.css` is disciplined. But the game is called
-**16 Bit** Mahjong and has effectively zero 16-bit identity: no pixel art, no
+**16-Bit** Mahjong and has effectively zero 16-bit identity: no pixel art, no
 dithering, no chunky UI, no scanlines, no sprite-like motion. Tiles are clean
 CSS divs with CJK glyphs (readable, but flat). The six NPC portraits are one
 procedural SVG face with six hairstyles — at a glance, the same person. The

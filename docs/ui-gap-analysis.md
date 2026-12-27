@@ -1,4 +1,4 @@
-# UI Gap Analysis: Mahjong Copilot vs Mahjong Soul
+# UI Gap Analysis: 16-Bit Mahjong vs Mahjong Soul
 
 > **Task**: ui_plan_001 — Research-only audit of current visual design vs Mahjong Soul reference.  
 > **Date**: 2026-05-06  
@@ -10,7 +10,7 @@
 
 ### 1.1 Color Palette
 
-| Element | Mahjong Copilot (Current) | Mahjong Soul (Reference) |
+| Element | 16-Bit Mahjong (Current) | Mahjong Soul (Reference) |
 |---------|---------------------------|--------------------------|
 | **Primary BG** | `#110e1a` deep purple-black | Rich dark green felt `~#1a4a2a` → `~#0d2b18` gradient |
 | **Secondary BG** | `#1c1829` dark purple | Warm dark wood brown `~#3a2a1a` or soft cream/ivory `~#FAF0E0` |
@@ -31,7 +31,7 @@
 
 ### 1.2 Typography
 
-| Element | Mahjong Copilot | Mahjong Soul |
+| Element | 16-Bit Mahjong | Mahjong Soul |
 |---------|----------------|--------------|
 | **Display/Heading** | `Press Start 2P` (pixel font, variable `--font-pixel`) | Elegant serif or Chinese calligraphic font; e.g., a brush-style font like `"Noto Serif SC"` or proprietary calligraphy |
 | **UI/Body** | `Chakra Petch` (variable `--font-retro`) — angular, tech-inspired | Clean sans-serif body (system-like) with soft weights — `"Noto Sans SC"` or `"Hiragino Sans"` |
@@ -42,7 +42,7 @@
 
 ### 1.3 Imagery & Art Style
 
-| Aspect | Mahjong Copilot | Mahjong Soul |
+| Aspect | 16-Bit Mahjong | Mahjong Soul |
 |--------|----------------|--------------|
 | **Overall style** | Neon-retro/16-bit arcade | Anime-influenced with traditional Chinese/Japanese art motifs |
 | **Character art** | None — just names like "East Bot," "South Bot" | 114+ fully voice-acted anime characters with portraits, emotes, skins, and Live2D |
@@ -52,7 +52,7 @@
 
 ### 1.4 Animation & VFX
 
-| Aspect | Mahjong Copilot | Mahjong Soul |
+| Aspect | 16-Bit Mahjong | Mahjong Soul |
 |--------|----------------|--------------|
 | **Tile draw** | `tile-draw` — 0.3s translateY(-12px) fade-in (simple CSS transition) | Smooth 3D rotation animation; tile slides in from wall with perspective transform |
 | **Tile discard** | `tile-discard` — 0.25s scale bounce (simple CSS) | Tile slides to discard area with 3D flip and landing bounce |
@@ -65,7 +65,7 @@
 
 ### 1.5 Atmosphere & Mood
 
-| Aspect | Mahjong Copilot | Mahjong Soul |
+| Aspect | 16-Bit Mahjong | Mahjong Soul |
 |--------|----------------|--------------|
 | **Mood** | Dark arcade cabinet, cyberpunk-meets-retro gaming | Warm, inviting mahjong parlor; mix of traditional elegance and anime charm |
 | **Sound design** | Basic `tilePlace` sound via soundManager | Rich sound palette: tile clacks, bamboo wind chimes, character voice lines, ambient music loops |
@@ -242,7 +242,7 @@ Even without the gacha model, we should consider:
 
 12. **Sound palette expansion** — Add richer tile sounds: different clacks for draw/discard/claim, a gentle chime for tenpai, a celebratory sound for winning.
 
-13. **Home page redesign** — Replace `16 BIT MAHJONG` pixel heading with an elegant heading using calligraphic fonts. Add decorative line art or SVG mahjong illustrations.
+13. **Home page redesign** — Replace `16-BIT MAHJONG` pixel heading with an elegant heading using calligraphic fonts. Add decorative line art or SVG mahjong illustrations.
 
 ### 5.3 High-Impact, Higher-Effort Changes
 

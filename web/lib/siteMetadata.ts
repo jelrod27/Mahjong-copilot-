@@ -7,6 +7,7 @@ import { shareImage } from './shareCards';
 export const SITE_URL = 'https://16bitmahjong.co';
 
 export const SITE_NAME = '16-Bit Mahjong';
+export const REPO_URL = 'https://github.com/jelrod27/16bitmahjong';
 
 /** Appended by Next via the root layout's title.template. */
 export const TITLE_SUFFIX = ` — ${SITE_NAME}`;

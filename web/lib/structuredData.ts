@@ -1,6 +1,6 @@
 import { AllLevels } from '@/content';
 import type { Level, Lesson } from '@/content/level1';
-import { SITE_NAME, SITE_URL } from './siteMetadata';
+import { REPO_URL, SITE_NAME, SITE_URL } from './siteMetadata';
 
 /**
  * JSON-LD builders.
@@ -37,7 +37,7 @@ export function organizationJsonLd() {
     '@id': ORGANIZATION_ID,
     name: SITE_NAME,
     logo: url('/apple-icon.png'),
-    sameAs: ['https://github.com/jelrod27/Mahjong-copilot-'],
+    sameAs: [REPO_URL],
     url: SITE_URL,
   };
 }

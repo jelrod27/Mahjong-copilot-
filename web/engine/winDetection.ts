@@ -96,7 +96,19 @@ export function canPlayerWin(hand: Tile[], melds: MeldInfo[]): boolean {
     [...melds],
     results,
   );
-  return results.length > 0;
+  return results.length > 0 && !hasTileCopies(allTiles, 5);
+}
+
+/** Count physical copies of a face, including the fourth tile of each kong. */
+function hasTileCopies(tiles: Tile[], minimum: number): boolean {
+  const copies = new Map<string, number>();
+  for (const tile of tiles) {
+    const key = tileKey(tile);
+    const count = (copies.get(key) ?? 0) + 1;
+    if (count >= minimum) return true;
+    copies.set(key, count);
+  }
+  return false;
 }
 
 /**
@@ -420,7 +432,18 @@ export function calculateShanten(hand: Tile[], melds: MeldInfo[] = []): number {
     best = Math.min(best, sevenPairsShanten_calc(tiles));
   }
 
-  return Math.max(best, 0);
+  if (best > 0) return best;
+
+  // After a discard, the exact check above has already ruled out every wait.
+  if (tiles.length === setsNeeded * 3 + 1) return 1;
+
+  // Before a discard, check the estimate only when a fifth copy could be
+  // masking a dead wait. An unrelated kong can still leave a valid wait.
+  if (tiles.length === setsNeeded * 3 + 2 && hasTileCopies([...tiles, ...melds.flatMap(m => m.tiles)], 4)) {
+    const canKeepWait = tiles.some(discard => isTenpai(tiles.filter(t => t.id !== discard.id), melds));
+    return canKeepWait ? 0 : 1;
+  }
+  return 0;
 }
 
 function thirteenOrphansShanten(tiles: Tile[]): number {

@@ -396,14 +396,6 @@ function handleDiscard(state: GameState, playerIndex: number, tile: Tile): GameS
     timestamp: new Date(),
   };
 
-  // Check if any other player can claim
-  const claims = getAllClaims(state, playerIndex, tile, newPlayers);
-
-  // Only players who actually hold a legal claim are prompted, and only they
-  // are waited for. Players with nothing to claim never enter the window.
-  // See docs/adr/0003-simultaneous-claim-window.md.
-  const claimableIds = claims.map(c => c.playerId);
-
   const newState: GameState = {
     ...state,
     players: newPlayers,
@@ -413,9 +405,7 @@ function handleDiscard(state: GameState, playerIndex: number, tile: Tile): GameS
     lastDiscardedBy: player.id,
     lastAction: PlayerAction.DISCARD,
     turnHistory: [...state.turnHistory, turn],
-    turnPhase: claims.length > 0 ? 'claim' : 'draw',
     pendingClaims: [],
-    claimablePlayers: claimableIds,
     passedPlayers: [],
     currentPlayerIndex: (playerIndex + 1) % state.players.length,
     // The kong-replacement window closes once the player discards
@@ -423,7 +413,16 @@ function handleDiscard(state: GameState, playerIndex: number, tile: Tile): GameS
     turnStartedAt: new Date(),
   };
 
-  return newState;
+  // Earthly Hand eligibility depends on who just discarded and the updated
+  // discard count. Prompt only seats with legal claims (ADR 0003).
+  const claimablePlayers = newPlayers
+    .filter((_, index) => getLegalClaims(newState, index).length > 0)
+    .map(p => p.id);
+  return {
+    ...newState,
+    turnPhase: claimablePlayers.length > 0 ? 'claim' : 'draw',
+    claimablePlayers,
+  };
 }
 
 function handleSelfDrawnWin(state: GameState, playerIndex: number): GameState | null {
@@ -1052,35 +1051,6 @@ export function buildWinScoringContext(state: GameState): ScoringContext | null 
 // ============================================
 // Helpers
 // ============================================
-
-function getAllClaims(
-  state: GameState,
-  discarderIndex: number,
-  discardedTile: Tile,
-  players: Player[],
-): { playerId: string; claims: ReturnType<typeof getAvailableClaims> }[] {
-  const results: { playerId: string; claims: ReturnType<typeof getAvailableClaims> }[] = [];
-
-  for (let i = 0; i < players.length; i++) {
-    if (i === discarderIndex) continue;
-    const claims = getAvailableClaims(discardedTile, players[i], i, discarderIndex, players.length)
-      .filter(c => {
-        // Win claims below the table's minimum faan are not legal claims —
-        // don't open a claim window for them.
-        if (c.claimType !== 'win') return true;
-        const ctx = buildScoringContext(state, players[i], discardedTile, {
-          isSelfDrawn: false,
-          discarderIndex,
-        });
-        return meetsMinFaan(players[i].hand, players[i].melds, ctx);
-      });
-    if (claims.length > 0) {
-      results.push({ playerId: players[i].id, claims });
-    }
-  }
-
-  return results;
-}
 
 function handleFlowers(state: GameState, playerIndex: number): GameState {
   const player = state.players[playerIndex];

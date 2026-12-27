@@ -8,11 +8,7 @@ export interface Lesson {
   content: string[];
   tiles?: string[]; // tile IDs to display
   quiz?: QuizQuestion[];
-  interactiveType?: 'set-builder' | 'tile-recognition' | null;
-  interactiveData?: {
-    targetSetType?: 'pung' | 'chow' | 'kong' | 'pair';
-    availableTileIds?: string[];
-  };
+  interactiveType?: 'set-builder' | 'hand-builder' | 'tile-recognition' | null;
   /** 2-3 short bullets surfaced in the post-lesson completion modal. */
   keyTakeaways?: string[];
   /** Lesson id of the next recommended lesson. Surfaced in the completion modal. */

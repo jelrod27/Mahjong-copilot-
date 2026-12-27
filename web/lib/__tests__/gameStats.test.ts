@@ -70,6 +70,31 @@ describe('gameStats', () => {
     expect(stats.byMode.quick.won).toBe(1);
   });
 
+  it('keeps an unsaved win out of fresh stats after storage access is restored', () => {
+    const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')!;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() { throw new DOMException('Storage blocked', 'SecurityError'); },
+    });
+    try {
+      const result = recordMatchResult({
+        mode: 'quick', difficulty: 'easy', humanPlacement: 1, totalHandsPlayed: 4,
+        bestFanThisMatch: 2, bestHandNameThisMatch: 'All Chows',
+      });
+      expect(result.gamesWon).toBe(1);
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', storage);
+    }
+
+    expect(loadStats()).toMatchObject({
+      gamesPlayed: 0,
+      gamesWon: 0,
+      placementCounts: [0, 0, 0, 0],
+      byDifficulty: { easy: { played: 0, won: 0 } },
+      byMode: { quick: { played: 0, won: 0 } },
+    });
+  });
+
   it('preserves older totals but replaces an unattributed best hand with the next player record', () => {
     localStorage.setItem('16bit-mahjong-stats', JSON.stringify({
       gamesPlayed: 7, gamesWon: 2, bestFan: 10, bestHandName: 'Big Three Dragons',

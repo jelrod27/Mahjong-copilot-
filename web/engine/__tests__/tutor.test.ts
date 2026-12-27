@@ -129,6 +129,21 @@ describe('getTutorAdvice — discard phase', () => {
     expect(advice!.tenpaiWaits!.join(' ').toLowerCase()).toContain('dot');
   });
 
+  it('does not announce tenpai when the only completion is locked in a kong', () => {
+    const player = makePlayer({
+      hand: [
+        bam(1), bam(2), dot(4), dot(5), dot(6), char(1), char(2), char(3),
+        char(9), char(9, 2), windTile(WindTile.NORTH),
+      ],
+      melds: [{ type: 'kong', tiles: [1, 2, 3, 4].map(copy => bam(3, copy)), isConcealed: true }],
+    });
+    const advice = getTutorAdvice(makeGameState({ players: [player] }), 0);
+
+    expect(advice?.type).toBe('discard');
+    expect(advice?.isTenpai).toBeFalsy();
+    expect(advice?.message).not.toContain('TENPAI');
+  });
+
   it('returns a suggested discard with classifications for non-tenpai hands', () => {
     // Random scrap hand far from a win
     const hand = [

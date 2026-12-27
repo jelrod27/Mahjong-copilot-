@@ -202,12 +202,11 @@ function validateGamePayload(game: Record<string, unknown>): ValidationResult {
     const p = players[i] as Record<string, unknown>;
     err = addOwned(p['hand'], `players[${i}].hand`); if (err) return err;
     err = addOwned(p['flowers'], `players[${i}].flowers`); if (err) return err;
-    if (Array.isArray(p['melds'])) {
-      for (let m = 0; m < (p['melds'] as unknown[]).length; m++) {
-        const meld = (p['melds'] as unknown[])[m];
-        if (isObject(meld) && Array.isArray(meld['tiles'])) {
-          err = addOwned(meld['tiles'], `players[${i}].melds[${m}].tiles`); if (err) return err;
-        }
+    const melds = p['melds'] as unknown[];
+    for (let m = 0; m < melds.length; m++) {
+      const meld = melds[m];
+      if (isObject(meld) && Array.isArray(meld['tiles'])) {
+        err = addOwned(meld['tiles'], `players[${i}].melds[${m}].tiles`); if (err) return err;
       }
     }
   }
@@ -228,14 +227,12 @@ function validateGamePayload(game: Record<string, unknown>): ValidationResult {
   // lastDiscardedTile. Counting those references separately made every save after the
   // first draw look like it held five of a kind.
   const kindCounts = new Map<string, number>();
-  let totalTiles = 0;
   for (const t of tilesById.values()) {
     const key = rawTileKey(t);
     const suit = t['suit'] as string;
     const prev = kindCounts.get(key) ?? 0;
     const next = prev + 1;
     kindCounts.set(key, next);
-    totalTiles++;
 
     const maxCopies = BONUS_SUITS.has(suit) ? 1 : 4;
     if (next > maxCopies) {
@@ -243,8 +240,8 @@ function validateGamePayload(game: Record<string, unknown>): ValidationResult {
     }
   }
 
-  if (totalTiles > 144) {
-    return fail(`total tile count ${totalTiles} exceeds 144`);
+  if (tilesById.size > 144) {
+    return fail(`total tile count ${tilesById.size} exceeds 144`);
   }
 
   return ok;

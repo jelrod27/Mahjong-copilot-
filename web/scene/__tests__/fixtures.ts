@@ -160,7 +160,7 @@ export function finishedGame(): GameState {
   };
 }
 
-/** A claim window: the last discard is open to every other seat. */
+/** Only two opponents can claim the last discard. */
 export function claimWindowGame(): GameState {
   return midHandGame({
     turnPhase: 'claim',

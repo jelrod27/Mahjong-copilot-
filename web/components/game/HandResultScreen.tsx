@@ -130,7 +130,7 @@ export default function HandResultScreen({
               id="hand-result-heading"
               className="font-display text-base text-success md:text-lg"
             >
-              {winner?.id === 'human-player' ? 'You win this hand' : `${winner?.name} wins`}
+              {humanWon ? 'You win this hand' : `${winner?.name} wins`}
             </h2>
           )}
           <p className="max-w-sm font-sans text-xs text-muted-foreground md:text-sm">

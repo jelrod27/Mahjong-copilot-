@@ -40,10 +40,7 @@ export const bottomNavMoreItems: NavItem[] = navItems.filter(
   (item) => item.tier === "more",
 );
 
-/** Placeholder item for the More trigger (not a route, not part of navItems). */
-export const bottomNavMoreTrigger: NavItem = {
-  href: "#more",
+export const bottomNavMoreTrigger = {
   label: "More",
   icon: MoreHorizontal,
-  tier: "more",
 };

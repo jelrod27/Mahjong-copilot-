@@ -25,12 +25,7 @@ export interface GraduationTier {
   progress: (stats: GameStats) => { current: number; target: number };
 }
 
-/**
- * Ordered tier ladder. Treated as a linear quest chain: the player's current
- * tier is the last one whose requirement is met before the first gap, and the
- * next tier is that first unmet requirement. Order is therefore deliberately
- * arranged so requirements escalate along a sensible beginner-to-expert path.
- */
+/** Ordered from the first milestone to the highest tier. */
 export const GRADUATION_TIERS: GraduationTier[] = [
   {
     id: 'first-steps',

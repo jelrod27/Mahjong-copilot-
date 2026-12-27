@@ -157,7 +157,6 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
     const meldTiles = handTileIds.slice(-3);
     setHandTileIds(prev => prev.slice(0, -3));
     setExposedMelds(prev => [...prev, { type: lastThreeKind, tileIds: meldTiles }]);
-    setIsConcealed(false);
     setWinningTileIndex(null);
   };
 
@@ -223,7 +222,6 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="min-h-screen flex flex-col pb-12" data-testid="photo-hand-scorer">
-      {/* Header */}
       <div className="flex items-center p-4 border-b border-border/20 bg-elevated">
         <button type="button" onClick={onBack} className="mr-4 text-lg text-info font-sans">
           &#x2039; Back
@@ -237,7 +235,6 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
       </div>
 
       <div className="flex-1 space-y-5 p-4 md:p-6 max-w-3xl w-full mx-auto">
-        {/* Upload / quick actions */}
         <div className="ds-card p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -315,7 +312,6 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
           )}
         </div>
 
-        {/* Selected tiles tray */}
         <div className="ds-card p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-display text-[10px] tracking-wider text-highlight">
@@ -363,7 +359,6 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
             </div>
           )}
 
-          {/* Explicit winning tile selector */}
           {renderedHandTiles.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/20">
               <label
@@ -387,7 +382,6 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
             </div>
           )}
 
-          {/* Exposed melds section for open hands */}
           {!isConcealed && (
             <div className="pt-2 border-t border-border/20 space-y-2" data-testid="exposed-melds-editor">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -459,59 +453,38 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
           )}
         </div>
 
-        {/* Hand context controls */}
         <div className="ds-card p-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <p
-              id="seat-wind-label"
-              className="font-display text-[10px] tracking-wider text-muted-foreground mb-1.5"
-            >
-              SEAT WIND
-            </p>
-            <div role="group" aria-labelledby="seat-wind-label" className="flex gap-1.5">
-              {WINDS.map(w => (
-                <button
-                  key={w.value}
-                  type="button"
-                  aria-pressed={seatWind === w.value}
-                  onClick={() => setSeatWind(w.value)}
-                  className={`flex-1 rounded-md border px-2 py-1.5 font-sans text-xs ${
-                    seatWind === w.value
-                      ? 'border-highlight bg-highlight/15 text-highlight'
-                      : 'border-border/30 bg-elevated text-muted-foreground'
-                  }`}
-                >
-                  {w.label}
-                </button>
-              ))}
+          {[
+            {
+              id: 'seat-wind-label', label: 'SEAT WIND', value: seatWind, onChange: setSeatWind,
+              active: 'border-highlight bg-highlight/15 text-highlight',
+            },
+            {
+              id: 'prevailing-wind-label', label: 'PREVAILING WIND', value: prevailingWind, onChange: setPrevailingWind,
+              active: 'border-info bg-info/15 text-info',
+            },
+          ].map(({ id, label, value, onChange, active }) => (
+            <div key={id}>
+              <p id={id} className="font-display text-[10px] tracking-wider text-muted-foreground mb-1.5">
+                {label}
+              </p>
+              <div role="group" aria-labelledby={id} className="flex gap-1.5">
+                {WINDS.map(w => (
+                  <button
+                    key={w.value}
+                    type="button"
+                    aria-pressed={value === w.value}
+                    onClick={() => onChange(w.value)}
+                    className={`flex-1 rounded-md border px-2 py-1.5 font-sans text-xs ${
+                      value === w.value ? active : 'border-border/30 bg-elevated text-muted-foreground'
+                    }`}
+                  >
+                    {w.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-
-          <div>
-            <p
-              id="prevailing-wind-label"
-              className="font-display text-[10px] tracking-wider text-muted-foreground mb-1.5"
-            >
-              PREVAILING WIND
-            </p>
-            <div role="group" aria-labelledby="prevailing-wind-label" className="flex gap-1.5">
-              {WINDS.map(w => (
-                <button
-                  key={w.value}
-                  type="button"
-                  aria-pressed={prevailingWind === w.value}
-                  onClick={() => setPrevailingWind(w.value)}
-                  className={`flex-1 rounded-md border px-2 py-1.5 font-sans text-xs ${
-                    prevailingWind === w.value
-                      ? 'border-info bg-info/15 text-info'
-                      : 'border-border/30 bg-elevated text-muted-foreground'
-                  }`}
-                >
-                  {w.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          ))}
 
           <label className="flex items-center gap-2 font-sans text-xs text-foreground cursor-pointer">
             <input
@@ -534,7 +507,6 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
           </label>
         </div>
 
-        {/* Deterministic Hong Kong Scoring Output */}
         <div className="ds-card p-4" data-testid="photo-score-result">
           <p className="font-display text-[10px] tracking-wider text-success mb-2">
             HONG KONG SCORING ENGINE
@@ -571,7 +543,6 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
           )}
         </div>
 
-        {/* Manual Tile Palette */}
         <div className="ds-card p-4 space-y-3">
           <div className="flex flex-wrap gap-1.5">
             {GROUPS.map(g => (

@@ -48,7 +48,6 @@ describe('computeShantenHeat', () => {
     expect(hand.length).toBe(14);
     const result = computeShantenHeat(hand, []);
     expect(result.entries.length).toBe(14);
-    expect(result.worstShanten).toBeGreaterThanOrEqual(result.bestShanten);
     expect(result.worstShanten).toBeGreaterThan(result.bestShanten);
   });
 

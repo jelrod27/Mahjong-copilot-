@@ -8,7 +8,7 @@ export interface Lesson {
   content: string[];
   tiles?: string[]; // tile IDs to display
   quiz?: QuizQuestion[];
-  interactiveType?: 'set-builder' | 'hand-builder' | 'tile-recognition' | null;
+  interactiveType?: 'set-builder' | 'hand-builder';
   /** 2-3 short bullets surfaced in the post-lesson completion modal. */
   keyTakeaways?: string[];
   /** Lesson id of the next recommended lesson. Surfaced in the completion modal. */
@@ -17,7 +17,6 @@ export interface Lesson {
 
 export interface QuizQuestion {
   id: string;
-  type: 'identify' | 'match' | 'multiple-choice';
   question: string;
   tileId?: string;
   options: string[];
@@ -41,7 +40,6 @@ export const Level1: Level = {
   description: "Learn to identify all 144 tiles in a mahjong set",
   recommendedAction: "Start here if you are new to Mahjong.",
   lessons: [
-    // LESSON 1: Introduction
     {
       id: "1-1",
       title: "Welcome to Mahjong",
@@ -78,7 +76,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-2-1",
-          type: "identify",
           question: "How many dots are on this tile?",
           tileId: "dot-5",
           options: ["3", "4", "5", "6"],
@@ -87,7 +84,6 @@ export const Level1: Level = {
         },
         {
           id: "q1-2-2",
-          type: "multiple-choice",
           question: "How many copies of each Dot tile exist in a standard set?",
           options: ["2", "3", "4", "5"],
           correctAnswer: "4",
@@ -119,7 +115,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-3-1",
-          type: "identify",
           question: "What does the 1 Bamboo tile typically show?",
           tileId: "bamboo-1",
           options: ["One bamboo stick", "A bird", "A flower", "The number 1"],
@@ -153,7 +148,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-4-1",
-          type: "identify",
           question: "Which number is this Character tile?",
           tileId: "character-3",
           options: ["1", "2", "3", "4"],
@@ -162,7 +156,6 @@ export const Level1: Level = {
         },
         {
           id: "q1-4-2",
-          type: "multiple-choice",
           question: "What does the 萬 character mean?",
           options: ["Hundred", "Thousand", "Ten thousand", "Million"],
           correctAnswer: "Ten thousand",
@@ -177,7 +170,6 @@ export const Level1: Level = {
       nextLessonId: "1-5",
     },
 
-    // LESSON 5: Wind Tiles
     {
       id: "1-5",
       title: "Wind Tiles (風牌)",
@@ -195,7 +187,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-5-1",
-          type: "identify",
           question: "Which wind is this?",
           tileId: "wind-east",
           options: ["East", "South", "West", "North"],
@@ -211,7 +202,6 @@ export const Level1: Level = {
       nextLessonId: "1-6",
     },
 
-    // LESSON 6: Dragon Tiles
     {
       id: "1-6",
       title: "Dragon Tiles (三元牌)",
@@ -228,7 +218,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-6-1",
-          type: "identify",
           question: "A blank or plain framed tile is which dragon?",
           tileId: "dragon-white",
           options: ["Red Dragon", "Green Dragon", "White Dragon", "Not a dragon"],
@@ -244,7 +233,6 @@ export const Level1: Level = {
       nextLessonId: "1-7",
     },
 
-    // LESSON 7: Bonus Tiles (Flowers & Seasons)
     {
       id: "1-7",
       title: "Bonus Tiles (花牌)",
@@ -267,7 +255,6 @@ export const Level1: Level = {
       nextLessonId: "1-8",
     },
 
-    // LESSON 8: Summary & Practice
     {
       id: "1-8",
       title: "Mahjong Tile Identification Quiz",
@@ -288,7 +275,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-8-1",
-          type: "multiple-choice",
           question: "How many tiles are in a standard mahjong set?",
           options: ["108", "126", "136", "144"],
           correctAnswer: "144",
@@ -296,7 +282,6 @@ export const Level1: Level = {
         },
         {
           id: "q1-8-2",
-          type: "multiple-choice",
           question: "Which suit tile shows a bird instead of its number?",
           options: ["1 Dot", "1 Bamboo", "1 Character", "East Wind"],
           correctAnswer: "1 Bamboo",
@@ -304,7 +289,6 @@ export const Level1: Level = {
         },
         {
           id: "q1-8-3",
-          type: "multiple-choice",
           question: "What does a blank or frame-only tile represent?",
           options: ["Missing tile", "White Dragon", "Wild card", "Joker"],
           correctAnswer: "White Dragon",
@@ -319,5 +303,3 @@ export const Level1: Level = {
     }
   ]
 };
-
-export default Level1;

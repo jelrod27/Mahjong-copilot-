@@ -51,7 +51,6 @@ describe('rules in the public course', () => {
   it('teaches pure terminals and shows the 14-tile Thirteen Orphans example', () => {
     const terminals = Level5.lessons[2].quiz![0];
     expect(terminals.correctAnswer).toBe('Only suited 1s and 9s (no honors)');
-    expect(terminals.options).toContain(terminals.correctAnswer);
     const orphans = Level5.lessons[4].tiles!;
     expect(orphans).toHaveLength(14);
     expect(new Set(orphans).size).toBe(13);

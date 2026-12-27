@@ -590,7 +590,6 @@ function handleClaim(
   claimType: ClaimType,
   tilesFromHand: Tile[],
 ): GameState | null {
-  if (state.turnPhase !== 'claim') return null;
   if (!state.lastDiscardedTile) return null;
   if (!canActInClaimWindow(state, state.players[playerIndex].id)) return null;
 
@@ -751,13 +750,7 @@ function resolveAndApplyClaim(state: GameState, claims: ClaimRequest[]): GameSta
 
   // Kong: draw replacement tile
   if (winner.claimType === 'kong') {
-    return drawKongReplacementOrAbort(
-      {
-        ...newState,
-        currentPlayerIndex: winnerIndex,
-      },
-      winnerIndex
-    );
+    return drawKongReplacementOrAbort(newState, winnerIndex);
   }
 
   return newState;
@@ -793,9 +786,7 @@ function advanceClaimRound(
     ...opts.passedPlayers,
     ...opts.pendingClaims.map(c => c.playerId),
   ]);
-  const allActed =
-    state.claimablePlayers.length > 0 &&
-    state.claimablePlayers.every(id => actedPlayerIds.has(id));
+  const allActed = state.claimablePlayers.every(id => actedPlayerIds.has(id));
 
   if (!allActed) {
     return {
@@ -831,8 +822,6 @@ function advanceClaimRound(
 }
 
 function handlePass(state: GameState, playerIndex: number): GameState | null {
-  if (state.turnPhase !== 'claim') return null;
-
   const playerId = state.players[playerIndex].id;
   if (!canActInClaimWindow(state, playerId)) return null;
   return advanceClaimRound(state, {

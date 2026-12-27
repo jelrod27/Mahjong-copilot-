@@ -16,7 +16,6 @@ interface ActionBarProps {
   canDeclareWin: boolean;
   /** Set when a complete hand is below the table's faan minimum — explains why there's no Mahjong button. */
   winShortfall?: WinShortfall | null;
-  hasClaimOptions: boolean;
   claimOptions: AvailableClaim[];
   discardedTile?: Tile;
   selectedTileName?: string;
@@ -33,7 +32,7 @@ interface ActionBarProps {
   onPass: () => boolean;
   turnPhase: TurnPhase;
   isHumanTurn: boolean;
-  /** True only once the claim rotation has actually reached the human — gates the claim/pass buttons. */
+  /** True while the human is eligible to respond to the simultaneous claim window. */
   canClaimNow?: boolean;
   claimTimer?: number;
   claimTimeout?: number;
@@ -45,7 +44,7 @@ interface ActionBarProps {
 type ShakeTarget = 'discard' | 'claim' | 'pass' | 'kong' | 'win' | null;
 const SHAKE_DURATION_MS = 550;
 
-function claimSummaryLabel(claimType: string): string {
+function claimSummaryLabel(claimType: AvailableClaim['claimType']): string {
   switch (claimType) {
     case 'win':
       return 'Win the hand';
@@ -55,12 +54,10 @@ function claimSummaryLabel(claimType: string): string {
       return 'Take as Pung (three of a kind)';
     case 'chow':
       return 'Take as Chow (sequence)';
-    default:
-      return 'Take this tile';
   }
 }
 
-function claimConsequence(claimType: string, tileName: string | undefined): string {
+function claimConsequence(claimType: AvailableClaim['claimType'], tileName: string | undefined): string {
   const tile = tileName ?? 'this tile';
   switch (claimType) {
     case 'win':
@@ -71,8 +68,6 @@ function claimConsequence(claimType: string, tileName: string | undefined): stri
       return `You reveal the three matching tiles, then discard one from your hand.`;
     case 'chow':
       return `You reveal three consecutive numbers of the same suit, then discard one from your hand.`;
-    default:
-      return 'Take this tile.';
   }
 }
 
@@ -81,7 +76,6 @@ export default function ActionBar({
   canDeclareKong,
   canDeclareWin,
   winShortfall,
-  hasClaimOptions,
   claimOptions,
   discardedTile,
   selectedTileName,
@@ -102,10 +96,7 @@ export default function ActionBar({
 }: ActionBarProps) {
   const [shakingButton, setShakingButton] = useState<ShakeTarget>(null);
 
-  // Rejected actions (debounce, or a claim rotation that hasn't reached the
-  // human yet) previously failed silently — no sound, no visual, nothing to
-  // tell "I was too early" from "the app is broken". Give every rejection a
-  // short "not now" cue plus a brief shake on the button that was pressed.
+  // Give transient feedback even for a debounced tap.
   const handleActionResult = (button: Exclude<ShakeTarget, null>, accepted: boolean) => {
     if (accepted) return;
     // 'invalid', not 'pass' — 'pass' is the cue a SUCCESSFUL pass plays, so
@@ -194,7 +185,7 @@ export default function ActionBar({
     );
   }
 
-  if (turnPhase === 'claim' && hasClaimOptions && claimOptions.length > 0) {
+  if (turnPhase === 'claim' && claimOptions.length > 0) {
     const timerPct = claimTimeout > 0 ? (claimTimer / claimTimeout) * 100 : 0;
     const timerColor = timerPct > 50 ? 'bg-info' : timerPct > 20 ? 'bg-highlight' : 'bg-accent';
     const best = getBestClaimSubmission(claimOptions);
@@ -216,17 +207,6 @@ export default function ActionBar({
         : bestClaimName
           ? `A ${bestClaimName} claim is available for ${spokenTileName}. Activate ${primaryLabel} to submit it, or Pass to decline.`
           : `A claim is available for ${spokenTileName}. Activate ${primaryLabel} to submit it, or Pass to decline.`;
-    const claimOpportunityAnnouncement = canClaimNow ? (
-      <p
-        className="sr-only"
-        data-testid="claim-opportunity-announcement"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        {claimOpportunityText}
-      </p>
-    ) : null;
     const claimCountdown = claimTimeout > 0 && (
       <div
         className="mx-1 h-1.5 overflow-hidden rounded-full bg-elevated"
@@ -246,11 +226,6 @@ export default function ActionBar({
     );
 
     if (!canClaimNow) {
-      // The engine resolves claims in rotation order — an opponent ahead of
-      // the human in that rotation may still be deciding. Rendering live
-      // buttons here would be a lie: tapping them does nothing until the
-      // rotation actually reaches the human. An absent control is honest; a
-      // dead-looking one still invites the tap.
       return (
         <div className="space-y-3 py-1 md:space-y-4 md:py-2 md:px-1">
           {claimCountdown}
@@ -265,6 +240,18 @@ export default function ActionBar({
         </div>
       );
     }
+
+    const claimOpportunityAnnouncement = (
+      <p
+        className="sr-only"
+        data-testid="claim-opportunity-announcement"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {claimOpportunityText}
+      </p>
+    );
 
     if (bestIsChow && hasMultipleChows && discardedTile) {
       return (

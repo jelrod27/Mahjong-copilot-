@@ -16,7 +16,6 @@ const HUMAN_ID = 'human-player';
 export interface LaunchMatchResult {
   match: MatchState;
   difficulty: 'easy' | 'medium' | 'hard';
-  mode: GameMode;
   /** Roster id resolved for standard games (for portrait sync). */
   resolvedRoster?: RosterId;
 }
@@ -36,7 +35,7 @@ export function launchDailyMatch(date?: string): LaunchMatchResult {
       { index: 3, difficulty: 'medium', personality: NPCS[seats.left].personality },
     ],
   });
-  return { match, difficulty: 'medium', mode: 'single' };
+  return { match, difficulty: 'medium' };
 }
 
 export function launchParlourMatch(parlourFloor: number): LaunchMatchResult | null {
@@ -58,7 +57,7 @@ export function launchParlourMatch(parlourFloor: number): LaunchMatchResult | nu
       { index: 3, difficulty: supportDifficulty, personality: NPCS[castB].personality },
     ],
   });
-  return { match, difficulty: floorDef.difficulty, mode: 'quick' };
+  return { match, difficulty: floorDef.difficulty };
 }
 
 export function launchStandardMatch(opts: {
@@ -85,7 +84,6 @@ export function launchStandardMatch(opts: {
   return {
     match,
     difficulty: opts.difficulty,
-    mode: opts.mode,
     resolvedRoster: matchRoster,
   };
 }

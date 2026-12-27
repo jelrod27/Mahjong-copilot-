@@ -41,7 +41,7 @@ function RetroTile({
   tutorColor, tutorLabel, heatOverlay, paletteOverride,
 }: RetroTileProps) {
   const ctxPalette = useTilePalette();
-  const { showNumerals } = useTileDisplay();
+  const showNumerals = useTileDisplay();
   const faceVariant = useTileFaceVariant(); // PROTOTYPE
   const palette = paletteOverride ?? ctxPalette;
   const suitColor = palette.suitColors[tile.suit] || '#5c4632';
@@ -77,9 +77,7 @@ function RetroTile({
       </div>
     );
     if (!onClick) {
-      // Same gap the face-up branch had, in the branch that returns earlier:
-      // the "?" inside is aria-hidden, so a face-down tile nobody can click,
-      // which is every tile in an opponent's hand, announced nothing at all.
+      // Name concealed kong backs and redacted placeholders because the "?" is aria-hidden.
       return (
         <div role="img" aria-label="Face-down tile">
           {backContent}
@@ -126,7 +124,7 @@ function RetroTile({
       }}
     >
       {faceVariant.renderFace ? (
-        faceVariant.renderFace({ tile, size, suitColor, stripeHeight, tutorColor, tutorStrip })
+        faceVariant.renderFace({ tile, tutorStrip })
       ) : (
         <>
       <div style={{ height: stripeHeight, width: '100%', backgroundColor: suitColor }} />
@@ -176,21 +174,17 @@ function RetroTile({
     );
   }
 
-  if (onClick) {
-    return (
-      <button
-        onClick={onClick}
-        disabled={disabled}
-        type="button"
-        aria-label={tileAriaLabel}
-        className="transition-transform duration-200 ease-ds-out hover:enabled:-translate-y-0.5 hover:enabled:scale-[1.03] disabled:cursor-default disabled:opacity-[0.88]"
-      >
-        {tileContent}
-      </button>
-    );
-  }
-
-  return tileContent;
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      type="button"
+      aria-label={tileAriaLabel}
+      className="transition-transform duration-200 ease-ds-out hover:enabled:-translate-y-0.5 hover:enabled:scale-[1.03] disabled:cursor-default disabled:opacity-[0.88]"
+    >
+      {tileContent}
+    </button>
+  );
 }
 
 // Tiles re-render across the whole board on every action; the face itself

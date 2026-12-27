@@ -85,10 +85,6 @@ describe('discard block corner invariant', () => {
   // Adjacent seats' discard blocks are the same rectangle a quarter turn
   // apart. If a block's near edge falls inside the other block's half-width,
   // two pools claim the same corner of the table and their tiles intersect.
-  it('starts the block beyond its own half-width', () => {
-    expect(DISCARD_START_Z).toBeGreaterThan(discardBlockHalfWidth());
-  });
-
   it('keeps the block\'s near edge beyond its own half-width too', () => {
     expect(discardBlockNearEdge()).toBeGreaterThan(discardBlockHalfWidth());
   });

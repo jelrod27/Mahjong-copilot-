@@ -53,13 +53,6 @@ class SoundManager {
     return this.enabled;
   }
 
-  setVolume(vol: number) {
-    this.volume = Math.max(0, Math.min(1, vol));
-    if (this.masterGain) {
-      this.masterGain.gain.value = this.volume;
-    }
-  }
-
   private getMasterGain(): GainNode | null {
     const ctx = this.getContext();
     if (!ctx || !this.masterGain) return null;
@@ -179,26 +172,15 @@ class SoundManager {
     const startTime = ctx.currentTime + delay;
     const endTime = startTime + duration + 0.01;
 
-    /*
-      Overlap-aware polyphony: only count (and evict) voices whose playback
-      window overlaps the one being scheduled. We first drop any voices whose
-      stopTime already passed, then if the remaining count is still at the
-      limit we stop the oldest scheduled voice. This preserves all scheduled
-      notes of a sequential fanfare while capping genuine simultaneous overlap
-      from separate play() calls.
-    */
     this.activeVoices = this.activeVoices.filter(v => v.endTime > ctx!.currentTime);
     // Cap genuinely simultaneous voices, but never evict a note that hasn't
     // started yet — sequential fanfares/cascades schedule their whole run up
     // front and must survive intact.
     const playingNow = this.activeVoices.filter(v => v.startTime <= ctx!.currentTime);
     while (playingNow.length >= this.maxPolyphony) {
-      const oldest = playingNow.shift();
-      if (oldest) {
-        try { oldest.osc.stop(); } catch { /* already stopped */ }
-        const idx = this.activeVoices.indexOf(oldest);
-        if (idx >= 0) this.activeVoices.splice(idx, 1);
-      }
+      const oldest = playingNow.shift()!;
+      try { oldest.osc.stop(); } catch { /* already stopped */ }
+      this.activeVoices.splice(this.activeVoices.indexOf(oldest), 1);
     }
 
     const osc = ctx.createOscillator();
@@ -234,6 +216,5 @@ class SoundManager {
   }
 }
 
-// Singleton
 const soundManager = new SoundManager();
 export default soundManager;

@@ -13,7 +13,6 @@ describe('ReferencePage', () => {
 
   it('default tab shows tiles content with "Bamboo"', () => {
     render(<ReferencePage />);
-    // The tiles tab should show the Bamboo suit section
     expect(screen.getByText(/BAMBOO/)).toBeDefined();
   });
 
@@ -27,7 +26,6 @@ describe('ReferencePage', () => {
   it('clicking "Glossary" tab shows term definitions', () => {
     render(<ReferencePage />);
     fireEvent.click(screen.getByText('Glossary'));
-    // Should show glossary terms like Chow, Pung, etc.
     expect(screen.getByText('Chow')).toBeDefined();
     expect(screen.getByText('Pung')).toBeDefined();
     expect(screen.getByText('Fan')).toBeDefined();

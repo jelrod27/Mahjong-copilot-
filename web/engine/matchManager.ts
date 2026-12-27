@@ -76,7 +76,6 @@ export function advanceMatch(
   const winnerId = completedHand.winnerId ?? null;
   const isSelfDrawn = completedHand.isSelfDrawn ?? false;
 
-  // Calculate score changes from payment breakdown
   const scoreChanges = new Array(match.playerNames.length).fill(0);
   if (scoringResult?.payment) {
     applyPayments(scoreChanges, scoringResult.payment);
@@ -88,10 +87,8 @@ export function advanceMatch(
     }
   }
 
-  // Update cumulative scores
   const newScores = match.playerScores.map((s, i) => s + scoreChanges[i]);
 
-  // Record hand result
   const handResult: HandResult = {
     handNumber: match.handNumber,
     round: match.currentRound,
@@ -103,8 +100,7 @@ export function advanceMatch(
   };
   const newResults = [...match.handResults, handResult];
 
-  // Single-hand mode (Daily Hand, puzzles): the match ends after one hand.
-  if (match.mode === 'single') {
+  function finishMatch(): MatchState {
     return {
       ...match,
       playerScores: newScores,
@@ -115,7 +111,9 @@ export function advanceMatch(
     };
   }
 
-  // Determine dealer rotation
+  // Single-hand mode (Daily Hand, puzzles): the match ends after one hand.
+  if (match.mode === 'single') return finishMatch();
+
   const dealerWon = winnerId === getPlayerId(match.currentDealerIndex, match.humanPlayerId);
   const isDraw = winnerId === null;
   const dealerStays = dealerWon || isDraw;
@@ -127,11 +125,9 @@ export function advanceMatch(
   let newInitialDealerHasRotated = match.initialDealerHasRotated;
 
   if (!dealerStays) {
-    // Dealer rotates
     const prevDealer = match.currentDealerIndex;
     newDealerIndex = (match.currentDealerIndex + 1) % match.playerNames.length;
 
-    // Check if this rotation means the round should advance
     if (prevDealer === match.initialDealerIndex && !match.initialDealerHasRotated) {
       newInitialDealerHasRotated = true;
     }
@@ -145,18 +141,8 @@ export function advanceMatch(
         ? match.currentRound === WindTile.EAST
         : match.currentRound === WindTile.NORTH;
 
-      if (isLastRound) {
-        return {
-          ...match,
-          playerScores: newScores,
-          handResults: newResults,
-          totalHandsPlayed: match.totalHandsPlayed + 1,
-          currentHand: null,
-          phase: 'finished',
-        };
-      }
+      if (isLastRound) return finishMatch();
 
-      // Advance to next round
       newRound = nextRound!;
       newHandNumber = 1;
       newInitialDealerIndex = newDealerIndex;
@@ -228,10 +214,6 @@ export function computeFinalRankings(match: MatchState): { playerIndex: number; 
     .sort((a, b) => b.score - a.score || a.playerIndex - b.playerIndex)
     .map((entry, i) => ({ ...entry, rank: i + 1 }));
 }
-
-// ============================================
-// Helpers
-// ============================================
 
 function getNextRound(current: WindTile): WindTile | null {
   const idx = WIND_ORDER.indexOf(current);

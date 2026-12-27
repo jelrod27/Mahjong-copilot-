@@ -1,7 +1,7 @@
 // Level 2: Sets and Basic Hands
 // Learn to combine tiles into valid sets (Pung, Kong, Chow) and basic winning hands
 
-import {Lesson, QuizQuestion, Level} from './level1';
+import type { Level } from './level1';
 
 export const Level2: Level = {
   id: 2,
@@ -10,7 +10,6 @@ export const Level2: Level = {
   recommendedAction: "Learn how tiles combine into pungs, chows, and kongs.",
   unlockRequirement: "Complete Level 1",
   lessons: [
-    // LESSON 1: Introduction to Sets
     {
       id: "2-1",
       title: "Mahjong Sets and How to Build Them",
@@ -29,7 +28,6 @@ export const Level2: Level = {
       ]
     },
 
-    // LESSON 2: PUNG (Three of a Kind)
     {
       id: "2-2",
       title: "What Is a Pung in Mahjong? (碰)",
@@ -53,7 +51,6 @@ export const Level2: Level = {
       quiz: [
         {
           id: "q2-2-1",
-          type: "multiple-choice",
           question: "How many identical tiles make a Pung?",
           options: ["2", "3", "4", "5"],
           correctAnswer: "3",
@@ -61,7 +58,6 @@ export const Level2: Level = {
         },
         {
           id: "q2-2-2",
-          type: "multiple-choice",
           question: "Which of these CANNOT form a Pung?",
           options: ["Three 7-Bamboo tiles", "Three North Winds", "Three Flower tiles", "Three White Dragons"],
           correctAnswer: "Three Flower tiles",
@@ -70,7 +66,6 @@ export const Level2: Level = {
       ]
     },
 
-    // LESSON 3: CHOW (Sequence)
     {
       id: "2-3",
       title: "What Is a Chow in Mahjong? (吃)",
@@ -95,7 +90,6 @@ export const Level2: Level = {
       quiz: [
         {
           id: "q2-3-1",
-          type: "multiple-choice",
           question: "Which is a valid Chow?",
           options: ["2-3-4 of Dots", "1-3-5 of Bamboo", "East-South-West Winds", "Red-Green-White Dragons"],
           correctAnswer: "2-3-4 of Dots",
@@ -103,7 +97,6 @@ export const Level2: Level = {
         },
         {
           id: "q2-3-2",
-          type: "multiple-choice",
           question: "Can you make a Chow with East, South, and West winds?",
           options: ["Yes, they're consecutive", "No, winds can't form Chows", "Only in some variants", "Yes, if the dealer is East"],
           correctAnswer: "No, winds can't form Chows",
@@ -112,7 +105,6 @@ export const Level2: Level = {
       ]
     },
 
-    // LESSON 4: KONG (Four of a Kind)
     {
       id: "2-4",
       title: "What Is a Kong in Mahjong? (槓)",
@@ -138,7 +130,6 @@ export const Level2: Level = {
       quiz: [
         {
           id: "q2-4-1",
-          type: "multiple-choice",
           question: "How many tiles are in a Kong?",
           options: ["2", "3", "4", "5"],
           correctAnswer: "4",
@@ -146,7 +137,6 @@ export const Level2: Level = {
         },
         {
           id: "q2-4-2",
-          type: "multiple-choice",
           question: "What happens when you declare a Kong?",
           options: ["You win immediately", "You draw a replacement tile", "The round ends", "You lose points"],
           correctAnswer: "You draw a replacement tile",
@@ -155,7 +145,6 @@ export const Level2: Level = {
       ]
     },
 
-    // LESSON 5: The Pair (Eyes)
     {
       id: "2-5",
       title: "The Pair (將 / 眼)",
@@ -181,7 +170,6 @@ export const Level2: Level = {
       quiz: [
         {
           id: "q2-5-1",
-          type: "multiple-choice",
           question: "How many sets and pairs make a standard complete hand?",
           options: ["3 sets + 1 pair", "4 sets + 1 pair", "5 sets + 1 pair", "4 sets + 2 pairs"],
           correctAnswer: "4 sets + 1 pair",
@@ -190,7 +178,6 @@ export const Level2: Level = {
       ]
     },
 
-    // LESSON 6: Set Builder Practice
     {
       id: "2-6",
       title: "Build Your First Sets",
@@ -215,7 +202,6 @@ export const Level2: Level = {
       interactiveType: 'set-builder'
     },
 
-    // LESSON 7: Winning Hand Structure
     {
       id: "2-7",
       title: "Complete Hand Example",
@@ -244,7 +230,6 @@ export const Level2: Level = {
       tiles: ["dragon-red", "dragon-red", "dragon-red", "character-2", "character-3", "character-4", "dot-5", "dot-6", "dot-7", "wind-north", "wind-north", "wind-north", "bamboo-8", "bamboo-8"]
     },
 
-    // LESSON 8: Summary & Next Steps
     {
       id: "2-8",
       title: "Mahjong Sets and Pairs Quiz",
@@ -265,7 +250,6 @@ export const Level2: Level = {
       quiz: [
         {
           id: "q2-8-1",
-          type: "multiple-choice",
           question: "Which set type can ONLY be made with suit tiles?",
           options: ["Pung", "Kong", "Chow", "Pair"],
           correctAnswer: "Chow",
@@ -273,7 +257,6 @@ export const Level2: Level = {
         },
         {
           id: "q2-8-2",
-          type: "multiple-choice",
           question: "How many tiles are in a standard complete hand without kongs?",
           options: ["12", "13", "14", "16"],
           correctAnswer: "14",
@@ -281,7 +264,6 @@ export const Level2: Level = {
         },
         {
           id: "q2-8-3",
-          type: "multiple-choice",
           question: "What do you get when you declare a Kong?",
           options: ["You win the game", "A replacement tile", "Double points", "The round ends"],
           correctAnswer: "A replacement tile",
@@ -291,5 +273,3 @@ export const Level2: Level = {
     }
   ]
 };
-
-export default Level2;

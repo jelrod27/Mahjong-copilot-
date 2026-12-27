@@ -21,6 +21,11 @@ const testTiles = [
   makeDot(2, 1), makeDot(3, 1),
 ];
 
+function selectTiles(...indexes: number[]) {
+  const tiles = screen.getAllByRole('button', { name: /^\d$/ });
+  for (const index of indexes) fireEvent.click(tiles[index]);
+}
+
 describe('SetBuilder', () => {
   it('renders available tiles', () => {
     render(<SetBuilder availableTiles={testTiles} />);
@@ -35,49 +40,34 @@ describe('SetBuilder', () => {
 
   it('selecting a tile enables the check button', () => {
     render(<SetBuilder availableTiles={testTiles} />);
-    // Click first tile button (there are tile buttons in the available area)
-    const tileButtons = screen.getAllByRole('button').filter(b => b.textContent !== 'Check Set' && b.textContent !== 'Reset');
-    fireEvent.click(tileButtons[0]);
+    selectTiles(0);
     expect(screen.getByText('Check Set')).not.toBeDisabled();
   });
 
   it('validates a pung (3 identical tiles)', () => {
     render(<SetBuilder availableTiles={testTiles} />);
-    const tileButtons = screen.getAllByRole('button').filter(b => b.textContent !== 'Check Set' && b.textContent !== 'Reset');
-    // Select first 3 tiles (all 1-dot copies)
-    fireEvent.click(tileButtons[0]);
-    fireEvent.click(tileButtons[1]);
-    fireEvent.click(tileButtons[2]);
+    selectTiles(0, 1, 2);
     fireEvent.click(screen.getByText('Check Set'));
     expect(screen.getByText(/Valid Pung/)).toBeInTheDocument();
   });
 
   it('validates a chow (3 consecutive tiles)', () => {
     render(<SetBuilder availableTiles={testTiles} />);
-    const tileButtons = screen.getAllByRole('button').filter(b => b.textContent !== 'Check Set' && b.textContent !== 'Reset');
-    // Select 1-dot, 2-dot, 3-dot
-    fireEvent.click(tileButtons[0]); // 1-dot copy 1
-    fireEvent.click(tileButtons[4]); // 2-dot
-    fireEvent.click(tileButtons[5]); // 3-dot
+    selectTiles(0, 4, 5);
     fireEvent.click(screen.getByText('Check Set'));
     expect(screen.getByText(/Valid Chow/)).toBeInTheDocument();
   });
 
   it('shows error for invalid set', () => {
     render(<SetBuilder availableTiles={testTiles} />);
-    const tileButtons = screen.getAllByRole('button').filter(b => b.textContent !== 'Check Set' && b.textContent !== 'Reset');
-    // Select 1-dot, 1-dot, 3-dot (not pung or chow)
-    fireEvent.click(tileButtons[0]);
-    fireEvent.click(tileButtons[1]);
-    fireEvent.click(tileButtons[5]); // 3-dot
+    selectTiles(0, 1, 5);
     fireEvent.click(screen.getByText('Check Set'));
     expect(screen.getByText(/Not a valid set/)).toBeInTheDocument();
   });
 
   it('reset clears selection and validation', () => {
     render(<SetBuilder availableTiles={testTiles} />);
-    const tileButtons = screen.getAllByRole('button').filter(b => b.textContent !== 'Check Set' && b.textContent !== 'Reset');
-    fireEvent.click(tileButtons[0]);
+    selectTiles(0);
     fireEvent.click(screen.getByText('Check Set'));
     fireEvent.click(screen.getByText('Reset'));
     expect(screen.getByText('Check Set')).toBeDisabled();
@@ -86,10 +76,7 @@ describe('SetBuilder', () => {
   it('calls onValidSet when set is valid', () => {
     const handler = vi.fn();
     render(<SetBuilder availableTiles={testTiles} onValidSet={handler} />);
-    const tileButtons = screen.getAllByRole('button').filter(b => b.textContent !== 'Check Set' && b.textContent !== 'Reset');
-    fireEvent.click(tileButtons[0]);
-    fireEvent.click(tileButtons[1]);
-    fireEvent.click(tileButtons[2]);
+    selectTiles(0, 1, 2);
     fireEvent.click(screen.getByText('Check Set'));
     expect(handler).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ suit: TileSuit.DOT })]),

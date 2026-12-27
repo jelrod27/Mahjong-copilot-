@@ -21,7 +21,6 @@ DerivedData
 project.xcworkspace
 
 # Android/IntelliJ
-build/
 .idea
 .gradle
 local.properties
@@ -65,16 +64,9 @@ GoogleService-Info.plist
 !.env.template
 !.env*.example
 !.env.ci.example
-# dotenvx / encrypted local overrides
-.env.keys
 # direnv often loads secrets into the shell
 .envrc
 .envrc.local
-.env.local
-.env.*.local
-.env.development.local
-.env.test.local
-.env.production.local
 # Supabase CLI / local (keys often in .env next to config)
 supabase/.env
 supabase/.env.*
@@ -100,7 +92,6 @@ application_default_credentials.json
 .sentryclirc
 # Playwright stored auth sessions (can hold cookies / tokens)
 **/playwright/.auth/
-playwright/.auth/
 web/.auth/
 # Local npm auth (use CI secrets instead; commit .npmrc only if it has zero tokens)
 .npmrc.local

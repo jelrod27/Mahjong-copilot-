@@ -1,7 +1,7 @@
 // Level 5: Advanced Hands & Limit Hands
 // Learn rare and valuable hand patterns
 
-import {Lesson, QuizQuestion, Level} from './level1';
+import type { Level } from './level1';
 
 export const Level5: Level = {
   id: 5,
@@ -10,7 +10,6 @@ export const Level5: Level = {
   recommendedAction: "Aim for the high-value hands that score limit points.",
   unlockRequirement: "Complete Level 4",
   lessons: [
-    // LESSON 1: Introduction to Limit Hands
     {
       id: "5-1",
       title: "What are Limit Hands?",
@@ -29,7 +28,6 @@ export const Level5: Level = {
       quiz: [
         {
           id: "q5-1-1",
-          type: "multiple-choice",
           question: "Why learn limit hands if they're so rare?",
           options: ["To win every game", "To recognize near-misses and opponent threats", "They're required for basic play", "They make the game longer"],
           correctAnswer: "To recognize near-misses and opponent threats",
@@ -38,7 +36,6 @@ export const Level5: Level = {
       ]
     },
 
-    // LESSON 2: All Honors (字一色)
     {
       id: "5-2",
       title: "All Honors (字一色)",
@@ -67,7 +64,6 @@ export const Level5: Level = {
       quiz: [
         {
           id: "q5-2-1",
-          type: "multiple-choice",
           question: "Can an All Honors hand contain a 5-Dot tile?",
           options: ["Yes, one is allowed", "No, only Winds and Dragons", "Yes, if it's the pair", "Only in Chinese rules"],
           correctAnswer: "No, only Winds and Dragons",
@@ -76,7 +72,6 @@ export const Level5: Level = {
       ]
     },
 
-    // LESSON 3: All Terminals (清老頭)
     {
       id: "5-3",
       title: "All Terminals (清老頭)",
@@ -102,7 +97,6 @@ export const Level5: Level = {
       quiz: [
         {
           id: "q5-3-1",
-          type: "multiple-choice",
           question: "Which tiles can be in an All Terminals hand?",
           options: ["Any 1s, 9s, and honors", "Only suited 1s and 9s (no honors)", "Any terminals and winds", "Only 1s, 5s, and 9s"],
           correctAnswer: "Only suited 1s and 9s (no honors)",
@@ -111,7 +105,6 @@ export const Level5: Level = {
       ]
     },
 
-    // LESSON 4: Nine Gates (九蓮宝燈)
     {
       id: "5-4",
       title: "Nine Gates (九蓮宝燈)",
@@ -139,7 +132,6 @@ export const Level5: Level = {
       quiz: [
         {
           id: "q5-4-1",
-          type: "multiple-choice",
           question: "Why is it called 'Nine Gates'?",
           options: ["You need 9 Kongs", "Any of the 9 tiles in the suit completes it", "It has 9 Pungs", "You win after 9 turns"],
           correctAnswer: "Any of the 9 tiles in the suit completes it",
@@ -148,7 +140,6 @@ export const Level5: Level = {
       ]
     },
 
-    // LESSON 5: Thirteen Orphans (国士無双)
     {
       id: "5-5",
       title: "Thirteen Orphans (国士無双)",
@@ -178,7 +169,6 @@ export const Level5: Level = {
       quiz: [
         {
           id: "q5-5-1",
-          type: "multiple-choice",
           question: "How many unique tile types are in Thirteen Orphans?",
           options: ["12", "13", "14", "16"],
           correctAnswer: "13",
@@ -187,7 +177,6 @@ export const Level5: Level = {
       ]
     },
 
-    // LESSON 6: Four Concealed Pungs (四暗刻)
     {
       id: "5-6",
       title: "Four Concealed Pungs (四暗刻)",
@@ -212,7 +201,6 @@ export const Level5: Level = {
       quiz: [
         {
           id: "q5-6-1",
-          type: "multiple-choice",
           question: "What makes a Pung 'concealed'?",
           options: ["It's face-down", "You drew all 3 tiles yourself", "It's made of honor tiles", "It's hidden from opponents"],
           correctAnswer: "You drew all 3 tiles yourself",
@@ -221,7 +209,6 @@ export const Level5: Level = {
       ]
     },
 
-    // LESSON 7: Big Three Dragons (大三元)
     {
       id: "5-7",
       title: "Big Three Dragons (大三元)",
@@ -250,7 +237,6 @@ export const Level5: Level = {
       quiz: [
         {
           id: "q5-7-1",
-          type: "multiple-choice",
           question: "Which dragon sets qualify for Big Three Dragons?",
           options: ["Three pairs", "Any two dragon pungs", "A pung or kong of each dragon", "Three different dragons together"],
           correctAnswer: "A pung or kong of each dragon",
@@ -259,7 +245,6 @@ export const Level5: Level = {
       ]
     },
 
-    // LESSON 8: Summary & Recognition
     {
       id: "5-8",
       title: "Mahjong Limit Hands Quiz",
@@ -286,7 +271,6 @@ export const Level5: Level = {
       quiz: [
         {
           id: "q5-8-1",
-          type: "multiple-choice",
           question: "Which limit hand requires one set of each dragon?",
           options: ["Thirteen Orphans", "Nine Gates", "Big Three Dragons", "Four Concealed Pungs"],
           correctAnswer: "Big Three Dragons",
@@ -294,7 +278,6 @@ export const Level5: Level = {
         },
         {
           id: "q5-8-2",
-          type: "multiple-choice",
           question: "How many tiles are in a Thirteen Orphans hand?",
           options: ["13", "14", "16", "12"],
           correctAnswer: "14",
@@ -304,5 +287,3 @@ export const Level5: Level = {
     }
   ]
 };
-
-export default Level5;

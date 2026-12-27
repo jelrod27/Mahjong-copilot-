@@ -3,17 +3,8 @@ import { cn } from '@/lib/utils';
 /**
  * Horizontal progress bar.
  *
- * Replaces 11 hand-rolled track+fill pairs across `app/(main)`. Those had
- * drifted into three different motion treatments — `duration-slow ease-ds-out`,
- * `duration-500`, and a bare `transition-all` (Tailwind's 150ms default) — for
- * what is visually the same element. This normalises on the design-system
- * tokens; see the PR body for the full before/after list.
- *
- * Track height is NOT normalised: `h-1.5` and `h-2` are both in use and the
- * taller one reads as a deliberate emphasis on overall-progress bars, so it is
- * exposed as `size` and every call site keeps what it had.
- *
- * Out of scope: the six bars under `components/game/`, which plan 023 excludes.
+ * Design tokens keep motion consistent across bars. Use the taller `md`
+ * track to emphasise overall progress.
  */
 
 type Tone = 'highlight' | 'info' | 'success';
@@ -42,7 +33,7 @@ const TRACK_CLASS: Record<Track, string> = {
   surface: 'bg-surface',
 };
 
-export interface MeterProps {
+interface MeterProps {
   /** Current value. Clamped into [0, max] — callers pass raw ratios. */
   value: number;
   /** Upper bound. Defaults to 100 so callers can pass a percentage directly. */
@@ -98,5 +89,3 @@ export function Meter({
     </div>
   );
 }
-
-export default Meter;

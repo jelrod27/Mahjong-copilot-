@@ -22,7 +22,6 @@ export const PHOTO_TOO_LARGE = 'Image is too large. Please use a photo under 5 M
 export interface TileFaceOption {
   id: TileId;
   nameEnglish: string;
-  nameChinese: string;
   group: 'bamboo' | 'character' | 'dot' | 'honor' | 'bonus';
   sampleTile: Tile;
 }
@@ -47,7 +46,6 @@ for (const tile of ALL_TILES) {
   FACE_MAP.set(key, {
     id: key,
     nameEnglish: tile.nameEnglish,
-    nameChinese: tile.nameChinese,
     group,
     sampleTile: tile,
   });
@@ -239,12 +237,11 @@ export function scoreManualHand(input: ManualHandScoreInput): ManualHandScoreOut
   const winIdx = Math.max(0, Math.min(handTiles.length - 1, rawIdx));
   const winningTile = handTiles[winIdx];
   const baseHand = handTiles.filter((_, i) => i !== winIdx);
-  const effectiveConcealed = input.isConcealed && exposedMelds.length === 0;
 
   const scoring = calculateScore(baseHand, exposedMelds, {
     winningTile,
     isSelfDrawn: input.isSelfDrawn,
-    isConcealed: effectiveConcealed,
+    isConcealed: input.isConcealed,
     seatWind: input.seatWind,
     prevailingWind: input.prevailingWind,
     flowers: bonusTiles,

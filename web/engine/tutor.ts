@@ -248,11 +248,8 @@ function explainTileForDiscard(
 }
 
 function classifyTiles(scores: ScoredTile[]): TileClassification[] {
-  if (scores.length === 0) return [];
-
-  const sorted = [...scores].sort((a, b) => a.score - b.score);
-  const bestScore = sorted[0].score;
-  const worstScore = sorted[sorted.length - 1].score;
+  const bestScore = scores[0].score;
+  const worstScore = scores[scores.length - 1].score;
   const range = worstScore - bestScore || 1;
 
   return scores.map(s => {

@@ -1,5 +1,6 @@
 import { Tile, TileSuit, TileType, WindTile, DragonTile } from '@/models/Tile';
-import { Player } from '@/models/GameState';
+import { GamePhase, GameState, Player } from '@/models/GameState';
+import type { GameOptions } from '../turnManager';
 
 let idCounter = 0;
 
@@ -196,5 +197,34 @@ export function makePlayer(overrides: Partial<Player> & { hand: Tile[] }): Playe
     seatWind: overrides.seatWind ?? WindTile.EAST,
     isDealer: overrides.isDealer ?? false,
     flowers: overrides.flowers ?? [],
+  };
+}
+
+export function allAIOptions(seed: string): GameOptions {
+  return {
+    playerNames: ['P0', 'P1', 'P2', 'P3'],
+    aiPlayers: [
+      { index: 0, difficulty: 'easy' },
+      { index: 1, difficulty: 'medium' },
+      { index: 2, difficulty: 'hard' },
+      { index: 3, difficulty: 'medium' },
+    ],
+    humanPlayerId: 'p0',
+    minFaan: 1,
+    seed,
+  };
+}
+
+export function buildFakeState(player: Player, opponents: Player[] = []): GameState {
+  const players = [player, ...opponents];
+  return {
+    id: 'test', variant: 'Hong Kong Mahjong',
+    phase: GamePhase.PLAYING, turnPhase: 'discard',
+    currentPlayerIndex: 0, players,
+    wall: Array(40).fill(dot(9, 4)), deadWall: [], discardPile: [],
+    playerDiscards: Object.fromEntries(players.map(p => [p.id, []])),
+    pendingClaims: [], prevailingWind: WindTile.EAST, finalScores: {},
+    createdAt: new Date(), turnHistory: [], turnTimeLimit: 20,
+    claimablePlayers: [], passedPlayers: [],
   };
 }

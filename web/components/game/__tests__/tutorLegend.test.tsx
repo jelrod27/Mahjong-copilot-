@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import PlayerHand from '../PlayerHand';
-import { Tile, TileSuit, TileType } from '@/models/Tile';
+import { dot } from '@/engine/__tests__/testHelpers';
 
 /**
  * Beginner Assist speaks in two places: a colour strip on each tile
@@ -12,22 +12,8 @@ import { Tile, TileSuit, TileType } from '@/models/Tile';
  * end, where it is observable.
  */
 
-function makeTile(id: string, overrides: Partial<Tile> = {}): Tile {
-  return {
-    id,
-    suit: TileSuit.DOT,
-    type: TileType.SUIT,
-    number: 1,
-    nameEnglish: '1 Dot',
-    nameChinese: '一筒',
-    nameJapanese: '一筒',
-    assetPath: '',
-    ...overrides,
-  };
-}
-
 function renderHandWith(classification: 'green' | 'orange' | 'red') {
-  const tile = makeTile('dot_1_1');
+  const tile = dot(1);
   return render(
     <PlayerHand
       tiles={[tile]}

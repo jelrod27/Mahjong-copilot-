@@ -9,14 +9,7 @@ import { Player, ClaimType, ClaimRequest, MeldInfo } from '@/models/GameState';
 import { AvailableClaim } from './types';
 import { isWinningHand, canPlayerWin } from './winDetection';
 
-// ============================================
-// Basic set validation (extracted from SetBuilder)
-// ============================================
-
-/** Check if two tiles are the same type (suit, number, wind, dragon) */
-export function isSameTile(t1: Tile, t2: Tile): boolean {
-  return tilesMatch(t1, t2);
-}
+export const isSameTile = tilesMatch;
 
 /** 3 identical tiles */
 export function isPung(tiles: Tile[]): boolean {
@@ -45,10 +38,6 @@ export function isPair(tiles: Tile[]): boolean {
   return isSameTile(tiles[0], tiles[1]);
 }
 
-// ============================================
-// Claim validation for game play
-// ============================================
-
 /** Claim priority: Win=4, Kong=3, Pung=2, Chow=1 */
 const CLAIM_PRIORITY: Record<ClaimType, number> = {
   win: 4,
@@ -59,11 +48,6 @@ const CLAIM_PRIORITY: Record<ClaimType, number> = {
 
 /**
  * Get all valid claims a player can make on a discarded tile.
- * @param discardedTile The tile that was just discarded
- * @param player The player considering a claim
- * @param playerIndex Index of the claiming player
- * @param discarderIndex Index of the player who discarded
- * @param numPlayers Total players (4)
  */
 export function getAvailableClaims(
   discardedTile: Tile,

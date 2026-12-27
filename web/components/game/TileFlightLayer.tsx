@@ -112,7 +112,7 @@ function FlightClone({ flight, onDone }: { flight: Flight; onDone: (key: string)
     const finish = () => {
       if (destEl) destEl.style.visibility = '';
       if (flight.playSound) {
-        soundManager.play(flight.kind === 'claim' ? 'claim' : 'tilePlace');
+        soundManager.play('tilePlace');
       }
       onDone(flight.key);
     };

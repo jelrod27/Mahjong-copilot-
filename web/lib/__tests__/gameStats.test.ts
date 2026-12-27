@@ -1,34 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { loadStats, recordMatchResult, type MatchResult } from '../gameStats';
 
 describe('gameStats', () => {
-  const CLEAN_STATS = {
-    gamesPlayed: 0,
-    gamesWon: 0,
-    totalHandsPlayed: 0,
-    bestFan: 0,
-    bestHandName: null,
-    byDifficulty: {
-      easy: { played: 0, won: 0 },
-      medium: { played: 0, won: 0 },
-      hard: { played: 0, won: 0 },
-    },
-    byMode: {
-      quick: { played: 0, won: 0 },
-      full: { played: 0, won: 0 },
-    },
-    placementCounts: [0, 0, 0, 0],
-    lastPlayedAt: null,
-  };
-
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-  });
-
   it('loadStats returns defaults when localStorage is empty', () => {
     const stats = loadStats();
     expect(stats.gamesPlayed).toBe(0);
@@ -39,8 +12,6 @@ describe('gameStats', () => {
   });
 
   it('recordMatchResult increments games played', () => {
-    // Seed so loadStats parses JSON (avoids shared DEFAULT_STATS array mutation)
-    localStorage.setItem('16bit-mahjong-stats', JSON.stringify(CLEAN_STATS));
     const result: MatchResult = {
       difficulty: 'easy',
       mode: 'quick',
@@ -54,7 +25,6 @@ describe('gameStats', () => {
   });
 
   it('recordMatchResult with placement 1 increments wins', () => {
-    localStorage.setItem('16bit-mahjong-stats', JSON.stringify(CLEAN_STATS));
     const result: MatchResult = {
       difficulty: 'easy',
       mode: 'quick',
@@ -109,7 +79,6 @@ describe('gameStats', () => {
   });
 
   it('recordMatchResult updates best fan when new record', () => {
-    localStorage.setItem('16bit-mahjong-stats', JSON.stringify(CLEAN_STATS));
     // First match with 2 fan
     recordMatchResult({
       difficulty: 'easy',
@@ -134,43 +103,11 @@ describe('gameStats', () => {
     expect(stats.bestHandName).toBe('Pure One Suit');
   });
 
-  it('recordMatchResult with humanPlacement=0 does not corrupt placementCounts', () => {
-    localStorage.setItem('16bit-mahjong-stats', JSON.stringify(CLEAN_STATS));
+  it.each([0, 5, -1])('keeps placement counts intact for invalid placement %i', humanPlacement => {
     const result: MatchResult = {
       difficulty: 'easy',
       mode: 'quick',
-      humanPlacement: 0,
-      totalHandsPlayed: 4,
-      bestFanThisMatch: 1,
-      bestHandNameThisMatch: null,
-    };
-    const stats = recordMatchResult(result);
-    // placement 0 is invalid; placementCounts should remain unchanged
-    expect(stats.placementCounts).toEqual([0, 0, 0, 0]);
-    expect(stats.gamesPlayed).toBe(1);
-  });
-
-  it('recordMatchResult with humanPlacement=5 does not corrupt placementCounts', () => {
-    localStorage.setItem('16bit-mahjong-stats', JSON.stringify(CLEAN_STATS));
-    const result: MatchResult = {
-      difficulty: 'easy',
-      mode: 'quick',
-      humanPlacement: 5,
-      totalHandsPlayed: 4,
-      bestFanThisMatch: 1,
-      bestHandNameThisMatch: null,
-    };
-    const stats = recordMatchResult(result);
-    expect(stats.placementCounts).toEqual([0, 0, 0, 0]);
-    expect(stats.gamesPlayed).toBe(1);
-  });
-
-  it('recordMatchResult with negative humanPlacement does not corrupt placementCounts', () => {
-    localStorage.setItem('16bit-mahjong-stats', JSON.stringify(CLEAN_STATS));
-    const result: MatchResult = {
-      difficulty: 'easy',
-      mode: 'quick',
-      humanPlacement: -1,
+      humanPlacement,
       totalHandsPlayed: 4,
       bestFanThisMatch: 1,
       bestHandNameThisMatch: null,
@@ -181,7 +118,6 @@ describe('gameStats', () => {
   });
 
   it('multiple calls accumulate correctly', () => {
-    localStorage.setItem('16bit-mahjong-stats', JSON.stringify(CLEAN_STATS));
 
     const base: MatchResult = {
       difficulty: 'easy',

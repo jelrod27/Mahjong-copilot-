@@ -11,7 +11,6 @@ const sidebarCookie = /(?:^|;\s*)sidebar_state=(true|false)/;
 const wideScreen = "(min-width: 1280px)";
 
 function readSidebarCookie(): boolean | null {
-  if (typeof document === "undefined") return null;
   const match = document.cookie.match(sidebarCookie);
   return match ? match[1] === "true" : null;
 }
@@ -27,12 +26,8 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
   const [toggledThisSession, setToggledThisSession] = useState<boolean | null>(null);
   const open = toggledThisSession ?? storedPreference ?? isXl;
 
-  const handleOpenChange = (next: boolean) => {
-    setToggledThisSession(next);
-  };
-
   return (
-    <SidebarProvider open={open} onOpenChange={handleOpenChange}>
+    <SidebarProvider open={open} onOpenChange={setToggledThisSession}>
       {/* Static HTML cannot know the cookie. Reserve the gap before first paint,
           then let the sidebar manage its own width once React has read it. */}
       {storedPreference === undefined && (

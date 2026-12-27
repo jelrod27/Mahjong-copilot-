@@ -13,7 +13,6 @@ export interface Achievement {
   id: string;
   name: string;
   flavor: string;
-  /** Two-character badge glyph (rendered as the pixel tile face). */
   glyph: string;
   earned: boolean;
 }

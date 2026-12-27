@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
+  type GeminiVisionJsonOptions,
   GEMINI_MODEL_BALANCED,
   generateGeminiVisionJson,
   isGeminiConfigured,
@@ -16,12 +17,7 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/heif',
 ] as const);
 
-type AllowedMimeType =
-  | 'image/jpeg'
-  | 'image/png'
-  | 'image/webp'
-  | 'image/heic'
-  | 'image/heif';
+type AllowedMimeType = GeminiVisionJsonOptions['mimeType'];
 
 // ~5 MB raw image -> ~6.7 MB base64 + JSON envelope overhead
 const MAX_BODY_BYTES = 7_500_000;
@@ -76,13 +72,7 @@ async function readTextWithByteLimit(
   request: Request,
   maxBytes: number,
 ): Promise<{ text: string } | { tooLarge: true }> {
-  if (!request.body) {
-    const text = await request.text();
-    if (new TextEncoder().encode(text).byteLength > maxBytes) {
-      return { tooLarge: true };
-    }
-    return { text };
-  }
+  if (!request.body) return { text: '' };
 
   const reader = request.body.getReader();
   const decoder = new TextDecoder();

@@ -26,7 +26,6 @@ vi.mock('@/lib/soundManager', () => ({
 
 const applyActionMock = vi.fn();
 vi.mock('@/engine/turnManager', () => ({
-  initializeGame: vi.fn(),
   applyAction: (...args: unknown[]) => applyActionMock(...args),
   buildWinScoringContext: (...args: unknown[]) => buildWinScoringContextMock(...args),
   // Delegate to the claiming mock so tests arm claims in one place
@@ -60,12 +59,10 @@ vi.mock('@/engine/matchManager', () => ({
 
 const getAvailableClaimsMock = vi.fn(() => [] as unknown[]);
 vi.mock('@/engine/claiming', () => ({
-  getAvailableClaims: (...args: unknown[]) => getAvailableClaimsMock(...args),
   getBestClaimSubmission: vi.fn(() => null),
 }));
 
 vi.mock('@/engine/winDetection', () => ({
-  isWinningHand: vi.fn(() => false),
   canPlayerWin: vi.fn(() => false),
   calculateShanten: vi.fn(() => 8),
 }));
@@ -176,28 +173,32 @@ function makeMatch(game: GameState): MatchState {
 
 // ---- Tests ----------------------------------------------------------------
 
+const passesByHuman = () => applyActionMock.mock.calls.filter(
+  ([, playerId, action]) => playerId === HUMAN_ID && action.type === 'PASS',
+);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  applyActionMock.mockReset();
+  advanceMatchMock.mockClear();
+  initializeMatchMock.mockReset();
+  getAvailableClaimsMock.mockReset();
+  getAvailableClaimsMock.mockReturnValue([]);
+  buildWinScoringContextMock.mockReset();
+  buildWinScoringContextMock.mockReturnValue(null);
+  calculateScoreMock.mockReset();
+  calculateScoreMock.mockReturnValue({ fan: 0, faans: [], totalFan: 0 });
+  getAIDecisionMock.mockReset();
+  getAIDecisionMock.mockReturnValue({ action: { type: 'PASS' } });
+  vi.mocked(soundManager.play).mockClear();
+});
+
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+});
+
 describe('initialization', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    applyActionMock.mockReset();
-    advanceMatchMock.mockClear();
-    initializeMatchMock.mockReset();
-    getAvailableClaimsMock.mockReset();
-    getAvailableClaimsMock.mockReturnValue([]);
-    buildWinScoringContextMock.mockReset();
-    buildWinScoringContextMock.mockReturnValue(null);
-    calculateScoreMock.mockReset();
-    calculateScoreMock.mockReturnValue({ fan: 0, faans: [], totalFan: 0 });
-    getAIDecisionMock.mockReset();
-    getAIDecisionMock.mockReturnValue({ action: { type: 'PASS' } });
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    vi.clearAllTimers();
-    vi.useRealTimers();
-  });
-
   it('fresh start: calls initializeMatch with correct mode and difficulty', () => {
     const game = makeGame();
     const match = makeMatch(game);
@@ -229,9 +230,6 @@ describe('initialization', () => {
     ));
     act(() => { vi.advanceTimersByTime(0); });
 
-    // initializeMatch may be called more than once due to React effect re-runs when
-    // setMode/setDifficulty cause startNewGame to re-create; verify every call used
-    // the daily config.
     expect(initializeMatchMock).toHaveBeenCalled();
     for (const call of initializeMatchMock.mock.calls) {
       const opts = call[0] as Record<string, unknown>;
@@ -243,27 +241,6 @@ describe('initialization', () => {
 });
 
 describe('saved-game resume', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    applyActionMock.mockReset();
-    advanceMatchMock.mockClear();
-    initializeMatchMock.mockReset();
-    getAvailableClaimsMock.mockReset();
-    getAvailableClaimsMock.mockReturnValue([]);
-    buildWinScoringContextMock.mockReset();
-    buildWinScoringContextMock.mockReturnValue(null);
-    calculateScoreMock.mockReset();
-    calculateScoreMock.mockReturnValue({ fan: 0, faans: [], totalFan: 0 });
-    getAIDecisionMock.mockReset();
-    getAIDecisionMock.mockReturnValue({ action: { type: 'PASS' } });
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    vi.clearAllTimers();
-    vi.useRealTimers();
-  });
-
   function seedLocalStorage(
     matchOverrides: Partial<MatchState> = {},
     payloadOverrides: Record<string, unknown> = {},
@@ -376,27 +353,6 @@ describe('saved-game resume', () => {
 });
 
 describe('claim flow', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    applyActionMock.mockReset();
-    advanceMatchMock.mockClear();
-    initializeMatchMock.mockReset();
-    getAvailableClaimsMock.mockReset();
-    getAvailableClaimsMock.mockReturnValue([]);
-    buildWinScoringContextMock.mockReset();
-    buildWinScoringContextMock.mockReturnValue(null);
-    calculateScoreMock.mockReset();
-    calculateScoreMock.mockReturnValue({ fan: 0, faans: [], totalFan: 0 });
-    getAIDecisionMock.mockReset();
-    getAIDecisionMock.mockReturnValue({ action: { type: 'PASS' } });
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    vi.clearAllTimers();
-    vi.useRealTimers();
-  });
-
   /**
    * @param humanEligible whether the human holds an unanswered legal claim.
    *   The window is simultaneous, so this — not `currentPlayerIndex` — is what
@@ -445,11 +401,7 @@ describe('claim flow', () => {
     renderHook(() => useGameController('easy', 'quick'));
     act(() => { vi.advanceTimersByTime(0); });
 
-    const passCalls = applyActionMock.mock.calls.filter(
-      (c) => (c as [GameState, string, { type: string }])[1] === HUMAN_ID &&
-              (c as [GameState, string, { type: string }])[2].type === 'PASS',
-    );
-    expect(passCalls.length).toBeGreaterThanOrEqual(1);
+    expect(passesByHuman().length).toBeGreaterThanOrEqual(1);
   });
 
   it('does not auto-pass a human who was never admitted to the window', () => {
@@ -463,15 +415,10 @@ describe('claim flow', () => {
     renderHook(() => useGameController('easy', 'quick'));
     act(() => { vi.advanceTimersByTime(0); });
 
-    const passCalls = applyActionMock.mock.calls.filter(
-      (c) => (c as [GameState, string, { type: string }])[1] === HUMAN_ID &&
-              (c as [GameState, string, { type: string }])[2].type === 'PASS',
-    );
-    expect(passCalls).toHaveLength(0);
+    expect(passesByHuman()).toHaveLength(0);
   });
 
   it('claim timeout auto-passes exactly once after 11s', () => {
-    // Rotation on the human's own seat — the only state where a PASS is legal.
     const claimGame = makeClaimGame(true);
     initializeMatchMock.mockReturnValue(makeMatch(claimGame));
     getAvailableClaimsMock.mockReturnValue([
@@ -487,11 +434,7 @@ describe('claim flow', () => {
 
     act(() => { vi.advanceTimersByTime(11_000); });
 
-    const passCalls = applyActionMock.mock.calls.filter(
-      (c) => (c as [GameState, string, { type: string }])[1] === HUMAN_ID &&
-              (c as [GameState, string, { type: string }])[2].type === 'PASS',
-    );
-    expect(passCalls).toHaveLength(1);
+    expect(passesByHuman()).toHaveLength(1);
     expect(result.current.claimTimer).toBe(0);
   });
 
@@ -521,11 +464,7 @@ describe('claim flow', () => {
     // Advance 3× the timeout to verify no duplicate fires.
     act(() => { vi.advanceTimersByTime(30_000); });
 
-    const passCalls = applyActionMock.mock.calls.filter(
-      (c) => (c as [GameState, string, { type: string }])[1] === HUMAN_ID &&
-              (c as [GameState, string, { type: string }])[2].type === 'PASS',
-    );
-    expect(passCalls).toHaveLength(1);
+    expect(passesByHuman()).toHaveLength(1);
     expect(result.current.claimTimer).toBe(0);
   });
 
@@ -551,27 +490,6 @@ describe('claim flow', () => {
 });
 
 describe('scoring and AI fallback', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    applyActionMock.mockReset();
-    advanceMatchMock.mockClear();
-    initializeMatchMock.mockReset();
-    getAvailableClaimsMock.mockReset();
-    getAvailableClaimsMock.mockReturnValue([]);
-    buildWinScoringContextMock.mockReset();
-    buildWinScoringContextMock.mockReturnValue(null);
-    calculateScoreMock.mockReset();
-    calculateScoreMock.mockReturnValue({ fan: 0, faans: [], totalFan: 0 });
-    getAIDecisionMock.mockReset();
-    getAIDecisionMock.mockReturnValue({ action: { type: 'PASS' } });
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    vi.clearAllTimers();
-    vi.useRealTimers();
-  });
-
   it('scoring on win: sets scoringResult and calls advanceMatch', () => {
     const game = makeGame();
     const match = makeMatch(game);
@@ -649,28 +567,14 @@ describe('scoring and AI fallback', () => {
 
   it('AI special-action fallback: discards a tile when DECLARE_WIN is rejected', () => {
     const aiHand = [makeTile('s1', 1), makeTile('s2', 2)];
+    const [human, ai, ...others] = makeGame().players;
     const aiGame = makeGame({
       currentPlayerIndex: 1,
       turnPhase: 'discard',
       players: [
-        {
-          id: HUMAN_ID, name: 'You', isAI: false,
-          hand: [makeTile('t1', 1)], melds: [], score: 0,
-          seatWind: WindTile.EAST, isDealer: true, flowers: [],
-        },
-        {
-          id: 'ai1', name: 'AI 1', isAI: true,
-          hand: aiHand, melds: [], score: 0,
-          seatWind: WindTile.SOUTH, isDealer: false, flowers: [],
-        },
-        {
-          id: 'ai2', name: 'AI 2', isAI: true, hand: [], melds: [], score: 0,
-          seatWind: WindTile.WEST, isDealer: false, flowers: [],
-        },
-        {
-          id: 'ai3', name: 'AI 3', isAI: true, hand: [], melds: [], score: 0,
-          seatWind: WindTile.NORTH, isDealer: false, flowers: [],
-        },
+        { ...human, hand: [makeTile('t1', 1)] },
+        { ...ai, hand: aiHand },
+        ...others,
       ],
     });
     initializeMatchMock.mockReturnValue(makeMatch(aiGame));
@@ -688,7 +592,6 @@ describe('scoring and AI fallback', () => {
     renderHook(() => useGameController('easy', 'quick'));
     act(() => { vi.advanceTimersByTime(0); });
 
-    // Advance past easy discard delay (2000ms)
     act(() => { vi.advanceTimersByTime(2500); });
 
     const discardCalls = applyActionMock.mock.calls.filter(

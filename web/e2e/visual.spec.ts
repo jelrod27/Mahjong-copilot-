@@ -3,16 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * macOS and Linux have separate committed baselines. If a platform's
- * baseline is missing, skip loudly. To restore Linux snapshots:
- *   1. on Linux, run
- *        UPDATE_SNAPSHOTS=1 npm run test:e2e -- visual.spec.ts --update-snapshots
- *      (or download the `playwright-snapshots` artifact that CI generates
- *      on failure or when the Linux baseline is missing)
- *   2. commit the resulting `*-chromium-linux.png` files
- * These then run automatically — no code change needed.
- *
- * `UPDATE_SNAPSHOTS=1` is load-bearing, not belt-and-braces — see below.
+ * macOS and Linux use separate baselines. Missing baselines skip the tests.
+ * To regenerate snapshots locally, run
+ * UPDATE_SNAPSHOTS=1 npm run test:e2e -- visual.spec.ts --update-snapshots
+ * CI also publishes playwright-snapshots on failure or a missing Linux baseline.
+ * Review the generated images and commit the matching platform files.
  */
 const SNAPSHOT_PLATFORM = process.platform === 'darwin' ? 'darwin' : 'linux';
 const HAS_BASELINES = fs.existsSync(

@@ -1,5 +1,4 @@
 import { ProgressState, ProgressAction } from '../actions/progressActions';
-import { UserProgress } from '@/models/UserProgress';
 import {
   PROGRESS_LOAD_START,
   PROGRESS_LOAD_SUCCESS,

@@ -89,10 +89,8 @@ export default function SettingsPageClient() {
     [],
   );
 
-  // Toast state
   const [toast, setToast] = useState<string | null>(null);
 
-  // Confirmation dialogs
   const [confirmAction, setConfirmAction] = useState<'clearStats' | 'resetAll' | null>(null);
 
   // Persist Redux settings to localStorage on every change
@@ -100,7 +98,6 @@ export default function SettingsPageClient() {
     saveSettings(settings);
   }, [settings]);
 
-  // Sync sound manager with Redux state
   useEffect(() => {
     soundManager.setEnabled(settings.soundEnabled);
   }, [settings.soundEnabled]);
@@ -150,7 +147,6 @@ export default function SettingsPageClient() {
 
   return (
     <div className="max-w-lg mx-auto space-y-6 animate-slide-up px-1 pb-8">
-      {/* Header */}
       <div className="flex items-center gap-3">
         <Settings size={40} className="text-info shrink-0" aria-hidden />
         <div>
@@ -161,7 +157,6 @@ export default function SettingsPageClient() {
         </div>
       </div>
 
-      {/* ── Accessibility ─────────────────────────────────────────────── */}
       <section className="ds-panel p-4 space-y-3" aria-labelledby="settings-access-heading">
         <h2
           id="settings-access-heading"
@@ -177,7 +172,6 @@ export default function SettingsPageClient() {
         />
       </section>
 
-      {/* ── Sound & Music ─────────────────────────────────────────────── */}
       <section className="ds-panel p-4 space-y-3" aria-labelledby="settings-sound-heading">
         <h2
           id="settings-sound-heading"
@@ -196,7 +190,6 @@ export default function SettingsPageClient() {
         />
       </section>
 
-      {/* ── Display ───────────────────────────────────────────────────── */}
       <section className="ds-panel p-4 space-y-3" aria-labelledby="settings-display-heading">
         <h2
           id="settings-display-heading"
@@ -227,7 +220,6 @@ export default function SettingsPageClient() {
         </div>
       </section>
 
-      {/* ── Cosmetics ─────────────────────────────────────────────────── */}
       <section className="ds-panel p-4 space-y-3" aria-labelledby="settings-cosmetics-heading">
         <h2
           id="settings-cosmetics-heading"
@@ -243,7 +235,6 @@ export default function SettingsPageClient() {
         </Link>
       </section>
 
-      {/* ── Game Preferences ──────────────────────────────────────────── */}
       <section className="ds-panel p-4 space-y-4" aria-labelledby="settings-game-heading">
         <h2
           id="settings-game-heading"
@@ -252,7 +243,6 @@ export default function SettingsPageClient() {
           Game Preferences
         </h2>
 
-        {/* Turn timer */}
         <div>
           <span className="font-sans text-foreground block mb-2">Turn timer</span>
           <div className="flex gap-2 flex-wrap">
@@ -272,7 +262,6 @@ export default function SettingsPageClient() {
           </div>
         </div>
 
-        {/* Tile numbers */}
         <div>
           <span className="font-sans text-foreground block mb-1">Tile numbers</span>
           <p className="text-muted-foreground text-xs font-sans mb-2">
@@ -312,7 +301,6 @@ export default function SettingsPageClient() {
           </div>
         </div>
 
-        {/* Game speed */}
         <div>
           <span className="font-sans text-foreground block mb-1">Game speed</span>
           <p className="text-muted-foreground text-xs font-sans mb-2">
@@ -338,7 +326,6 @@ export default function SettingsPageClient() {
           </div>
         </div>
 
-        {/* Auto-pass */}
         <ToggleRow
           checked={gamePrefs.autoPass}
           onChange={(v) => updateGamePref('autoPass', v)}
@@ -346,7 +333,6 @@ export default function SettingsPageClient() {
           description="Automatically pass during claim phase when you have no valid claims"
         />
 
-        {/* In-game overlay mode */}
         <div>
           <span className="font-sans text-foreground block mb-1">In-game overlay</span>
           <p className="text-muted-foreground text-xs font-sans mb-2">
@@ -372,7 +358,6 @@ export default function SettingsPageClient() {
           </div>
         </div>
 
-        {/* Tutor sub-toggle — only when tutor overlay is selected */}
         {settings.displayMode === 'tutor' && (
           <ToggleRow
             checked={settings.showTutor}
@@ -382,7 +367,6 @@ export default function SettingsPageClient() {
           />
         )}
 
-        {/* Live faan meter */}
         <ToggleRow
           checked={settings.liveFaanMeter}
           onChange={(v) => void dispatch(setLiveFaanMeter(v))}
@@ -390,7 +374,6 @@ export default function SettingsPageClient() {
           description="During play, show what faan your hand is building toward and whether it meets the 3-faan minimum."
         />
 
-        {/* Music */}
         <ToggleRow
           checked={settings.musicEnabled}
           onChange={(v) => void dispatch(setMusicEnabled(v))}
@@ -429,7 +412,6 @@ export default function SettingsPageClient() {
           </div>
         )}
 
-        {/* CRT effect */}
         <ToggleRow
           checked={settings.crtEffect}
           onChange={(v) => void dispatch(setCrtEffect(v))}
@@ -437,7 +419,6 @@ export default function SettingsPageClient() {
           description="Retro display effect over the game table. Pure cosmetics — disable if it strains your eyes."
         />
 
-        {/* Tile voice callouts */}
         <div>
           <span className="font-sans text-foreground block mb-1">Tile voice callouts</span>
           <p className="text-muted-foreground text-xs font-sans mb-2">
@@ -465,7 +446,6 @@ export default function SettingsPageClient() {
         </div>
       </section>
 
-      {/* ── Data ──────────────────────────────────────────────────────── */}
       <section className="ds-panel p-4 space-y-3" aria-labelledby="settings-data-heading">
         <h2
           id="settings-data-heading"
@@ -505,7 +485,6 @@ export default function SettingsPageClient() {
         )}
       </section>
 
-      {/* ── Toast ─────────────────────────────────────────────────────── */}
       {toast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 ds-panel px-4 py-2 border-success text-success font-sans text-sm animate-slide-up z-50">
           {toast}
@@ -514,8 +493,6 @@ export default function SettingsPageClient() {
     </div>
   );
 }
-
-// ── Reusable toggle row ──────────────────────────────────────────────────
 
 function ToggleRow({
   checked,
@@ -545,8 +522,6 @@ function ToggleRow({
     </label>
   );
 }
-
-// ── Inline confirmation row ──────────────────────────────────────────────
 
 function ConfirmRow({
   message,

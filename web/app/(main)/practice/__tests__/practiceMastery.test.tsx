@@ -1,10 +1,5 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
-}));
 
 vi.mock('../TileQuiz', () => ({ default: () => <div>TileQuiz</div> }));
 vi.mock('../ScoringQuiz', () => ({ default: () => <div>ScoringQuiz</div> }));
@@ -17,10 +12,6 @@ vi.mock('@/components/game/HintOverlay', () => ({ default: () => null }));
 import PracticePage from '../page';
 
 const STATS_KEY = '16bit-mahjong-stats';
-
-beforeEach(() => {
-  localStorage.clear();
-});
 
 describe('PracticeMenu mastery hydration (PRACTICE-01)', () => {
   it('shows New mastery and START on every card when no quizzes have been played', async () => {
@@ -38,15 +29,6 @@ describe('PracticeMenu mastery hydration (PRACTICE-01)', () => {
     localStorage.setItem(
       STATS_KEY,
       JSON.stringify({
-        gamesPlayed: 0,
-        gamesWon: 0,
-        totalHandsPlayed: 0,
-        bestFan: 0,
-        bestHandName: null,
-        byDifficulty: { easy: { played: 0, won: 0 }, medium: { played: 0, won: 0 }, hard: { played: 0, won: 0 } },
-        byMode: { quick: { played: 0, won: 0 }, full: { played: 0, won: 0 } },
-        placementCounts: [0, 0, 0, 0],
-        lastPlayedAt: null,
         quizzes: {
           'tile-quiz': { played: 5, best: 9, lastScore: 7, lastPlayedAt: '2026-05-01T00:00:00Z' },
         },
@@ -67,15 +49,6 @@ describe('PracticeMenu mastery hydration (PRACTICE-01)', () => {
     localStorage.setItem(
       STATS_KEY,
       JSON.stringify({
-        gamesPlayed: 0,
-        gamesWon: 0,
-        totalHandsPlayed: 0,
-        bestFan: 0,
-        bestHandName: null,
-        byDifficulty: { easy: { played: 0, won: 0 }, medium: { played: 0, won: 0 }, hard: { played: 0, won: 0 } },
-        byMode: { quick: { played: 0, won: 0 }, full: { played: 0, won: 0 } },
-        placementCounts: [0, 0, 0, 0],
-        lastPlayedAt: null,
         quizzes: {
           'tile-quiz': { played: 5, best: 10, lastScore: 10, lastPlayedAt: '2026-05-01T00:00:00Z' }, // mastered
           'scoring-quiz': { played: 3, best: 4, lastScore: 4, lastPlayedAt: '2026-05-02T00:00:00Z' }, // needs-work

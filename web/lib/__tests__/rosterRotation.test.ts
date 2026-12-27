@@ -1,16 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { AppConstants } from '@/constants/appConstants';
 import { rosterForMatchIndex, resolveMatchRoster } from '../rosterRotation';
 
 describe('rosterRotation', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-  });
-
   it('alternates rosters by match index', () => {
     expect(rosterForMatchIndex(0)).toBe('default');
     expect(rosterForMatchIndex(1)).toBe('alt');

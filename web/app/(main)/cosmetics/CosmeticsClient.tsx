@@ -19,8 +19,6 @@ import {
   TABLE_FELTS,
   ROSTERS,
   isPaletteUnlocked,
-  TableFeltId,
-  RosterId,
   TilePalette,
 } from '@/lib/cosmetics';
 import RetroTile from '@/components/game/RetroTile';
@@ -29,10 +27,6 @@ import { NPCS, NpcId } from '@/content/npcs';
 import { TileSuit, TileType } from '@/models/Tile';
 import { PageHeader } from '@/components/ui/page-header';
 
-/* ─────────────────────────────────────────
-   Sample tiles for palette previews — three
-   tiles per preview cover dot/bamboo/dragon.
-   ───────────────────────────────────────── */
 const PREVIEW_TILES = [
   { id: 'preview-dot', suit: TileSuit.DOT, type: TileType.SUIT, number: 5, nameEnglish: '5 Dot', nameChinese: '', nameJapanese: '', assetPath: '' },
   { id: 'preview-bam', suit: TileSuit.BAMBOO, type: TileType.SUIT, number: 3, nameEnglish: '3 Bamboo', nameChinese: '', nameJapanese: '', assetPath: '' },
@@ -92,16 +86,6 @@ export default function CosmeticsPage() {
     );
   }
 
-  const onPickFelt = (id: TableFeltId) => {
-    void dispatch(setTableFelt(id));
-  };
-  const onPickRoster = (id: RosterId) => {
-    void dispatch(setNpcRoster(id));
-  };
-  const onPickAutoRotate = () => {
-    void dispatch(setNpcRosterMode('auto'));
-  };
-
   return (
     <div className="min-h-screen pb-12">
       <PageHeader
@@ -137,7 +121,6 @@ export default function CosmeticsPage() {
         </div>
       </section>
 
-      {/* NPC roster */}
       <section className="px-4 pt-6">
         <h2 className="font-display text-xs text-highlight tracking-wider mb-3">OPPONENT ROSTER</h2>
         <div className="grid grid-cols-1 gap-3">
@@ -145,7 +128,7 @@ export default function CosmeticsPage() {
             label="Auto rotate"
             description="Alternate Original Crew and Night Shift each new match."
             active={npcRosterMode === 'auto'}
-            onClick={onPickAutoRotate}
+            onClick={() => void dispatch(setNpcRosterMode('auto'))}
             testId="roster-card-auto"
           >
             <div className="flex items-center justify-center gap-2 py-2">
@@ -160,7 +143,7 @@ export default function CosmeticsPage() {
               label={roster.label}
               description={roster.description}
               active={npcRosterMode === 'fixed' && roster.id === npcRoster}
-              onClick={() => onPickRoster(roster.id)}
+              onClick={() => void dispatch(setNpcRoster(roster.id))}
               testId={`roster-card-${roster.id}`}
             >
               <div className="flex items-center justify-center gap-3 py-2">
@@ -173,7 +156,6 @@ export default function CosmeticsPage() {
         </div>
       </section>
 
-      {/* Table felts */}
       <section className="px-4 pt-8">
         <h2 className="font-display text-xs text-highlight tracking-wider mb-3">TABLE FELT</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -183,7 +165,7 @@ export default function CosmeticsPage() {
               label={felt.label}
               description={felt.description}
               active={felt.id === tableFelt}
-              onClick={() => onPickFelt(felt.id)}
+              onClick={() => void dispatch(setTableFelt(felt.id))}
               testId={`felt-card-${felt.id}`}
             >
               <div
@@ -197,10 +179,6 @@ export default function CosmeticsPage() {
     </div>
   );
 }
-
-/* ─────────────────────────────────────────
-   Card primitive
-   ───────────────────────────────────────── */
 
 function CosmeticCard({
   label,
@@ -246,10 +224,6 @@ function CosmeticCard({
     </button>
   );
 }
-
-/* ─────────────────────────────────────────
-   Portraits
-   ───────────────────────────────────────── */
 
 function RosterPreviewMember({ id }: { id: NpcId }) {
   const npc = NPCS[id];

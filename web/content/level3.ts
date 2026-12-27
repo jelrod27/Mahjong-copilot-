@@ -1,7 +1,7 @@
 // Level 3: Hand Combinations & Scoring Fundamentals
 // Learn common winning hand patterns and basic scoring concepts
 
-import {Lesson, QuizQuestion, Level} from './level1';
+import type { Level } from './level1';
 
 export const Level3: Level = {
   id: 3,
@@ -10,7 +10,6 @@ export const Level3: Level = {
   recommendedAction: "Discover the patterns that score points.",
   unlockRequirement: "Complete Level 2",
   lessons: [
-    // LESSON 1: Winning Hand Structure
     {
       id: "3-1",
       title: "What Makes a Winning Mahjong Hand?",
@@ -39,7 +38,6 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-1-1",
-          type: "multiple-choice",
           question: "How many tiles are in a standard complete hand with no kongs?",
           options: ["12", "13", "14", "16"],
           correctAnswer: "14",
@@ -47,7 +45,6 @@ export const Level3: Level = {
         },
         {
           id: "q3-1-2",
-          type: "multiple-choice",
           question: "Which of these is optional in a standard complete hand?",
           options: ["4 sets", "1 pair", "At least 1 Kong", "Two identical tiles for the pair"],
           correctAnswer: "At least 1 Kong",
@@ -56,7 +53,6 @@ export const Level3: Level = {
       ]
     },
 
-    // LESSON 2: All Pungs Hand
     {
       id: "3-2",
       title: "All Pungs (對對和)",
@@ -82,7 +78,6 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-2-1",
-          type: "multiple-choice",
           question: "In All Pungs, how many sets must be pungs or kongs?",
           options: ["2", "3", "4", "5"],
           correctAnswer: "4",
@@ -91,7 +86,6 @@ export const Level3: Level = {
       ]
     },
 
-    // LESSON 3: All Chows Hand
     {
       id: "3-3",
       title: "All Chows (平和)",
@@ -117,7 +111,6 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-3-1",
-          type: "multiple-choice",
           question: "Can an All Chows hand contain a Pung?",
           options: ["Yes, one Pung is allowed", "No, only Chows allowed", "Yes, if it's a Kong", "Only in Chinese variants"],
           correctAnswer: "No, only Chows allowed",
@@ -126,7 +119,6 @@ export const Level3: Level = {
       ]
     },
 
-    // LESSON 4: Mixed Hand
     {
       id: "3-4",
       title: "Mixed Hand",
@@ -155,7 +147,6 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-4-1",
-          type: "multiple-choice",
           question: "Which hand configuration is most common?",
           options: ["All Pungs", "All Chows", "Mixed (Pungs + Chows)", "Seven Pairs"],
           correctAnswer: "Mixed (Pungs + Chows)",
@@ -164,7 +155,6 @@ export const Level3: Level = {
       ]
     },
 
-    // LESSON 5: Honors & Suit Mix
     {
       id: "3-5",
       title: "Using Honor Tiles",
@@ -192,7 +182,6 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-5-1",
-          type: "multiple-choice",
           question: "Can Winds form a Chow?",
           options: ["Yes: East-South-West", "Yes: East-South-North", "No, Winds cannot form sequences", "Only in Hong Kong rules"],
           correctAnswer: "No, Winds cannot form sequences",
@@ -201,7 +190,6 @@ export const Level3: Level = {
       ]
     },
 
-    // LESSON 6: Basic Scoring Concepts
     {
       id: "3-6",
       title: "How Scoring Works",
@@ -232,7 +220,6 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-6-1",
-          type: "multiple-choice",
           question: "Which set earns the one-faan dragon bonus?",
           options: ["A chow of Dots", "A pung of Green Dragons", "A pung of 5 Bamboo", "A pung of East Winds"],
           correctAnswer: "A pung of Green Dragons",
@@ -241,7 +228,6 @@ export const Level3: Level = {
       ]
     },
 
-    // LESSON 7: Hand Building Practice
     {
       id: "3-7",
       title: "Build a Winning Hand",
@@ -266,7 +252,6 @@ export const Level3: Level = {
       interactiveType: 'hand-builder'
     },
 
-    // LESSON 8: Summary
     {
       id: "3-8",
       title: "Mahjong Hand Patterns Quiz",
@@ -287,7 +272,6 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-8-1",
-          type: "multiple-choice",
           question: "An All Pungs hand scores more than a Mixed hand because:",
           options: ["It has more tiles", "It's harder to achieve", "It uses only red tiles", "It's required for winning"],
           correctAnswer: "It's harder to achieve",
@@ -295,7 +279,6 @@ export const Level3: Level = {
         },
         {
           id: "q3-8-2",
-          type: "multiple-choice",
           question: "Which tiles can form a Chow?",
           options: ["Only Dots", "Any suit tiles (Dots/Bamboo/Characters)", "Only Winds", "Any tile"],
           correctAnswer: "Any suit tiles (Dots/Bamboo/Characters)",
@@ -305,5 +288,3 @@ export const Level3: Level = {
     }
   ]
 };
-
-export default Level3;

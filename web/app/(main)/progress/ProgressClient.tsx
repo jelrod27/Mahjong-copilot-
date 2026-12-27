@@ -56,6 +56,28 @@ function PlacementBar({ counts }: { counts: [number, number, number, number] }) 
   );
 }
 
+function WinBreakdown({ title, rows, showRate }: {
+  title: string;
+  rows: { label: string; played: number; won: number }[];
+  showRate?: boolean;
+}) {
+  return (
+    <div className="ds-panel p-3">
+      <div className="font-display text-[9px] text-info mb-2">{title}</div>
+      <div className="space-y-1">
+        {rows.map(({ label, played, won }) => played === 0 ? null : (
+          <div key={label} className="flex justify-between font-sans text-sm">
+            <span className="text-foreground capitalize">{label}</span>
+            <span className="text-muted-foreground">
+              {won}/{played} won{showRate && ` (${Math.round((won / played) * 100)}%)`}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // Stable identity: useSyncExternalStore compares snapshots by reference.
 const NO_ACHIEVEMENTS: Achievement[] = [];
 
@@ -132,7 +154,6 @@ export default function ProgressPage() {
 
   return (
     <div className="min-h-screen px-4 py-8 max-w-md mx-auto">
-      {/* Header */}
       <div className="text-center mb-6">
         <TrendingUp size={32} className="text-highlight mx-auto mb-2" />
         <h1 className="font-display text-sm text-info ds-text-glow mb-1">YOUR PROGRESS</h1>
@@ -143,7 +164,6 @@ export default function ProgressPage() {
 
       {daily && <DailyHandProgress {...daily} />}
 
-      {/* Practice quiz stats — shown whenever any quiz has been completed */}
       {hasQuizzed && (
         <div className="ds-panel p-3 mb-4" data-testid="quiz-stats">
           <div className="font-display text-[9px] text-info mb-2">PRACTICE QUIZZES</div>
@@ -177,20 +197,17 @@ export default function ProgressPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Overview stats */}
           <div className="grid grid-cols-3 gap-2">
             <StatCard label="GAMES" value={stats.gamesPlayed} />
             <StatCard label="WINS" value={stats.gamesWon} sub={`${winRate}% rate`} />
             <StatCard label="AVG PLACE" value={avgPlacement} sub="out of 4" />
           </div>
 
-          {/* Placement distribution */}
           <div className="ds-panel p-3">
             <div className="font-display text-[9px] text-info mb-2">PLACEMENT DISTRIBUTION</div>
             <PlacementBar counts={stats.placementCounts} />
           </div>
 
-          {/* Best hand */}
           {stats.bestFan > 0 && (
             <div className="ds-panel p-3 text-center">
               <div className="font-display text-[9px] text-highlight mb-1">BEST HAND</div>
@@ -203,53 +220,22 @@ export default function ProgressPage() {
             </div>
           )}
 
-          {/* Difficulty breakdown */}
-          <div className="ds-panel p-3">
-            <div className="font-display text-[9px] text-info mb-2">BY DIFFICULTY</div>
-            <div className="space-y-1">
-              {(['easy', 'medium', 'hard'] as const).map(d => {
-                const data = stats.byDifficulty[d];
-                if (data.played === 0) return null;
-                const rate = Math.round((data.won / data.played) * 100);
-                return (
-                  <div key={d} className="flex justify-between font-sans text-sm">
-                    <span className="text-foreground capitalize">{d}</span>
-                    <span className="text-muted-foreground">
-                      {data.won}/{data.played} won ({rate}%)
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <WinBreakdown
+            title="BY DIFFICULTY"
+            rows={(['easy', 'medium', 'hard'] as const).map(d => ({ ...stats.byDifficulty[d], label: d }))}
+            showRate
+          />
+          <WinBreakdown
+            title="BY MODE"
+            rows={(['quick', 'full'] as const).map(m => ({ ...stats.byMode[m], label: `${m} game` }))}
+          />
 
-          {/* Mode breakdown */}
-          <div className="ds-panel p-3">
-            <div className="font-display text-[9px] text-info mb-2">BY MODE</div>
-            <div className="space-y-1">
-              {(['quick', 'full'] as const).map(m => {
-                const data = stats.byMode[m];
-                if (data.played === 0) return null;
-                return (
-                  <div key={m} className="flex justify-between font-sans text-sm">
-                    <span className="text-foreground capitalize">{m} game</span>
-                    <span className="text-muted-foreground">
-                      {data.won}/{data.played} won
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Total hands */}
           <div className="ds-panel p-3 text-center">
             <div className="font-display text-[9px] text-muted-foreground mb-1">TOTAL HANDS PLAYED</div>
             <div className="font-display text-sm text-info">{stats.totalHandsPlayed}</div>
           </div>
         </div>
       )}
-      {/* Achievements */}
       {achievements.length > 0 && (
         <div className="mt-6">
           <h2 className="font-display text-[10px] text-info uppercase tracking-[0.3em] mb-3">

@@ -99,13 +99,7 @@ describe('getTutorAdvice — discard phase', () => {
 
   // Tenpai fixture: 4 pungs + a single 5-dot — needs another 5-dot to win.
   // 13 tiles (no draw yet) so we are evaluating "what to keep."
-  const tenpaiHand = () => [
-    dot(1, 1), dot(1, 2), dot(1, 3),
-    dot(2, 1), dot(2, 2), dot(2, 3),
-    dot(3, 1), dot(3, 2), dot(3, 3),
-    dot(4, 1), dot(4, 2), dot(4, 3),
-    dot(5, 1),
-  ];
+  const tenpaiHand = () => buildAllPungsHand().slice(0, 13);
 
   it('flags isTenpai on a one-away hand', () => {
     const player = makePlayer({ hand: tenpaiHand() });
@@ -144,17 +138,18 @@ describe('getTutorAdvice — discard phase', () => {
     expect(advice?.message).not.toContain('TENPAI');
   });
 
+  const scatteredHand = () => [
+    dot(1), dot(4), dot(7),
+    bam(2), bam(5), bam(8),
+    char(3), char(6), char(9),
+    windTile(WindTile.EAST),
+    windTile(WindTile.SOUTH),
+    dragonTile(DragonTile.RED),
+    dragonTile(DragonTile.GREEN),
+  ];
+
   it('returns a suggested discard with classifications for non-tenpai hands', () => {
-    // Random scrap hand far from a win
-    const hand = [
-      dot(1), dot(4), dot(7),
-      bam(2), bam(5), bam(8),
-      char(3), char(6), char(9),
-      windTile(WindTile.EAST),
-      windTile(WindTile.SOUTH),
-      dragonTile(DragonTile.RED),
-      dragonTile(DragonTile.GREEN),
-    ];
+    const hand = scatteredHand();
     const player = makePlayer({ hand });
     const state = makeGameState({ players: [player] });
 
@@ -169,15 +164,7 @@ describe('getTutorAdvice — discard phase', () => {
   });
 
   it('starts the discard message with the suggested tile name', () => {
-    const hand = [
-      dot(1), dot(4), dot(7),
-      bam(2), bam(5), bam(8),
-      char(3), char(6), char(9),
-      windTile(WindTile.EAST),
-      windTile(WindTile.SOUTH),
-      dragonTile(DragonTile.RED),
-      dragonTile(DragonTile.GREEN),
-    ];
+    const hand = scatteredHand();
     const player = makePlayer({ hand });
     const state = makeGameState({ players: [player] });
 
@@ -260,16 +247,18 @@ describe('getTutorAdvice — concrete discard reasons (PRD GAME-04)', () => {
     expect(southClassification).toBeDefined();
   });
 
+  const isolatedHonorsHand = () => [
+    dot(1), dot(4), dot(7),
+    bam(2), bam(5), bam(8),
+    char(3), char(6), char(9),
+    windTile(WindTile.WEST),
+    windTile(WindTile.NORTH),
+    dragonTile(DragonTile.WHITE),
+    dragonTile(DragonTile.RED),
+  ];
+
   it('never falls back to the old vague "distance from winning" copy as the primary reason', () => {
-    const hand = [
-      dot(1), dot(4), dot(7),
-      bam(2), bam(5), bam(8),
-      char(3), char(6), char(9),
-      windTile(WindTile.WEST),
-      windTile(WindTile.NORTH),
-      dragonTile(DragonTile.WHITE),
-      dragonTile(DragonTile.RED),
-    ];
+    const hand = isolatedHonorsHand();
     const advice = adviceFor(hand);
     // The PRD-flagged anti-pattern phrase shouldn't be the *primary* reason
     // any more — though "stays the same distance from winning" is fine as a
@@ -278,15 +267,7 @@ describe('getTutorAdvice — concrete discard reasons (PRD GAME-04)', () => {
   });
 
   it('classifies every non-bonus tile in the hand', () => {
-    const hand = [
-      dot(1), dot(4), dot(7),
-      bam(2), bam(5), bam(8),
-      char(3), char(6), char(9),
-      windTile(WindTile.WEST),
-      windTile(WindTile.NORTH),
-      dragonTile(DragonTile.WHITE),
-      dragonTile(DragonTile.RED),
-    ];
+    const hand = isolatedHonorsHand();
     const player = makePlayer({ hand });
     const state = makeGameState({ players: [player] });
 

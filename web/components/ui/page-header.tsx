@@ -3,21 +3,13 @@ import { SectionLabel } from './section-label';
 
 /**
  * The gradient hero at the top of a `(main)` page.
- *
- * Replaces five near-identical blocks (`/learn`, `/practice`, `/reference`,
- * `/cosmetics`, `/learn/[levelId]`). They shared markup exactly; the only
- * variation was the eyebrow tone and whether a trailing margin was present
- * under the description, both of which are props here.
- *
- * The landing page's hero is deliberately NOT migrated — plan 026 built it as
- * a distinct full-bleed treatment, and plan 023 excludes it.
  */
 
-export interface PageHeaderProps {
+interface PageHeaderProps {
   /** Small-caps overline, e.g. "LEARN MAHJONG". */
   eyebrow: string;
   /** Eyebrow colour role. `/learn/[levelId]` uses highlight; the rest use info. */
-  eyebrowTone?: 'info' | 'highlight' | 'muted' | 'success';
+  eyebrowTone?: React.ComponentProps<typeof SectionLabel>['tone'];
   title: string;
   description?: string;
   /**
@@ -66,5 +58,3 @@ export function PageHeader({
     </div>
   );
 }
-
-export default PageHeader;

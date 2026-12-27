@@ -13,8 +13,6 @@
  */
 export type BeginnerAssistSetting = 'auto' | 'on' | 'off';
 
-export const BEGINNER_ASSIST_SETTINGS: readonly BeginnerAssistSetting[] = ['auto', 'on', 'off'];
-
 export function isBeginnerAssistSetting(value: unknown): value is BeginnerAssistSetting {
   return value === 'auto' || value === 'on' || value === 'off';
 }

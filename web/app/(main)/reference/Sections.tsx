@@ -1,10 +1,6 @@
 import { GLOSSARY } from '@/content/glossary';
 import { BASE_POINTS, FAN_TABLE, LIMIT_HANDS, LIMIT_FAN, MAX_PAYMENT, paymentForFan } from '@/content/scoringReference';
 
-/* ─────────────────────────────────────────
-   Scoring Tab
-   ───────────────────────────────────────── */
-
 const PAYMENT_TABLE = Array.from({ length: LIMIT_FAN + 1 }, (_, fan) => ({
   fan: fan === LIMIT_FAN ? fan + '+' : String(fan),
   payment: paymentForFan(fan).toLocaleString('en-US'),
@@ -14,7 +10,6 @@ const PAYMENT_TABLE = Array.from({ length: LIMIT_FAN + 1 }, (_, fan) => ({
 export function ScoringTab() {
   return (
     <div className="space-y-6">
-      {/* Formula */}
       <div className="rounded-xl bg-surface p-4 border-l-4 border-highlight">
         <p className="font-display text-[10px] text-highlight tracking-wider mb-2">PAYMENT FORMULA</p>
         <p className="text-lg font-sans text-info font-bold">
@@ -25,7 +20,6 @@ export function ScoringTab() {
         </p>
       </div>
 
-      {/* Fan Table */}
       <div>
         <h2 className="font-display text-xs text-info mb-3">FAN TABLE</h2>
         <div className="space-y-1">
@@ -43,7 +37,6 @@ export function ScoringTab() {
         </div>
       </div>
 
-      {/* Payment Table */}
       <div>
         <h2 className="font-display text-xs text-info mb-3">BASE PAYMENT TABLE</h2>
         <div className="rounded-xl bg-surface overflow-hidden">
@@ -74,10 +67,6 @@ export function ScoringTab() {
   );
 }
 
-/* ─────────────────────────────────────────
-   Hands Tab
-   ───────────────────────────────────────── */
-
 export function HandsTab() {
   return (
     <div className="space-y-4">
@@ -105,10 +94,6 @@ export function HandsTab() {
     </div>
   );
 }
-
-/* ─────────────────────────────────────────
-   Glossary Tab
-   ───────────────────────────────────────── */
 
 export function GlossaryTab() {
   return (

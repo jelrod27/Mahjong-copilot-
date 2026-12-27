@@ -6,7 +6,7 @@
  * tamper with the raw JSON per case before calling loadGame().
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { saveGame, loadGame } from '../matchStorage';
 import { initializeMatch } from '@/engine/matchManager';
 import { applyAction, getLegalClaims, canActInClaimWindow } from '@/engine/turnManager';
@@ -14,7 +14,6 @@ import { getAIDecision, getAIClaimDecision } from '@/engine/ai';
 import { validateSavedGamePayload } from '../savedGameValidator';
 import type { GameState } from '@/models/GameState';
 import type { GameAction } from '@/engine/types';
-import { matchStateToJson } from '@/models/MatchState';
 
 const KEY = 'mahjong_match_in_progress';
 
@@ -38,9 +37,6 @@ describe('matchStorage validation', () => {
   let basePayload: Record<string, unknown>;
 
   beforeEach(() => {
-    localStorage.clear();
-
-    // Build a real match with a deterministic seed and save it
     const match = initializeMatch({
       mode: 'quick',
       difficulty: 'easy',
@@ -53,15 +49,9 @@ describe('matchStorage validation', () => {
     basePayload = getPayload();
   });
 
-  afterEach(() => {
-    localStorage.clear();
-  });
-
-  // Case 1: valid baseline — loadGame returns non-null; storage is NOT cleared
   it('accepts a valid baseline save', () => {
     const result = loadGame();
     expect(result).not.toBeNull();
-    // Storage should still be present (not cleared)
     expect(getRaw()).not.toBeNull();
   });
 
@@ -158,7 +148,6 @@ describe('matchStorage validation', () => {
     expect(steps).toBeGreaterThan(10);
   });
 
-  // Case 2: player hand inflated to 200 copies of one tile
   it('rejects a hand inflated to 200 copies of one tile', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
@@ -171,14 +160,12 @@ describe('matchStorage validation', () => {
     expect(getRaw()).toBeNull();
   });
 
-  // Case 3: five copies of the same tile kind split across wall and a hand
   it('rejects five copies of the same tile kind across wall and hand', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
     const fakeTile = { id: 'dot_5_1', suit: 'dot', type: 'suit', number: 5, nameEnglish: 'Five Dot', nameChinese: '五筒', nameJapanese: '五筒', assetPath: 'assets/tiles/dot_5.svg' };
     // Place 5 copies total: 3 in wall + 2 in player 0's hand
     const wall = (game['wall'] as Record<string, unknown>[]).slice(0, 3);
-    // Replace first 3 wall tiles with our target tile
     for (let i = 0; i < 3; i++) wall[i] = { ...fakeTile, id: `dot_5_${i + 1}` };
     game['wall'] = wall;
     const players = game['players'] as Record<string, unknown>[];
@@ -192,7 +179,6 @@ describe('matchStorage validation', () => {
     expect(getRaw()).toBeNull();
   });
 
-  // Case 4: players array with 3 entries
   it('rejects a players array with 3 entries', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
@@ -204,7 +190,6 @@ describe('matchStorage validation', () => {
     expect(getRaw()).toBeNull();
   });
 
-  // Case 5: currentPlayerIndex: 99
   it('rejects currentPlayerIndex of 99', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
@@ -215,7 +200,6 @@ describe('matchStorage validation', () => {
     expect(getRaw()).toBeNull();
   });
 
-  // Case 6: phase: 'hacked'
   it('rejects an invalid game phase', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
@@ -226,7 +210,6 @@ describe('matchStorage validation', () => {
     expect(getRaw()).toBeNull();
   });
 
-  // Case 7: turnHistory inflated to 5000 entries
   it('rejects turnHistory inflated to 5000 entries', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
@@ -242,7 +225,6 @@ describe('matchStorage validation', () => {
     expect(getRaw()).toBeNull();
   });
 
-  // Case 8: playerScores: ['a','b','c','d'] on the match
   it('rejects non-numeric playerScores on the match', () => {
     const payload = structuredClone(basePayload);
     const match = payload['match'] as Record<string, unknown>;
@@ -253,7 +235,6 @@ describe('matchStorage validation', () => {
     expect(getRaw()).toBeNull();
   });
 
-  // Case 9: non-object garbage
   it('rejects non-object garbage stored at the key', () => {
     localStorage.setItem(KEY, '"just a string"');
 

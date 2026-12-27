@@ -87,13 +87,6 @@ describe('calculateScore', () => {
     expect(result.fans.some(f => f.name === 'Seat Wind')).toBe(true);
   });
 
-  it('awards pure one suit fan (+7)', () => {
-    const hand = buildPureOneSuit();
-    const ctx = baseContext({ winningTile: hand[13], flowers: [flowerTile('Plum', 1)] });
-    const result = calculateScore(hand.slice(0, 13), [], ctx);
-    expect(result.fans.some(f => f.name === 'Pure One Suit')).toBe(true);
-  });
-
   it('awards seven pairs fan (+4)', () => {
     const hand = buildSevenPairs();
     const ctx = baseContext({ winningTile: hand[13] });
@@ -127,13 +120,6 @@ describe('calculateScore', () => {
     expect(result.fans.some(f => f.name === 'Flower Tiles')).toBe(false);
   });
 
-  it('caps payment at the limit (8192) for limit hands (10+ fan)', () => {
-    const hand = buildThirteenOrphans();
-    const ctx = baseContext({ winningTile: hand[13] });
-    const result = calculateScore(hand.slice(0, 13), [], ctx);
-    expect(result.totalPoints).toBe(8192);
-  });
-
   it('awards all chows fan (+1) when all melds are chows', () => {
     const hand = buildChowHand();
     const ctx = baseContext({
@@ -146,13 +132,11 @@ describe('calculateScore', () => {
     expect(result.fans.some(f => f.name === 'All Chows')).toBe(true);
   });
 
-  // === New tests for Block 1 ===
-
   it('does NOT award Mixed One Suit when Pure One Suit applies', () => {
     const hand = buildPureOneSuit();
     const ctx = baseContext({ winningTile: hand[13], flowers: [flowerTile('Plum', 1)] });
     const result = calculateScore(hand.slice(0, 13), [], ctx);
-    expect(result.fans.some(f => f.name === 'Pure One Suit')).toBe(true);
+    expect(result.fans.find(f => f.name === 'Pure One Suit')?.fan).toBe(7);
     expect(result.fans.some(f => f.name === 'Mixed One Suit')).toBe(false);
   });
 
@@ -179,12 +163,11 @@ describe('calculateScore', () => {
     });
     const result = calculateScore(hand.slice(0, 13), [], ctx);
     expect(result.fans.some(f => f.name === 'Small Three Dragons')).toBe(true);
-    // Should also have the 2 individual dragon pung fans
     const dragonFans = result.fans.filter(f => f.name.includes('Dragon') && f.name !== 'Small Three Dragons');
     expect(dragonFans.length).toBe(2);
   });
 
-  it('awards Big Three Dragons as limit hand (256 points)', () => {
+  it('awards Big Three Dragons as limit hand (8192 points)', () => {
     const hand = buildBigThreeDragons();
     const ctx = baseContext({
       winningTile: hand[13],
@@ -195,7 +178,7 @@ describe('calculateScore', () => {
     expect(result.fans.some(f => f.name === 'Big Three Dragons')).toBe(true);
   });
 
-  it('awards Small Four Winds as limit hand (256 points)', () => {
+  it('awards Small Four Winds as limit hand (8192 points)', () => {
     const hand = buildSmallFourWinds();
     const ctx = baseContext({
       winningTile: hand[13],

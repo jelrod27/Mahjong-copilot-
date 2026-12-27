@@ -98,20 +98,9 @@ export function fanRetentionBonus(
     else bonus += 2;
   }
 
-  // One-suit concentration: if 10+ tiles are same suit, keep tiles of that suit
-  const suitCounts = new Map<string, number>();
-  for (const t of hand) {
-    if (t.type === TileType.SUIT) {
-      suitCounts.set(t.suit, (suitCounts.get(t.suit) || 0) + 1);
-    }
-  }
-  for (const [suit, count] of Array.from(suitCounts.entries())) {
-    if (count >= 10 && tile.suit === suit) {
-      bonus += 5; // pursuing one-suit hand
-    } else if (count >= 8 && tile.suit === suit) {
-      bonus += 2;
-    }
-  }
+  const suitCount = hand.filter(t => t.type === TileType.SUIT && t.suit === tile.suit).length;
+  if (suitCount >= 10) bonus += 5; // pursuing one-suit hand
+  else if (suitCount >= 8) bonus += 2;
 
   return bonus;
 }
@@ -252,8 +241,7 @@ export function chooseDiscard(
   const visible = countVisibleTiles(gameState, playerIndex);
 
   for (const tile of nonBonus) {
-    const remaining = hand.filter(t => t.id !== tile.id);
-    const testHand = remaining.filter(t => t.type !== TileType.BONUS);
+    const testHand = nonBonus.filter(t => t.id !== tile.id);
     if (testHand.length === 0) continue;
 
     const shanten = calculateShanten(testHand, player.melds);
@@ -340,16 +328,18 @@ export function chooseClaim(
   const currentShanten = calculateShanten(currentHand, player.melds);
   const discarded = gameState.lastDiscardedTile;
 
+  function simulateClaim(type: 'chow' | 'pung' | 'kong', tiles: Tile[]) {
+    const handAfter = currentHand.filter(t => !tiles.some(ct => ct.id === t.id));
+    const melds = [...player.melds, claimMeld(type, tiles, discarded)];
+    return shantenAfterClaim(type, handAfter, melds);
+  }
+
   for (const claim of availableClaims) {
     if (claim.claimType !== 'kong' && claim.claimType !== 'pung') continue;
     const tiles = claim.tilesFromHand[0];
     if (!tiles) continue;
 
-    const handAfter = player.hand
-      .filter(t => !tiles.find(ct => ct.id === t.id))
-      .filter(t => t.type !== TileType.BONUS);
-    const newMelds = [...player.melds, claimMeld(claim.claimType, tiles, discarded)];
-    const newShanten = shantenAfterClaim(claim.claimType, handAfter, newMelds);
+    const newShanten = simulateClaim(claim.claimType, tiles);
 
     if (newShanten < currentShanten) {
       return {
@@ -385,11 +375,7 @@ export function chooseClaim(
 
     for (const claim of chowClaims) {
       for (const tiles of claim.tilesFromHand) {
-        const handAfter = player.hand
-          .filter(t => !tiles.find(ct => ct.id === t.id))
-          .filter(t => t.type !== TileType.BONUS);
-        const newMelds = [...player.melds, claimMeld('chow', tiles, discarded)];
-        const newShanten = shantenAfterClaim('chow', handAfter, newMelds);
+        const newShanten = simulateClaim('chow', tiles);
         if (newShanten < currentShanten && (!bestChow || newShanten < bestChow.shanten)) {
           bestChow = { tiles, shanten: newShanten };
         }

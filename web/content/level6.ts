@@ -1,7 +1,7 @@
 // Level 6: Strategy & Gameplay
 // Learn tactical thinking and decision-making
 
-import {Lesson, QuizQuestion, Level} from './level1';
+import type { Level } from './level1';
 
 export const Level6: Level = {
   id: 6,
@@ -10,7 +10,6 @@ export const Level6: Level = {
   recommendedAction: "Strategy, defense, and reading the table — your final lap.",
   unlockRequirement: "Complete Level 5",
   lessons: [
-    // LESSON 1: Opening Strategy
     {
       id: "6-1",
       title: "How to Read Your Opening Hand",
@@ -42,7 +41,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-1-1",
-          type: "multiple-choice",
           question: "You have a lone 6-Bamboo with no other Bamboo tiles. What should you do?",
           options: ["Keep it — it's a lucky number", "Discard it — it's isolated", "Wait for 5 and 7", "Keep it for the pair"],
           correctAnswer: "Discard it — it's isolated",
@@ -51,7 +49,6 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 2: Tile Efficiency
     {
       id: "6-2",
       title: "Tile Efficiency",
@@ -87,7 +84,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-2-1",
-          type: "multiple-choice",
           question: "Which shape has more ways to complete a set if no other copies are visible?",
           options: ["4-5 (two ways to complete)", "1-1 (one way, but easier)", "They're equal", "Depends on the suit"],
           correctAnswer: "4-5 (two ways to complete)",
@@ -96,7 +92,6 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 3: Reading the Board
     {
       id: "6-3",
       title: "Reading the Board",
@@ -132,7 +127,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-3-1",
-          type: "multiple-choice",
           question: "An opponent discards three honor tiles early. What does this suggest?",
           options: ["They're building All Honors", "They're NOT building All Honors", "They have bad luck", "They don't know the rules"],
           correctAnswer: "They're NOT building All Honors",
@@ -141,7 +135,6 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 4: Defensive Play
     {
       id: "6-4",
       title: "Defensive Play",
@@ -180,7 +173,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-4-1",
-          type: "multiple-choice",
           question: "An opponent has 3 exposed melds and you have a potentially dangerous tile. What do you do?",
           options: ["Discard it — maybe they don't need it", "Keep it and hope for better", "Break your hand to discard a safer tile", "Expose your own meld to race them"],
           correctAnswer: "Break your hand to discard a safer tile",
@@ -189,7 +181,6 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 5: When to Push, When to Fold
     {
       id: "6-5",
       title: "Push or Fold?",
@@ -221,7 +212,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-5-1",
-          type: "multiple-choice",
           question: "You have a bad hand and an opponent has 3 exposed melds. What's the right play?",
           options: ["Push anyway — luck favors the bold", "Fold — break your hand and play safe", "Expose your own meld to scare them", "Discard the most dangerous tile"],
           correctAnswer: "Fold — break your hand and play safe",
@@ -230,7 +220,6 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 6: Choosing Discards Near the End of a Hand
     {
       id: "6-6",
       title: "Choosing Discards Near the End of a Hand",
@@ -269,7 +258,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-6-1",
-          type: "multiple-choice",
           question: "Only 6 tiles left in the wall. You have a ready hand. Someone discards your winning tile. What do you do?",
           options: ["Don't claim it — wait for draw bonus", "Claim it and win immediately", "Pass and hope for self-draw", "Depends on hand value"],
           correctAnswer: "Claim it and win immediately",
@@ -278,7 +266,6 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 7: Common Beginner Mistakes
     {
       id: "6-7",
       title: "Common Mahjong Mistakes for Beginners",
@@ -316,7 +303,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-7-1",
-          type: "multiple-choice",
           question: "You have 4 sets built but no pair. What's your status?",
           options: ["Ready to win", "One tile from winning", "Cannot win yet", "Have a limit hand"],
           correctAnswer: "Cannot win yet",
@@ -325,7 +311,6 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 8: Putting It All Together
     {
       id: "6-8",
       title: "Mahjong Strategy Quiz",
@@ -369,7 +354,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-8-1",
-          type: "multiple-choice",
           question: "What's the most important skill in mahjong?",
           options: ["Memorizing all limit hands", "Tile efficiency and defensive awareness", "Winning every hand", "Never dealing in"],
           correctAnswer: "Tile efficiency and defensive awareness",
@@ -379,5 +363,3 @@ export const Level6: Level = {
     }
   ]
 };
-
-export default Level6;

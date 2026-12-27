@@ -2,8 +2,8 @@
  * Persistent storage for in-progress matches.
  * Uses localStorage so the player can close the browser and resume later.
  */
-import { MatchState, matchStateToJson, matchStateFromJson } from '@/models/MatchState';
-import { GameState, gameStateToJson, gameStateFromJson } from '@/models/GameState';
+import { MatchState, matchStateFromJson } from '@/models/MatchState';
+import { GameState, gameStateFromJson } from '@/models/GameState';
 import {
   validateSavedGamePayload,
   readPresentationLog,
@@ -73,16 +73,6 @@ function isBrowser(): boolean {
   }
 }
 
-export function hasSavedGame(): boolean {
-  if (!isBrowser()) return false;
-  try {
-    const raw = localStorage.getItem(MATCH_KEY);
-    return !!raw;
-  } catch {
-    return false;
-  }
-}
-
 export function saveGame(match: MatchState | null, game: GameState | null, slot: MatchSaveSlot = 'solo'): void {
   if (!isBrowser()) return;
   try {
@@ -132,7 +122,6 @@ function readSavedGame(persist: boolean, slot: MatchSaveSlot): SavedGame | null 
 
     if (persist && migrated !== parsed) persistMigration(migrated, slot);
 
-    // Deserialize dates and tile objects
     const rawMatch = migrated['match'];
     const rawGame = migrated['game'];
     const match = rawMatch ? matchStateFromJson(rawMatch as Record<string, any>) : null;
@@ -169,12 +158,8 @@ export function clearSavedGame(slot: MatchSaveSlot = 'solo'): void {
   }
 }
 
-/**
- * Lightweight check — returns true only if a non-finished, non-between-hands game is stored.
- */
+/** Check for a resumable solo match without persisting migrations. */
 export function canResume(): boolean {
-  // Reads without persisting: this runs in a mount effect on the /play landing
-  // screen, which only decides whether to offer Resume.
   const saved = readSavedGame(false, 'solo');
   if (!saved || !saved.match) return false;
   if (saved.match.phase === 'finished') return false;

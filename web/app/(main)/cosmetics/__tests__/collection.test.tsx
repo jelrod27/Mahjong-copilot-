@@ -11,7 +11,6 @@ import CosmeticsPage from '../CosmeticsClient';
 function openCollection() {
   const store = configureStore({ reducer: rootReducer });
   render(<Provider store={store}><CosmeticsPage /></Provider>);
-  return store;
 }
 
 it('shows every seasonal preview with the requirement before it can be equipped', () => {

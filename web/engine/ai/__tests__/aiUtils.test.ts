@@ -12,7 +12,6 @@ import { Tile, TileType, TileSuit, WindTile, DragonTile } from '@/models/Tile';
 import { GameState, GamePhase, MeldInfo, Player } from '@/models/GameState';
 import { dot, bam, char, windTile, dragonTile, makePlayer } from '../../__tests__/testHelpers';
 
-// Helper: build a minimal GameState for AI utility tests
 function buildGameState(overrides: Partial<GameState> = {}): GameState {
   const defaults: GameState = {
     id: 'test-game',
@@ -37,9 +36,6 @@ function buildGameState(overrides: Partial<GameState> = {}): GameState {
   return { ...defaults, ...overrides } as GameState;
 }
 
-// =========================================================================
-// MC-004: countVisibleTiles — no double-count for concealed kong
-// =========================================================================
 describe('countVisibleTiles — MC-004 double-count fix', () => {
   it('does not double-count concealed meld tiles that also appear in hand', () => {
     // Simulate: player has bamboo-1 in hand AND also in a concealed kong meld
@@ -123,9 +119,6 @@ describe('countVisibleTiles — MC-004 double-count fix', () => {
   });
 });
 
-// =========================================================================
-// MC-005: isSafeTile — 2 discards is NOT safe
-// =========================================================================
 describe('isSafeTile — MC-005 safe-heuristic fix', () => {
   it('returns false when only 2 copies are in discard pile (2 copies remain)', () => {
     const player = makePlayer({ hand: [bam(1, 1)] });
@@ -175,9 +168,6 @@ describe('isSafeTile — MC-005 safe-heuristic fix', () => {
   });
 });
 
-// =========================================================================
-// MC-010: isOpponentDangerous — no info leak via hand.length
-// =========================================================================
 describe('isOpponentDangerous — MC-010 info leak fix', () => {
   it('derives hand size from public data, not opponent.hand.length', () => {
     // Opponent has 3 exposed melds = 9 tiles in melds, so estimated hand = 13 - 3*3 = 4
@@ -259,9 +249,6 @@ describe('isOpponentDangerous — MC-010 info leak fix', () => {
   });
 });
 
-// =========================================================================
-// MC-011: Honor tile danger inflation
-// =========================================================================
 describe('tileDangerScore — MC-011 honor tile inflation fix', () => {
   it('does not add same-suit meld danger for dragon tiles', () => {
     const player = makePlayer({ hand: [dragonTile(DragonTile.RED, 1)] });

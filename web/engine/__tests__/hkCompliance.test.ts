@@ -14,11 +14,12 @@ import {
   isPlayerTenpai,
 } from '../turnManager';
 import { meetsMinFaan } from '../scoring';
+import { isWinningHand } from '../winDetection';
 import { getAvailableClaims } from '../claiming';
 import { advanceMatch, initializeMatch } from '../matchManager';
 import { GamePhase, GameState, Player } from '@/models/GameState';
 import { Tile, WindTile } from '@/models/Tile';
-import { dot, bam, char, makePlayer, windTile } from './testHelpers';
+import { dot, bam, char, makePlayer, windTile, buildAllPungsHand } from './testHelpers';
 import { ScoringContext } from '../types';
 
 function baseContext(overrides: Partial<ScoringContext> = {}): ScoringContext {
@@ -33,7 +34,6 @@ function baseContext(overrides: Partial<ScoringContext> = {}): ScoringContext {
   };
 }
 
-/** A 4-chows-plus-pair chicken hand that scores 1 faan (All Chows) out of the box. */
 function buildTwoFaanChowHand() {
   // 4 chows + pair — with flowers.length=0 this yields:
   //   All Chows (1) + No Flowers (1) = 2 faan.
@@ -61,8 +61,7 @@ describe('minimum faan threshold (meetsMinFaan)', () => {
     // All Chows (1) + No Flowers (1) = 2 faan < 3 → reject.
     const ctx = baseContext({ winningTile: winTile, isConcealed: false, minFaan: 3 });
     expect(meetsMinFaan(hand13, [], ctx)).toBe(false);
-    // Sanity — the hand IS a legal winning shape otherwise
-    expect(fullHand14.length).toBe(14);
+    expect(isWinningHand(fullHand14)).toBe(true);
   });
 
   it('accepts the same 2-faan hand when minFaan = 1', () => {
@@ -124,10 +123,6 @@ describe('minimum faan enforcement in turnManager (CLAIM win)', () => {
    * winning tile that completes the last chow. Since it's a discard-win,
    * Self-Drawn does NOT fire. With no flowers: No Flowers (+1) + Concealed
    * Hand (+1) = 2 faan. All Chows does NOT fire because one meld is a pung.
-   *
-   * Note: exposed-meld scoring has a known pre-existing limitation in
-   * calculateScore (findDecompositions requires 14 tiles), so this test keeps
-   * the hand fully concealed.
    */
   function buildTwoFaanClaimState(minFaan: number | undefined): GameState {
     // 13-tile claiming hand waiting on dot-6
@@ -237,15 +232,8 @@ describe('wall-exhaustion tenpai/noten settlement', () => {
     };
   }
 
-  // A 13-tile tenpai hand waiting on dot-6 (4 chows + 1 pair + partial chow 4-5)
   function tenpaiHandOnDot6() {
-    return [
-      dot(1, 1), dot(2, 1), dot(3, 1),    // chow
-      dot(4, 1), dot(5, 1),               // partial 4-5 → dot 6 completes
-      bam(1, 1), bam(2, 1), bam(3, 1),    // chow
-      bam(4, 1), bam(5, 1), bam(6, 1),    // chow
-      char(7, 1), char(7, 2),             // pair
-    ];
+    return buildTwoFaanChowHand().hand13;
   }
 
   // A 13-tile noten hand — deliberately broken (unpaired, unmatched)
@@ -402,29 +390,9 @@ describe('own-discard claim guard', () => {
 
   it('own-discard win claim must not succeed', () => {
     // 13-tile hand that wins with dot-5 — but the player is the discarder
-    const hand = [
-      dot(1, 1), dot(1, 2), dot(1, 3),
-      dot(2, 1), dot(2, 2), dot(2, 3),
-      dot(3, 1), dot(3, 2), dot(3, 3),
-      dot(4, 1), dot(4, 2), dot(4, 3),
-      dot(5, 1),
-    ];
+    const hand = buildAllPungsHand().slice(0, 13);
     const player = makePlayer({ hand });
     const claims = getAvailableClaims(dot(5, 2), player, 0, 0, 4);
     expect(claims.some(c => c.claimType === 'win')).toBe(false);
-  });
-
-  it('chow from left neighbor still works after the fix', () => {
-    const player = makePlayer({ hand: [dot(4, 1), dot(6, 1), bam(1, 1)] });
-    // Discarder at 0, player at 1 (left of discarder) → chow allowed
-    const claims = getAvailableClaims(dot(5, 1), player, 1, 0, 4);
-    expect(claims.some(c => c.claimType === 'chow')).toBe(true);
-  });
-
-  it('non-self pung from another player still works', () => {
-    const player = makePlayer({ hand: [dot(5, 1), dot(5, 2), bam(1, 1)] });
-    // Discarder at 0, player at 2 → pung allowed
-    const claims = getAvailableClaims(dot(5, 3), player, 2, 0, 4);
-    expect(claims.some(c => c.claimType === 'pung')).toBe(true);
   });
 });

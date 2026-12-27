@@ -110,56 +110,24 @@ describe('advanceMatch — dealer rotation', () => {
   });
 });
 
+function playEastRound(mode: 'quick' | 'full') {
+  let match = initializeMatch({ ...BASE_OPTIONS, mode });
+  for (const winner of ['ai_1', 'ai_2', 'ai_3']) {
+    match = advanceMatch(match, finishHand(match, winner), null);
+    expect(match.phase).toBe('betweenHands');
+    match = startNextHand(match);
+  }
+  return advanceMatch(match, finishHand(match, 'human-player'), null);
+}
+
 describe('advanceMatch — round progression', () => {
   it('quick game ends after East round', () => {
-    let match = initializeMatch(BASE_OPTIONS);
-
-    // Simulate a full dealer cycle to end East round.
-    // Round advances when dealership returns to the initial dealer.
-    // Hand 1: dealer 0 loses → dealer=1, initialDealerHasRotated=true
-    match = advanceMatch(match, finishHand(match, 'ai_1'), null);
-    expect(match.phase).toBe('betweenHands');
-    match = startNextHand(match);
-
-    // Hand 2: dealer 1 loses → dealer=2
-    match = advanceMatch(match, finishHand(match, 'ai_2'), null);
-    expect(match.phase).toBe('betweenHands');
-    match = startNextHand(match);
-
-    // Hand 3: dealer 2 loses → dealer=3
-    match = advanceMatch(match, finishHand(match, 'ai_3'), null);
-    expect(match.phase).toBe('betweenHands');
-    match = startNextHand(match);
-
-    // Hand 4: dealer 3 loses → dealer returns to 0, East round ends
-    match = advanceMatch(match, finishHand(match, 'human-player'), null);
-
-    // Quick game = East round only, so match finishes
+    const match = playEastRound('quick');
     expect(match.phase).toBe('finished');
   });
 
   it('full game progresses through rounds', () => {
-    let match = initializeMatch({ ...BASE_OPTIONS, mode: 'full' });
-
-    // Simulate a full dealer cycle to end the East round.
-    // Round advances when dealership returns to the initial dealer.
-    // Hand 1: dealer 0 loses → dealer=1, initialDealerHasRotated=true
-    match = advanceMatch(match, finishHand(match, 'ai_1'), null);
-    expect(match.phase).toBe('betweenHands');
-    match = startNextHand(match);
-
-    // Hand 2: dealer 1 loses → dealer=2
-    match = advanceMatch(match, finishHand(match, 'ai_2'), null);
-    expect(match.phase).toBe('betweenHands');
-    match = startNextHand(match);
-
-    // Hand 3: dealer 2 loses → dealer=3
-    match = advanceMatch(match, finishHand(match, 'ai_3'), null);
-    expect(match.phase).toBe('betweenHands');
-    match = startNextHand(match);
-
-    // Hand 4: dealer 3 loses → dealer returns to 0, East round ends, South begins
-    match = advanceMatch(match, finishHand(match, 'human-player'), null);
+    const match = playEastRound('full');
 
     expect(match.phase).toBe('betweenHands');
     // After a full dealer cycle, round advances. Dealer is back to initial (0).
@@ -229,18 +197,7 @@ describe('advanceMatch — score accumulation', () => {
 
 describe('startNextHand', () => {
   it('creates new hand with correct dealer and wind', () => {
-    let match = initializeMatch({ ...BASE_OPTIONS, mode: 'full' });
-
-    // Simulate 3 hands: advance + start next
-    for (let i = 0; i < 3; i++) {
-      const hand = finishHand(match, 'ai_' + (i + 1));
-      match = advanceMatch(match, hand, null);
-      expect(match.phase).toBe('betweenHands');
-      match = startNextHand(match);
-    }
-
-    // 4th hand: dealer returns to initial, round advances to South
-    match = advanceMatch(match, finishHand(match, 'human-player'), null);
+    let match = playEastRound('full');
 
     expect(match.phase).toBe('betweenHands');
     expect(match.currentRound).toBe(WindTile.SOUTH);

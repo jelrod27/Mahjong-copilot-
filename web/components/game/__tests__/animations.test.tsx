@@ -12,19 +12,12 @@ const pung = (suit: 'dot' | 'bam', n: number): MeldInfo => ({
 });
 
 describe('ExposedMelds — newly-claimed flash (PRD visual round 3)', () => {
-  it('flashes the most-recent meld with animate-tile-claim-sweep', () => {
+  it('flashes only the most recent meld with animate-tile-claim-sweep', () => {
     const { container } = render(
       <ExposedMelds melds={[pung('dot', 5), pung('bam', 3)]} />,
     );
     const flashing = container.querySelectorAll('.animate-tile-claim-sweep');
-    // Only the latest meld carries the flash class — earlier melds stay still.
     expect(flashing).toHaveLength(1);
-  });
-
-  it('does not flash earlier melds in the same row', () => {
-    const { container } = render(
-      <ExposedMelds melds={[pung('dot', 5), pung('bam', 3)]} />,
-    );
     const meldWrappers = container.querySelectorAll('div.flex.gap-px');
     expect(meldWrappers.length).toBe(2);
     expect(meldWrappers[0].className).not.toContain('animate-tile-claim-sweep');

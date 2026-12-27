@@ -45,7 +45,6 @@ export default function LevelPage() {
 
   return (
     <div className="min-h-screen">
-      {/* Header */}
       <PageHeader
         eyebrow={`LEVEL ${level.id}`}
         eyebrowTone="highlight"
@@ -62,7 +61,6 @@ export default function LevelPage() {
         }
       >
 
-        {/* Progress Bar */}
         <div className="mt-2">
           <Meter value={progress} size="md" tone="highlight" label="Level progress" />
           <p className="mt-2 text-sm text-foreground/80 font-sans">
@@ -71,7 +69,6 @@ export default function LevelPage() {
         </div>
       </PageHeader>
 
-      {/* Lessons List */}
       <div className="p-4">
         {level.lessons.map((lesson, index) => {
           const isCompleted = completedLessons.includes(lesson.id);
@@ -97,7 +94,6 @@ export default function LevelPage() {
         })}
       </div>
 
-      {/* Completion */}
       {completedInLevel === level.lessons.length && (
         <div className="mx-4 ds-card p-8 text-center mb-8 border-highlight">
           <p className="text-5xl mb-2">🎉</p>

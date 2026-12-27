@@ -2,11 +2,6 @@
  * NPC roster — opponents the human plays against. Each character has visual
  * traits the SVG portrait renders, plus voice lines surfaced as in-game
  * reaction toasts. Voice lines map to emotion states the game emits.
- *
- * Three characters, one per AI difficulty:
- * - Mei (easy) — cheerful beginner, encouraging energy
- * - Hana (medium) — studious analyst, calm and methodical
- * - Yuki (hard) — cocky genius, laser-focused with attitude
  */
 
 export type NpcId =
@@ -76,7 +71,6 @@ export interface NpcCharacter {
 export const NPCS: Record<NpcId, NpcCharacter> = {
   mei: {
     id: 'mei',
-    // Parlour data
     personality: { claimAppetite: 0.8, fanGreed: 0.8, defenseBias: 0.6, speedBias: 1.0 },
     dialogue: {
       preMatch: [
@@ -161,7 +155,6 @@ export const NPCS: Record<NpcId, NpcCharacter> = {
 
   hana: {
     id: 'hana',
-    // Parlour data
     personality: { claimAppetite: 1.0, fanGreed: 1.0, defenseBias: 1.0, speedBias: 1.0 },
     dialogue: {
       preMatch: [
@@ -246,7 +239,6 @@ export const NPCS: Record<NpcId, NpcCharacter> = {
 
   yuki: {
     id: 'yuki',
-    // Parlour data
     personality: { claimAppetite: 1.1, fanGreed: 1.3, defenseBias: 1.3, speedBias: 1.2 },
     dialogue: {
       preMatch: [
@@ -335,7 +327,6 @@ export const NPCS: Record<NpcId, NpcCharacter> = {
 
   riko: {
     id: 'riko',
-    // Parlour data
     personality: { claimAppetite: 1.6, fanGreed: 0.5, defenseBias: 0.4, speedBias: 1.8 },
     dialogue: {
       preMatch: [
@@ -420,7 +411,6 @@ export const NPCS: Record<NpcId, NpcCharacter> = {
 
   aki: {
     id: 'aki',
-    // Parlour data
     personality: { claimAppetite: 0.9, fanGreed: 2.0, defenseBias: 0.9, speedBias: 0.5 },
     dialogue: {
       preMatch: [
@@ -505,7 +495,6 @@ export const NPCS: Record<NpcId, NpcCharacter> = {
 
   sora: {
     id: 'sora',
-    // Parlour data
     personality: { claimAppetite: 0.8, fanGreed: 1.1, defenseBias: 1.4, speedBias: 0.9 },
     dialogue: {
       preMatch: [
@@ -769,25 +758,6 @@ export const NPCS: Record<NpcId, NpcCharacter> = {
   },
 };
 
-/**
- * Map AI difficulty to NPC. Easy → Mei, Medium → Hana, Hard → Yuki.
- */
-export function npcForDifficulty(difficulty: 'easy' | 'medium' | 'hard'): NpcCharacter {
-  switch (difficulty) {
-    case 'easy':
-      return NPCS.mei;
-    case 'medium':
-      return NPCS.hana;
-    case 'hard':
-      return NPCS.yuki;
-  }
-}
-
-/**
- * Pick a random voice line for the given character + emotion. Falls back
- * to the first line if the array is empty (defensive — should never happen
- * with the curated roster).
- */
 export function pickVoiceLine(
   npc: NpcId,
   emotion: NpcEmotion,

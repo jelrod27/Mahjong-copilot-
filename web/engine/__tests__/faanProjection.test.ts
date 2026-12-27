@@ -177,29 +177,22 @@ describe('projectFaan', () => {
   });
 
   describe('shanten + tenpai', () => {
+    const waitingOnThreeDots = () => [
+      dot(1), dot(2),
+      dot(4), dot(5), dot(6),
+      bam(1), bam(2), bam(3),
+      bam(4), bam(5), bam(6),
+      char(7), char(7, 2),
+    ];
+
     it('reports tenpai (shanten 0) and waits when hand is one away', () => {
-      // Hand missing 3-dot to complete 1-2-3 chow
-      const hand = [
-        dot(1), dot(2),
-        dot(4), dot(5), dot(6),
-        bam(1), bam(2), bam(3),
-        bam(4), bam(5), bam(6),
-        char(7), char(7, 2),
-      ];
-      const result = projectFaan(hand, EMPTY_MELDS, WindTile.EAST, WindTile.EAST);
+      const result = projectFaan(waitingOnThreeDots(), EMPTY_MELDS, WindTile.EAST, WindTile.EAST);
       expect(result.shanten).toBeLessThanOrEqual(0);
       expect(result.waits.length).toBeGreaterThan(0);
     });
 
     it('populates bestCase when tenpai', () => {
-      const hand = [
-        dot(1), dot(2),
-        dot(4), dot(5), dot(6),
-        bam(1), bam(2), bam(3),
-        bam(4), bam(5), bam(6),
-        char(7), char(7, 2),
-      ];
-      const result = projectFaan(hand, EMPTY_MELDS, WindTile.EAST, WindTile.EAST);
+      const result = projectFaan(waitingOnThreeDots(), EMPTY_MELDS, WindTile.EAST, WindTile.EAST);
       expect(result.bestCase).not.toBeNull();
       expect(result.bestCase!.totalFan).toBeGreaterThanOrEqual(0);
     });

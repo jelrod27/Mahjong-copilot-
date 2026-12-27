@@ -135,8 +135,8 @@ export default function Room({ code, token, initialFavorite, onExpired }: {
 
   return (
     <div className="night-wrap">
-      {offline ? <p role="alert">{offline} Reconnecting… <Link href="/play" className="underline">Play solo</Link></p>
-        : message && <p role="alert">{message}</p>}
+      {idle !== 'paused' && (offline ? <p role="alert">{offline} Reconnecting… <Link href="/play" className="underline">Play solo</Link></p>
+        : message && <p role="alert">{message}</p>)}
       {(idle === 'warning' || idle === 'paused') && <div role="status">
         <p>{idle === 'paused' ? 'Room updates paused.' : 'Room updates will pause soon due to inactivity.'}
           {' '}Another player may become host or take your seat while you’re away.</p>

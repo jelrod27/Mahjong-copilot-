@@ -17,7 +17,7 @@
 
 ## The Legendary Elevation Pass — 2026-06-10
 
-One sustained pass to take 16 Bit Mahjong from a functional learning
+One sustained pass to take 16-Bit Mahjong from a functional learning
 platform to a game with rules you can trust, tiles you can feel, a world
 to climb, and a reason to come back tomorrow. Full findings live in
 docs/review/ (phases 0-7); design docs in docs/design/.

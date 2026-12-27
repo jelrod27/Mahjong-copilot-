@@ -21,7 +21,7 @@ describe('site entity', () => {
       name: '16-Bit Mahjong',
       url: 'https://16bitmahjong.co',
       logo: 'https://16bitmahjong.co/apple-icon.png',
-      sameAs: ['https://github.com/jelrod27/Mahjong-copilot-'],
+      sameAs: ['https://github.com/jelrod27/16bitmahjong'],
     });
     expect(webSiteJsonLd().name).toBe(organizationJsonLd().name);
   });

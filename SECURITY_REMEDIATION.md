@@ -1,6 +1,6 @@
 # Security Audit Remediation Tracker
 
-The Mahjong-copilot security audit covered engine integrity, client persistence and snapshot revival, the App Router and shared UI, and build/runtime configuration across three passes. No Critical or High severity issues remain open from that audit. This document tracks Medium and Low remediation items plus watch items that apply when the codebase or threat model changes.
+The 16-Bit Mahjong security audit covered engine integrity, client persistence and snapshot revival, the App Router and shared UI, and build/runtime configuration across three passes. No Critical or High severity issues remain open from that audit. This document tracks Medium and Low remediation items plus watch items that apply when the codebase or threat model changes.
 
 A separate **reliability and correctness** audit (below) reviewed the game engine and the `useGameController` bridge line-by-line; `web/components/`, `web/app/`, and the remainder of `web/lib/` were covered by pattern checks and spot reads, not full line-by-line audits. Component-level defects may still surface through normal use and should be triaged as they appear.
 
@@ -13,7 +13,7 @@ A separate **reliability and correctness** audit (below) reviewed the game engin
 - **Trigger:** N/A for initial fix; any future change to URL query contract for play should keep the allowlists in sync with those sources.
 - **Description:** `difficulty` and `mode` were read from `searchParams` and cast to union types without a runtime allowlist. Invalid query strings were only narrowed at the type level; behavior could fall through to surprising `mode` strings in match initialization.
 - **Fix:** Applied: module-level `URL_DIFFICULTIES` / `URL_MODES`, raw param read, `.includes` check, then typed value or default (`'easy'` / `'quick'`).
-- **Status:** Fixed — PR [#76](https://github.com/jelrod27/Mahjong-copilot-/pull/76) ([web/app/play/game/GameContent.tsx](web/app/play/game/GameContent.tsx)).
+- **Status:** Fixed — PR [#76](https://github.com/jelrod27/16bitmahjong/pull/76) ([web/app/play/game/GameContent.tsx](web/app/play/game/GameContent.tsx)).
 
 ### [On-next-touch] Schema validation on snapshot revival
 
@@ -90,7 +90,7 @@ This section tracks bug findings from the reliability audit (separate pass from 
 - **Trigger:** Action now or next time this file is touched
 - **Description:** Inner `setTimeout(..., 500)` for `DECLARE_WIN` / `DECLARE_KONG` follow-up has no `clearTimeout` in the effect cleanup. On unmount mid-AI-turn, `doAction` can fire after teardown.
 - **Fix:** Applied: store follow-up timer id; clear in outer effect cleanup alongside the draw timer.
-- **Status:** Fixed — PR [#76](https://github.com/jelrod27/Mahjong-copilot-/pull/76).
+- **Status:** Fixed — PR [#76](https://github.com/jelrod27/16bitmahjong/pull/76).
 
 ### [Action] Swallowed scoring errors
 
@@ -99,7 +99,7 @@ This section tracks bug findings from the reliability audit (separate pass from 
 - **Trigger:** Action now (one-line fix, prevents future debugging black hole)
 - **Description:** Bare `catch` on `calculateScore` swallows errors with no signal. When scoring breaks on edge cases, no surfaced error in production.
 - **Fix:** Applied: `Sentry.captureException(e)` in the catch block.
-- **Status:** Fixed — PR [#76](https://github.com/jelrod27/Mahjong-copilot-/pull/76).
+- **Status:** Fixed — PR [#76](https://github.com/jelrod27/16bitmahjong/pull/76).
 
 ### [Rules-decision] Four-kong abortive draw and responsibility/pao
 
@@ -117,7 +117,7 @@ This section tracks bug findings from the reliability audit (separate pass from 
 - **Trigger:** Next time these files are touched
 - **Description:** `claims.sort()` and `meldTiles.sort()` mutate caller arrays. Current callers pass fresh arrays so no live bug, but latent.
 - **Fix:** Applied: `[...claims].sort(...)` and `[...meldTiles].sort(...)`.
-- **Status:** Fixed — PR [#76](https://github.com/jelrod27/Mahjong-copilot-/pull/76).
+- **Status:** Fixed — PR [#76](https://github.com/jelrod27/16bitmahjong/pull/76).
 
 ### [Watch] Hydration randomness in sidebar skeleton and confetti
 

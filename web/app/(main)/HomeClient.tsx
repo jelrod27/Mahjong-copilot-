@@ -163,7 +163,7 @@ export default function HomePage({ totalLessons, levelCount }: { totalLessons: n
         </Card>
       </Link>
 
-      {daily && (
+      {daily ? (
         <Link href={daily.playedToday ? '/progress' : '/play/game?daily=1'} className="block group">
           <Card className={`border-l-4 p-5 transition-all hover:scale-[1.01] ${
             daily.playedToday ? 'border-l-success' : 'border-l-info'
@@ -197,6 +197,12 @@ export default function HomePage({ totalLessons, levelCount }: { totalLessons: n
             </div>
           </Card>
         </Link>
+      ) : (
+        <Card aria-hidden="true" className="border-l-4 p-5">
+          <div className="h-5" />
+          <div className="mt-1 h-5" />
+          <div className="mt-0.5 h-4" />
+        </Card>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -252,13 +258,13 @@ export default function HomePage({ totalLessons, levelCount }: { totalLessons: n
             TILE OF THE DAY
           </h2>
           <Card className="flex flex-col items-center text-center p-6 bg-linear-to-b from-elevated/40 to-transparent border-border/10">
-            <div className="mb-4 hover:rotate-3 transition-transform cursor-help">
+            <div className="mb-4 flex h-[112px] hover:rotate-3 transition-transform cursor-help">
               {randomTile && <MahjongTile tile={randomTile} width={80} height={112} />}
             </div>
-            <p className="text-xl font-medium text-foreground mb-1 font-sans">
+            <p className="min-h-[1lh] text-xl font-medium text-foreground mb-1 font-sans">
               {randomTile?.nameEnglish ?? ''}
             </p>
-            <p className="text-2xl text-highlight font-sans mb-3 ds-text-glow">
+            <p className="min-h-[1lh] text-2xl text-highlight font-sans mb-3 ds-text-glow">
               {randomTile?.nameChinese ?? ''}
             </p>
             <Badge variant="secondary" className="bg-surface/50 border-border/20 text-muted-foreground text-2xs uppercase tracking-widest px-3 py-1">

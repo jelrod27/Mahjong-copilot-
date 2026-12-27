@@ -19,6 +19,32 @@ for (const [width, artwork] of [[375, 'mobile'], [1280, 'night']] as const) {
   });
 }
 
+for (const [width, sidebar] of [[375], [1280], [1280, false], [1152, true]] as const) {
+  test(`Daily Hand stays under the pointer at ${width}px with sidebar ${sidebar ?? 'auto'}`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 812 });
+    if (sidebar !== undefined) {
+      await page.context().addCookies([{ name: 'sidebar_state', value: String(sidebar), url: baseURL! }]);
+    }
+    let resume!: () => void;
+    const scripts = new Promise<void>(resolve => { resume = resolve; });
+    await page.route('**/_next/static/**/*.js*', async route => {
+      await scripts;
+      await route.continue();
+    });
+    await page.goto('/', { waitUntil: 'commit' });
+    const link = page.getByRole('link', { name: 'How the Daily Hand works' });
+    await link.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready);
+    await link.hover();
+    await page.mouse.down();
+    resume();
+    await expect(page.getByRole('link', { name: /^Daily Hand/ })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/daily$/);
+  });
+}
+
 test('a mobile visitor can look up scores without playing a hand', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/reference');

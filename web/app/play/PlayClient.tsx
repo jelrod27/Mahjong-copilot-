@@ -50,7 +50,7 @@ export default function PlayPage() {
 
   return (
     <div className="flex flex-col items-center p-3 md:p-4">
-      <div className="text-center mb-4 md:mb-8">
+      <div className="mb-4 w-full max-w-sm text-center md:mb-8">
         {/* One title, two visual lines. Two <h1>s gave screen readers two
             competing document titles and muddied the heading outline. */}
         <h1 className="font-display ds-text-glow-strong mb-2 md:mb-4">
@@ -61,22 +61,24 @@ export default function PlayPage() {
             MAHJONG
           </span>
         </h1>
-        <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
-          Play against three AI opponents. Try a guided hand or set your difficulty and minimum faan.
-        </p>
-      </div>
-
-      <div className="flex w-full max-w-xs flex-col">
-        {canResume && (
+        {/* Size the row to the taller option before browser storage is available. */}
+        <div className="mt-3 grid place-items-center">
+          <p className={`col-start-1 row-start-1 text-sm leading-relaxed text-muted-foreground ${canResume ? 'invisible' : ''}`}>
+            Play against three AI opponents. Try a guided hand or set your difficulty and minimum faan.
+          </p>
           <button
             type="button"
             data-testid="resume-game-button"
+            disabled={!canResume}
             onClick={() => router.push('/play/game')}
-            className="ds-btn mt-2 min-h-[48px] border-highlight/50 px-8 py-3 font-display text-sm font-semibold text-highlight md:text-base"
+            className="ds-btn col-start-1 row-start-1 min-h-12 w-full max-w-xs border-highlight/50 px-8 py-3 font-display text-sm font-semibold text-highlight disabled:invisible md:text-base"
           >
             Resume saved game
           </button>
-        )}
+        </div>
+      </div>
+
+      <div className="flex w-full max-w-xs flex-col">
         <Link href="/play/game?table=guided" className="ds-btn-accent my-2 min-h-12 font-semibold">
           Play a guided hand
         </Link>

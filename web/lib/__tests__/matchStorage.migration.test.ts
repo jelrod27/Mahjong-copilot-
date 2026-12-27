@@ -232,10 +232,31 @@ describe('save-format migration', () => {
     expect(storedPayload()['version']).toBe(SAVE_VERSION);
   });
 
+  it.each(HISTORICAL_SAVE_VERSIONS)('recovers either surviving hand in version %i without writing during preview', version => {
+    for (const damaged of ['game', 'currentHand']) {
+      const payload = v1Payload();
+      const match = payload.match as Record<string, unknown>;
+      const hand = (damaged === 'game' ? payload.game : match.currentHand) as Record<string, unknown>;
+      hand.lastDrawnTile = { id: 'bad', suit: 'dot' };
+      const raw = JSON.stringify({ ...payload, version });
+      localStorage.setItem(KEY, raw);
+
+      expect(canResume()).toBe(true);
+      expect(localStorage.getItem(KEY)).toBe(raw);
+      const loaded = loadGame()!;
+      expect(loaded.game?.id).toBe('hand-from-v1');
+      expect(loaded.game?.lastDrawnTile).toBeUndefined();
+      expect(loaded.match?.currentHand).toEqual(loaded.game);
+      expect(loaded.match?.playerScores).toEqual([620, 480, 480, 420]);
+      expect(validateSavedGamePayload(storedPayload())).toEqual({ ok: true });
+    }
+  });
+
   it('still rejects a malformed payload carrying the older version, without rewriting it', () => {
     const payload = v1Payload();
     const game = payload['game'] as Record<string, unknown>;
     game['players'] = (game['players'] as unknown[]).slice(0, 3);
+    (payload.match as Record<string, unknown>).currentHand = game;
     localStorage.setItem(KEY, JSON.stringify(payload));
 
     expect(loadGame()).toBeNull();
@@ -431,9 +452,9 @@ describe('physical tile ownership', () => {
     it('rejects more than 144 distinct physical tiles', () => {
       const payload = v1Payload();
       const g = game(payload);
-      // 160 distinct ids, four per kind, so only the total can be what rejects this.
+      // Use legal ranks and distinct ids to reach the total-count check.
       const many = Array.from({ length: 160 }, (_, i) => {
-        const kind = Math.floor(i / 4) + 1;
+        const kind = i % 9 + 1;
         return tile(`bamboo_${kind}_${i}`, 'bamboo', kind, `Bamboo ${kind}`);
       });
       g['wall'] = many.slice(0, 100);

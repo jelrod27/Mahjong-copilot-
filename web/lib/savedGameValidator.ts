@@ -1,13 +1,14 @@
+import { DragonTile, FLOWER_NAMES, SEASON_NAMES, WindTile } from '@/models/Tile';
+
 /**
  * Hand-rolled validator for saved-game snapshots.
  * Operates on raw parsed JSON (before *FromJson deserialisation).
  * Returns the first violation found; never throws.
  */
 
-// GamePhase enum values from web/models/GameState.ts
-const VALID_GAME_PHASES = new Set(['waiting', 'dealing', 'playing', 'paused', 'finished']);
-// TurnPhase type from web/models/GameState.ts
-const VALID_TURN_PHASES = new Set(['draw', 'discard', 'claim', 'endOfTurn']);
+// Only phases that the solo controller can advance or settle are resumable.
+const VALID_GAME_PHASES = new Set(['playing', 'finished']);
+const VALID_TURN_PHASES = new Set(['draw', 'discard', 'claim']);
 
 // Bonus suits — each unique bonus tile exists only once in the full set
 const BONUS_SUITS = new Set(['flower', 'season']);
@@ -48,10 +49,22 @@ export function isObject(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
-/** Confirm a value is a tile-shaped object with string id and string suit. */
 function isTileShape(v: unknown): boolean {
-  if (!isObject(v)) return false;
-  return typeof v['id'] === 'string' && typeof v['suit'] === 'string';
+  if (!isObject(v) || typeof v.id !== 'string' || !v.id) return false;
+  const faces = [v.number, v.wind, v.dragon, v.flower, v.season];
+  if (faces.filter(value => value !== undefined).length !== 1) return false;
+
+  switch (v.suit) {
+    case 'dot':
+    case 'bamboo':
+    case 'character':
+      return typeof v.number === 'number' && Number.isInteger(v.number) && v.number >= 1 && v.number <= 9;
+    case 'wind': return Object.values(WindTile).some(wind => wind === v.wind);
+    case 'dragon': return Object.values(DragonTile).some(dragon => dragon === v.dragon);
+    case 'flower': return FLOWER_NAMES.some(flower => flower === v.flower);
+    case 'season': return SEASON_NAMES.some(season => season === v.season);
+    default: return false;
+  }
 }
 
 /**
@@ -130,6 +143,32 @@ function validateGamePayload(game: Record<string, unknown>): ValidationResult {
   const turnHistory = game['turnHistory'];
   if (Array.isArray(turnHistory) && turnHistory.length > 2000) {
     return fail(`turnHistory.length ${turnHistory.length} exceeds cap of 2000`);
+  }
+  if (Array.isArray(turnHistory)) {
+    for (const turn of turnHistory) {
+      if (!isObject(turn) || (turn.tile != null && !isTileShape(turn.tile))) {
+        return fail('invalid turn history entry');
+      }
+    }
+  }
+  if (Array.isArray(game.pendingClaims)) {
+    for (const claim of game.pendingClaims) {
+      if (!isObject(claim) || (claim.tiles != null && (!Array.isArray(claim.tiles) || !claim.tiles.every(isTileShape)))) {
+        return fail('invalid pending claim');
+      }
+    }
+  }
+  const playerIds = new Set(players.map(player => player.id));
+  if (playerIds.size !== 4) return fail('duplicate player ID');
+  const isSeatList = (list: unknown) => Array.isArray(list) && list.every(id => playerIds.has(id));
+  if ((game.claimablePlayers != null && !isSeatList(game.claimablePlayers)) ||
+      (game.passedPlayers != null && !isSeatList(game.passedPlayers))) {
+    return fail('invalid claim seats');
+  }
+  const draw = game.drawResult;
+  if (isObject(draw) && draw.reason === 'wallExhausted' &&
+      (!isSeatList(draw.tenpaiPlayerIds) || !isSeatList(draw.notenPlayerIds))) {
+    return fail('invalid draw seats');
   }
   const playerDiscards = game['playerDiscards'];
   if (isObject(playerDiscards)) {
@@ -226,6 +265,10 @@ function validateGamePayload(game: Record<string, unknown>): ValidationResult {
   // in lastDrawnTile; a discard is in discardPile, in that player's discards and in
   // lastDiscardedTile. Counting those references separately made every save after the
   // first draw look like it held five of a kind.
+  if (tilesById.size > 144) {
+    return fail(`total tile count ${tilesById.size} exceeds 144`);
+  }
+
   const kindCounts = new Map<string, number>();
   for (const t of tilesById.values()) {
     const key = rawTileKey(t);
@@ -238,10 +281,6 @@ function validateGamePayload(game: Record<string, unknown>): ValidationResult {
     if (next > maxCopies) {
       return fail(`tile kind '${key}' appears ${next} times (max ${maxCopies})`);
     }
-  }
-
-  if (tilesById.size > 144) {
-    return fail(`total tile count ${tilesById.size} exceeds 144`);
   }
 
   return ok;
@@ -268,8 +307,18 @@ function validateMatchPayload(match: Record<string, unknown>): ValidationResult 
     }
   }
 
-  if (typeof match['phase'] !== 'string') {
-    return fail(`match.phase is not a string`);
+  const { phase, difficulty, currentDealerIndex, humanPlayerId } = match;
+  if (typeof currentDealerIndex !== 'number' || !Number.isInteger(currentDealerIndex) || currentDealerIndex < 0 || currentDealerIndex > 3) {
+    return fail('invalid match dealer index');
+  }
+  if (typeof humanPlayerId !== 'string' || !humanPlayerId) {
+    return fail('missing human player ID');
+  }
+  if (phase !== 'playing' && phase !== 'betweenHands' && phase !== 'finished') {
+    return fail('invalid match phase');
+  }
+  if (difficulty !== 'easy' && difficulty !== 'medium' && difficulty !== 'hard') {
+    return fail('invalid match difficulty');
   }
 
   // A present non-array reaches matchStateFromJson's `handResults?.map(...)`, where
@@ -347,9 +396,11 @@ export function validateSavedGamePayload(parsed: unknown): ValidationResult {
   const rawMatch = parsed['match'];
   const rawGame = parsed['game'];
 
-  // Both null/absent is valid (loadGame handles that path). Every hand loadGame may
-  // deserialise is checked — the writer stores the same hand at both `game` and
-  // `match.currentHand`, and validating only one lets the other through corrupt.
+  if (isObject(rawMatch) && rawMatch.phase === 'playing' && rawGame == null && rawMatch.currentHand == null) {
+    return fail('playing match has no hand to resume');
+  }
+
+  // Check every hand that the loader may deserialise.
   const handPayloads: [unknown, string][] = [[rawGame, 'game']];
   if (isObject(rawMatch)) handPayloads.push([rawMatch['currentHand'], 'match.currentHand']);
 
@@ -358,8 +409,16 @@ export function validateSavedGamePayload(parsed: unknown): ValidationResult {
     if (!isObject(hand)) {
       return fail(`${label} payload is not an object`);
     }
+    if (isObject(rawMatch) && rawMatch.phase === 'betweenHands' && hand.phase !== 'finished') {
+      return fail('between-hands recap must be a finished hand');
+    }
     const result = validateGamePayload(hand);
     if (!result.ok) return result;
+    if (isObject(rawMatch) && Array.isArray(hand.players)) {
+      if (hand.players[0].id !== rawMatch.humanPlayerId || hand.players[0].isAI) {
+        return fail('hand does not match the human seat');
+      }
+    }
   }
 
   if (rawMatch !== undefined && rawMatch !== null) {

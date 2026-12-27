@@ -11,7 +11,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { GamePhase } from '@/models/GameState';
+import { GamePhase, PlayerAction } from '@/models/GameState';
 import { TileSuit, TileType, WindTile, type Tile } from '@/models/Tile';
 import type { GameState } from '@/models/GameState';
 import type { MatchState } from '@/models/MatchState';
@@ -254,6 +254,74 @@ describe('saved-game resume', () => {
     return { match, game };
   }
 
+  it('resumes the same hand after a single blocked read on mount', () => {
+    const { game } = seedLocalStorage();
+    initializeMatchMock.mockReturnValue(makeMatch(makeGame({ id: 'fresh' })));
+    const read = vi.spyOn(localStorage, 'getItem').mockImplementationOnce(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    try {
+      const { result } = renderHook(() => useGameController('easy', 'quick'));
+      expect(result.current.game?.id).toBe(game.id);
+      expect(initializeMatchMock).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it('keeps the original save untouched while playing with blocked reads and working writes', () => {
+    seedLocalStorage();
+    const key = 'mahjong_match_in_progress';
+    const before = localStorage.getItem(key);
+    initializeMatchMock.mockReturnValue(makeMatch(makeGame({ id: 'fresh' })));
+    const read = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    try {
+      const { result } = renderHook(() => useGameController('easy', 'quick'));
+      expect(result.current.game?.id).toBe('fresh');
+      expect(result.current.storageBlocked).toBe(true);
+      act(() => result.current.sortHand());
+    } finally {
+      read.mockRestore();
+    }
+    expect(localStorage.getItem(key)).toBe(before);
+  });
+
+  it('restores older seat IDs with their discards and history when the other copy is damaged', () => {
+    const game = makeGame();
+    game.players.forEach((player, i) => { player.id = `player-${i}`; });
+    const discarded = makeTile('d1', 3);
+    game.playerDiscards = { 'player-0': [discarded] };
+    game.discardPile = [discarded];
+    game.lastDiscardedBy = 'player-0';
+    game.turnHistory = [{ turnNumber: 1, action: PlayerAction.DISCARD, playerId: 'player-0', tile: discarded, timestamp: new Date() }];
+    game.turnPhase = 'claim';
+    game.claimablePlayers = ['player-1', 'player-2', 'player-3'];
+    game.passedPlayers = ['player-2'];
+    game.pendingClaims = [{ playerId: 'player-1', claimType: 'win', tiles: [] }];
+    seedLocalStorage({
+      humanPlayerId: 'player-0', currentHand: game,
+      handResults: [{
+        handNumber: 1, round: WindTile.EAST, dealerIndex: 0, winnerId: 'player-3',
+        isSelfDrawn: false, scoringResult: null, scoreChanges: [-8, 0, 0, 8],
+      }],
+    }, { game: { players: [] } });
+
+    const { result } = renderHook(() => useGameController('easy', 'quick'));
+    const resumed = result.current.game!;
+    expect(resumed.players.map(p => p.id)).toEqual([HUMAN_ID, 'ai_1', 'ai_2', 'ai_3']);
+    expect(resumed.playerDiscards[HUMAN_ID]).toEqual([discarded]);
+    expect(resumed.lastDiscardedBy).toBe(HUMAN_ID);
+    expect(resumed.turnHistory[0].playerId).toBe(HUMAN_ID);
+    expect(resumed.claimablePlayers).toEqual(['ai_1', 'ai_2', 'ai_3']);
+    expect(resumed.passedPlayers).toEqual(['ai_2']);
+    expect(resumed.pendingClaims[0].playerId).toBe('ai_1');
+    expect(result.current.match?.handResults[0].winnerId).toBe('ai_3');
+    expect(result.current.match?.humanPlayerId).toBe(HUMAN_ID);
+    expect(initializeMatchMock).not.toHaveBeenCalled();
+  });
+
   // The board resumes the same way at either save version, and a presentation log
   // in the payload is inert to it — same resumed state, and nothing log-shaped
   // reaches the controller's surface.
@@ -299,6 +367,21 @@ describe('saved-game resume', () => {
     initializeMatchMock.mockReturnValue(makeMatch(makeGame()));
     renderHook(() => useGameController('easy', 'quick', false, false), { reactStrictMode: true });
     expect(initializeMatchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([HUMAN_ID, 'unknown'])('deals for the local player after a missing recap (saved ID %s)', humanPlayerId => {
+    const { match } = seedLocalStorage({
+      phase: 'betweenHands', currentHand: null, handNumber: 2, totalHandsPlayed: 1, humanPlayerId,
+      playerScores: [620, 460, 460, 460],
+    });
+    const nextHand = makeGame({ id: 'next-hand' });
+    startNextHandMock.mockImplementationOnce(saved => ({ ...saved, phase: 'playing', currentHand: nextHand }));
+
+    const { result } = renderHook(() => useGameController('easy', 'quick'));
+    expect(startNextHandMock).toHaveBeenCalledWith({ ...match, humanPlayerId: HUMAN_ID });
+    expect(result.current.game?.id).toBe('next-hand');
+    expect(result.current.match?.playerScores).toEqual([620, 460, 460, 460]);
+    expect(advanceMatchMock).not.toHaveBeenCalled();
   });
 
   it('restores the latest hand score and payments from a Parlour save', () => {

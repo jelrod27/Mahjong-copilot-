@@ -115,7 +115,7 @@ function SocialControls({ room, send, busy }: {
 export default function Room({ code, token, initialFavorite, onExpired }: {
   code: string; token: string; initialFavorite: boolean; onExpired: () => void;
 }) {
-  const { room, send, busy, message, offline } = useRoom(code, token, onExpired);
+  const { room, send, busy, message, offline, idle, resume } = useRoom(code, token, onExpired);
   const [favorite, setFavorite] = useState(initialFavorite);
   const [invite, setInvite] = useState('');
   const inCup = room?.cup && room.cup.completed < 4;
@@ -137,6 +137,12 @@ export default function Room({ code, token, initialFavorite, onExpired }: {
     <div className="night-wrap">
       {offline ? <p role="alert">{offline} Reconnecting… <Link href="/play" className="underline">Play solo</Link></p>
         : message && <p role="alert">{message}</p>}
+      {(idle === 'warning' || idle === 'paused') && <div role="status">
+        <p>{idle === 'paused' ? 'Room updates paused.' : 'Room updates will pause soon due to inactivity.'}
+          {' '}Another player may become host or take your seat while you’re away.</p>
+        <button className="night-link" onClick={resume}>{idle === 'paused' ? 'Resume updates' : 'Stay active'}</button>
+      </div>}
+      {idle === 'refreshing' && !offline && <p role="status">Refreshing your seat…</p>}
       {!room && !offline && <p role="status">Taking your seat…</p>}
       {room && <>
         <div className="night-bar">

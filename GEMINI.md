@@ -1,4 +1,4 @@
-# 16 Bit Mahjong — Gemini Agent Guidance
+# 16-Bit Mahjong — Gemini Agent Guidance
 
 Follow [AGENTS.md](./AGENTS.md) as the single source of truth for repository architecture, commands, testing, coverage thresholds, branching, and GitHub workflow.
 

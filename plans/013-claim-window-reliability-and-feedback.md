@@ -119,7 +119,7 @@ returns silently: `submitClaim` (:387), `claimBest` (:405), `submitChow` (:416),
 
 ## Commands you will need
 
-From `/Users/justinelrod/Projects/Mahjong-copilot-/web`:
+From `web/`:
 
 | Purpose   | Command                                              | Expected |
 |-----------|------------------------------------------------------|----------|

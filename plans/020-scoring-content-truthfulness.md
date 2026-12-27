@@ -114,7 +114,7 @@ This plan does **not** require rewriting all 48 lessons. It requires:
 
 ## Commands you will need
 
-From `/Users/justinelrod/Projects/Mahjong-copilot-/web`:
+From `web/`:
 
 | Purpose   | Command                                        | Expected |
 |-----------|------------------------------------------------|----------|

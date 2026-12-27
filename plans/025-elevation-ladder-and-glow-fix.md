@@ -114,7 +114,7 @@ translucent border rather than an opaque token so it reads on any level.
 
 ## Commands you will need
 
-From `/Users/justinelrod/Projects/Mahjong-copilot-/web`:
+From `web/`:
 
 | Purpose   | Command                        | Expected |
 |-----------|--------------------------------|----------|

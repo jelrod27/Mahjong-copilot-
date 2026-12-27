@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { pageMetadata } from '@/lib/siteMetadata';
+import { pageMetadata, REPO_URL } from '@/lib/siteMetadata';
 import { Guide } from '../reference/Guide';
 
-const issues = 'https://github.com/jelrod27/Mahjong-copilot-/issues';
+const issues = REPO_URL + '/issues';
 
 export const metadata = pageMetadata({
   path: '/contact',

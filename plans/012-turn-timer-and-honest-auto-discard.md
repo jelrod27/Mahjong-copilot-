@@ -132,7 +132,7 @@ Do **not** add new sound assets in this plan.
 
 ## Commands you will need
 
-All commands run from `/Users/justinelrod/Projects/Mahjong-copilot-/web`.
+All commands run from `web/`.
 
 | Purpose   | Command                                              | Expected on success |
 |-----------|------------------------------------------------------|---------------------|

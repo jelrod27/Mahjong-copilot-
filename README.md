@@ -1,7 +1,5 @@
 # 16-Bit Mahjong
 
-*(Formerly/also known as Mahjong Copilot)*
-
 Learn Hong Kong Mahjong, play solo or share a room with friends and NPCs. Live at [16bitmahjong.co](https://16bitmahjong.co).
 
 The product centers on a deterministic, dependency-free game engine: dealing, drawing, discarding, claims (chow, pung, kong, win), Hong Kong fan scoring, and three AI difficulties. The web app adds learning paths, practice drills, an immersive solo table, cosmetics (tile palettes and table felts), tutor hints, a live faan meter, glossary tooltips, and match persistence across reloads.
@@ -21,7 +19,8 @@ Start with **Play now** for an untimed guided hand or **Learn** for a playable c
 **Requires Node.js 22.22.2+ (22.x) or 24.15.0+ (24.x).**
 
 ```bash
-cd web
+git clone https://github.com/jelrod27/16bitmahjong.git
+cd 16bitmahjong/web
 npm ci
 cp .env.example .env.local   # optional
 npm run dev

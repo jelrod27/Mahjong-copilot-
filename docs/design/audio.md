@@ -1,4 +1,4 @@
-# Audio Spec: 16 Bit Mahjong
+# Audio Spec: 16-Bit Mahjong
 
 The audio identity is half the retro fantasy. Everything is generated with
 the Web Audio API — zero assets — which keeps the 16-bit character honest

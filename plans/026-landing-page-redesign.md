@@ -122,7 +122,7 @@ landing page.
 
 ## Commands you will need
 
-From `/Users/justinelrod/Projects/Mahjong-copilot-/web`:
+From `web/`:
 
 | Purpose   | Command                             | Expected |
 |-----------|-------------------------------------|----------|

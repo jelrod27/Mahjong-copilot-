@@ -30,7 +30,8 @@ describe('Public guides', () => {
     [Daily, '/play/game?daily=1'],
     [About, '/contact'],
     [Credits, 'samoheen/mahjong-tiles'],
-    [Contact, 'Mahjong-copilot-/issues'],
+    [Credits, 'https://github.com/jelrod27/16bitmahjong/blob/main/web/engine/scoring.ts'],
+    [Contact, 'https://github.com/jelrod27/16bitmahjong/issues'],
     [Privacy, 'Sentry'],
   ] as const)('renders public content in initial HTML (%s)', (Page, content) => {
     const html = renderToStaticMarkup(<Page />);

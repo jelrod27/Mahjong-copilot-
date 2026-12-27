@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { REPO_URL } from "@/lib/siteMetadata";
 import { SidebarShell } from "@/components/layout/SidebarShell";
 
 export default function MainLayout({
@@ -14,7 +15,7 @@ export default function MainLayout({
         <Link className="py-2 hover:underline" href="/contact">Contact</Link>
         <Link className="py-2 hover:underline" href="/credits">Credits</Link>
         <Link className="py-2 hover:underline" href="/privacy">Privacy</Link>
-        <a className="py-2 hover:underline" href="https://github.com/jelrod27/Mahjong-copilot-">GitHub</a>
+        <a className="py-2 hover:underline" href={REPO_URL}>GitHub</a>
       </footer>
     </SidebarShell>
   );

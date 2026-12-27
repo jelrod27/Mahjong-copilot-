@@ -15,6 +15,12 @@ function readSidebarCookie(): boolean | null {
   return match ? match[1] === "true" : null;
 }
 
+// Hydrate the state painted by the inline script, even if the viewport has since changed.
+function initialSidebarOpen() {
+  return typeof document !== "undefined" &&
+    document.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state") === "expanded";
+}
+
 export function SidebarShell({ children }: { children: React.ReactNode }) {
   const isXl = useMediaQuery(wideScreen);
   const storedPreference = useBrowserValue<boolean | null | undefined>(readSidebarCookie, undefined);
@@ -24,26 +30,24 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
   // fallback chain removes the pair of effects this used to need, along with
   // the frame where the sidebar rendered closed before either could correct it.
   const [toggledThisSession, setToggledThisSession] = useState<boolean | null>(null);
-  const open = toggledThisSession ?? storedPreference ?? isXl;
+  const open = storedPreference === undefined
+    ? initialSidebarOpen()
+    : toggledThisSession ?? storedPreference ?? isXl;
 
   return (
     <SidebarProvider open={open} onOpenChange={setToggledThisSession}>
-      {/* Static HTML cannot know the cookie. Reserve the gap before first paint,
-          then let the sidebar manage its own width once React has read it. */}
-      {storedPreference === undefined && (
-        <>
-          <style media={wideScreen} suppressHydrationWarning>
-            {`[data-slot="sidebar-gap"] { width: var(--sidebar-width) !important; }`}
-          </style>
-          <script id="initial-sidebar-width">{`{
-            const saved = document.cookie.match(${sidebarCookie})?.[1];
-            if (saved) {
-              document.currentScript.previousElementSibling.media = saved === "true" ? "all" : "not all";
-            }
-          }`}</script>
-        </>
-      )}
       <AppSidebar />
+      {/* Set the sidebar itself before first paint so its links and gap agree. */}
+      {storedPreference === undefined && (
+        <script id="initial-sidebar-state">{`{
+          const saved = document.cookie.match(${sidebarCookie})?.[1];
+          if (saved ? saved === "true" : matchMedia("${wideScreen}").matches) {
+            const sidebar = document.currentScript.previousElementSibling;
+            sidebar.dataset.state = "expanded";
+            sidebar.dataset.collapsible = "";
+          }
+        }`}</script>
+      )}
       <div className="flex-1 flex flex-col min-h-screen overflow-x-hidden">
         <header className="lg:hidden flex items-center gap-3 p-3 bg-elevated border-b border-border/20">
           <SidebarTrigger />

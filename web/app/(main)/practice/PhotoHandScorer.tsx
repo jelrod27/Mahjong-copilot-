@@ -6,6 +6,8 @@ import MahjongTile from '@/components/MahjongTile';
 import { WindTile, type TileId } from '@/models/Tile';
 import {
   ALL_TILE_FACES,
+  MAX_PHOTO_BASE64_LENGTH,
+  PHOTO_TOO_LARGE,
   classifyManualMeld,
   materializeTiles,
   scoreManualHand,
@@ -175,6 +177,11 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
     setScanNote(null);
 
     try {
+      // Each group of up to three bytes becomes four base64 characters.
+      if (Math.ceil(file.size / 3) * 4 > MAX_PHOTO_BASE64_LENGTH) {
+        setScanError(PHOTO_TOO_LARGE);
+        return;
+      }
       const dataUrl = await fileToBase64(file);
       const mimeType = file.type || 'image/jpeg';
       const res = await fetch('/api/score-photo', {

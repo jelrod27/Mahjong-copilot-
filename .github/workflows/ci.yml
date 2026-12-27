@@ -90,13 +90,11 @@ jobs:
       - name: End-to-end tests (local dev server)
         run: npm run test:e2e
 
-      # One-time bootstrap for visual snapshots. Playwright baselines are
-      # per-platform; only darwin ones are committed, so visual.spec.ts skips
-      # on Linux. This regenerates the Linux set and uploads it — download the
-      # artifact, commit web/e2e/visual.spec.ts-snapshots/, and the visual
-      # tests start running here automatically. Never fails the build.
+      # The full suite already checks Linux snapshots. Only regenerate them
+      # for failures or when visual.spec.ts skips for a missing baseline.
       - name: Generate Linux visual baselines (bootstrap artifact)
-        if: always()
+        id: baselines
+        if: ${{ !cancelled() && (failure() || hashFiles('web/e2e/visual.spec.ts-snapshots/landing-desktop-chromium-linux.png') == '') }}
         continue-on-error: true
         # UPDATE_SNAPSHOTS=1 is required, not decorative: visual.spec.ts skips
         # when the platform has no baseline, and a skipped test writes no
@@ -106,7 +104,7 @@ jobs:
         run: npm run test:e2e -- visual.spec.ts --update-snapshots || true
 
       - name: Upload visual baselines
-        if: always()
+        if: ${{ !cancelled() && steps.baselines.outcome == 'success' }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:

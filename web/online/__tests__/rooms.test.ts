@@ -296,6 +296,34 @@ describe('serialized room transport', () => {
     expect(next.phase).toBe('lobby');
   });
 
+  it('reads the assignment and public queue in one Redis request and prefers the assignment on retry', async () => {
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://store.invalid');
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test');
+    const queue = 'mahjong:rooms:v1:casual';
+    const entries = new Map([[queue, 'ROOM0001']]);
+    const commands: string[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      const [op, ...args] = JSON.parse(String(init.body));
+      commands.push(op);
+      const read = (key: string) => entries.get(key) ?? null;
+      if (op === 'GET') return Response.json({ result: read(args[0]) });
+      if (op === 'MGET') return Response.json({ result: args.map(read) });
+      const [, count, room, assignment, , snapshot, , code] = args;
+      expect([op, count]).toEqual(['EVAL', 2]);
+      entries.set(room, snapshot);
+      entries.set(assignment, code);
+      return Response.json({ result: 1 });
+    });
+
+    const request = { op: 'find', name: 'Sam', ticket: crypto.randomUUID(), requestId: crypto.randomUUID() } as const;
+    const seat = await serveRoom(request, roomStore());
+    expect(seat.code).toBe('ROOM0001');
+    const admission = commands.splice(0);
+    entries.set(queue, 'ROOM0002');
+    expect((await serveRoom(request, roomStore())).token).toBe(seat.token);
+    expect({ admission, retry: commands }).toEqual({ admission: ['MGET', 'GET', 'EVAL'], retry: ['MGET', 'GET'] });
+  });
+
   it('rejects malformed intents and unsupported operations', () => {
     const base = { op: 'act', code: 'ABCDEFGH', token: 'key', revision: 1 };
     for (const req of [null, {}, { ...base, op: 'delete' }, { ...base, action: { type: 'DRAW' } },

@@ -47,6 +47,16 @@ development memory store is process-local and disposable. Check an invitation
 in two independent browser profiles across separate server instances, race
 a claim, reconnect a guest, then interrupt the store and verify recovery.
 
+Deploy the dual-format room reader with `MAHJONG_ROOM_COMPRESSION` unset.
+Once all servers sharing the database can read JSON and `gz1:` snapshots,
+set this server variable to `1` and redeploy. Verify a pre-existing room can
+deal and reconnect. Writes compress only when smaller. Queue and assignment
+values stay plain room codes.
+
+To roll back writes, unset the variable and redeploy the dual-format reader.
+Keep that reader for at least eight days after the last compressed write so
+remaining compressed rooms can expire or return to JSON on their next change.
+
 Before a broad launch, measure request volume, snapshot bandwidth, storage
 cost and turn latency under sustained load. Rate limits are per instance.
 Add distributed abuse controls and a moderation workflow before opening

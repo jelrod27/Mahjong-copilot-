@@ -88,7 +88,7 @@ export function loadStats(): GameStats {
     }
     return stats;
   } catch {
-    return { ...DEFAULT_STATS };
+    return cloneDefaults();
   }
 }
 

@@ -18,7 +18,7 @@ import { getAvailableClaims } from '../claiming';
 import { advanceMatch, initializeMatch } from '../matchManager';
 import { GamePhase, GameState, Player } from '@/models/GameState';
 import { Tile, WindTile } from '@/models/Tile';
-import { dot, bam, char, makePlayer } from './testHelpers';
+import { dot, bam, char, makePlayer, windTile } from './testHelpers';
 import { ScoringContext } from '../types';
 
 function baseContext(overrides: Partial<ScoringContext> = {}): ScoringContext {
@@ -262,6 +262,33 @@ describe('wall-exhaustion tenpai/noten settlement', () => {
     const n = makePlayer({ hand: notenHand() });
     expect(isPlayerTenpai(t)).toBe(true);
     expect(isPlayerTenpai(n)).toBe(false);
+  });
+
+  it('settles a fourth-copy wait but rejects fifth copies across the hand and melds', () => {
+    const east = [1, 2, 3, 4].map(copy => windTile(WindTile.EAST, copy));
+    const south = [1, 2, 3, 4].map(copy => windTile(WindTile.SOUTH, copy));
+    const state = buildDrawState([
+      { hand: [...east, dot(4), dot(5), dot(6), bam(4), bam(5), bam(6), char(4), char(5), char(6)] },
+      {
+        hand: [south[3], dot(7), dot(8), dot(9), bam(7), bam(8), bam(9), char(7), char(8), char(9)],
+        melds: [{ type: 'pung', tiles: south.slice(0, 3), isConcealed: false }],
+      },
+      {
+        hand: [bam(1), bam(2), dot(4, 2), dot(5, 2), dot(6, 2), char(1), char(2), char(3), char(9, 2), char(9, 3)],
+        melds: [{ type: 'kong', tiles: [1, 2, 3, 4].map(copy => bam(3, copy)), isConcealed: true }],
+      },
+      {
+        hand: [dot(1), dot(2), bam(4, 2), bam(5, 2), bam(6, 2), char(4, 2), char(5, 2), char(6, 2), bam(9, 2), bam(9, 3)],
+        melds: [{ type: 'pung', tiles: [dot(3), dot(3, 2), dot(3, 3)], isConcealed: false }],
+      },
+    ]);
+
+    expect(applyAction(state, 'H', { type: 'DRAW' })?.drawResult).toEqual({
+      reason: 'wallExhausted',
+      tenpaiPlayerIds: ['ai_3'],
+      notenPlayerIds: ['H', 'ai_1', 'ai_2'],
+      scoreChanges: [-1500, -1500, -1500, 4500],
+    });
   });
 
   it('2 tenpai + 2 noten → tenpai each gain 1500, noten each lose 1500', () => {

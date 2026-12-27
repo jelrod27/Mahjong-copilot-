@@ -212,21 +212,7 @@ export const Level2: Level = {
         "• Honor tiles can only be Pungs/Kongs (not Chows)",
         "• Only suit tiles can form Chows"
       ],
-      interactiveType: 'set-builder',
-      interactiveData: {
-        availableTileIds: [
-          // Dots 1-9
-          "dot-1", "dot-2", "dot-3", "dot-4", "dot-5", "dot-6", "dot-7", "dot-8", "dot-9",
-          // Bamboo 1-9
-          "bamboo-1", "bamboo-2", "bamboo-3", "bamboo-4", "bamboo-5", "bamboo-6", "bamboo-7", "bamboo-8", "bamboo-9",
-          // Characters 1-9
-          "character-1", "character-2", "character-3", "character-4", "character-5", "character-6", "character-7", "character-8", "character-9",
-          // Winds
-          "wind-east", "wind-south", "wind-west", "wind-north",
-          // Dragons
-          "dragon-red", "dragon-green", "dragon-white",
-        ]
-      }
+      interactiveType: 'set-builder'
     },
 
     // LESSON 7: Winning Hand Structure

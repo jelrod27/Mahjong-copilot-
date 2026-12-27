@@ -16,6 +16,9 @@ import { calculateScore } from '@/engine/scoring';
 import { canPlayerWin } from '@/engine/winDetection';
 import type { ScoringResult } from '@/engine/types';
 
+export const MAX_PHOTO_BASE64_LENGTH = 7_000_000;
+export const PHOTO_TOO_LARGE = 'Image is too large. Please use a photo under 5 MB.';
+
 export interface TileFaceOption {
   id: TileId;
   nameEnglish: string;

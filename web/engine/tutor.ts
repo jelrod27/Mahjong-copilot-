@@ -79,6 +79,7 @@ function buildMeldAdviceMessage(meldName: string, tile: Tile | undefined): strin
 
 interface ScoredTile {
   tile: Tile;
+  shanten: number;
   score: number;
   reason: string;
 }
@@ -107,10 +108,16 @@ function buildDiscardAdvice(
   // React effect.
   const visible = countVisibleTiles(gameState, playerIndex);
 
+  // Discarding either copy leaves the same faces. Share only the shanten
+  // calculation so each physical tile still gets its own classification.
+  const shantenByFace = new Map<string, number>();
   const scores: ScoredTile[] = nonBonus.map(tile => {
-    const testHand = nonBonus.filter(t => t.id !== tile.id);
-
-    const shanten = calculateShanten(testHand, melds);
+    const face = tileKey(tile);
+    let shanten = shantenByFace.get(face);
+    if (shanten === undefined) {
+      shanten = calculateShanten(nonBonus.filter(t => t.id !== tile.id), melds);
+      shantenByFace.set(face, shanten);
+    }
     const danger = tileDangerScore(tile, gameState, playerIndex, visible);
     const priority = tileDiscardPriority(tile);
     const safe = isSafeTile(tile, gameState, playerIndex, visible);
@@ -120,7 +127,7 @@ function buildDiscardAdvice(
 
     const reason = explainTileForDiscard(tile, hand, gameState, playerIndex, safe);
 
-    return { tile, score, reason };
+    return { tile, shanten, score, reason };
   });
 
   // Sort: lowest score is best to discard
@@ -132,7 +139,6 @@ function buildDiscardAdvice(
 
   // Tenpai on the current hand, or after the suggested discard (post-draw)
   const handAfterBest = nonBonus.filter(t => t.id !== best.tile.id);
-  const shantenAfterBest = calculateShanten(handAfterBest, melds);
   // `findTenpaiWaits` appends a prototype tile and asks `canPlayerWin`, which
   // accepts exactly 14 effective tiles — so it must be handed a hand of 13.
   // Mid-turn the player holds 14 (drawn, and still owing a discard), and
@@ -142,7 +148,7 @@ function buildDiscardAdvice(
   const isReadyHand = (tiles: Tile[]) => tiles.length + meldTileCount === 13;
 
   const tenpaiHand = currentShanten === 0 && isReadyHand(nonBonus) ? nonBonus
-    : shantenAfterBest === 0 && isReadyHand(handAfterBest) ? handAfterBest
+    : best.shanten === 0 && isReadyHand(handAfterBest) ? handAfterBest
     : null;
   if (tenpaiHand) {
     const waits = findTenpaiWaits(tenpaiHand, melds);
@@ -158,7 +164,7 @@ function buildDiscardAdvice(
   }
 
   const closingNote =
-    Math.min(currentShanten, shantenAfterBest) <= 1
+    Math.min(currentShanten, best.shanten) <= 1
       ? ' Your hand stays close to winning.'
       : ' Your hand stays the same distance from winning.';
 

@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { tileSvgSrc } from '@/lib/tileArt';
 import { pageMetadata } from '@/lib/siteMetadata';
 import { Guide } from '../reference/Guide';
 
@@ -21,7 +22,7 @@ export default function Page() {
         <p>Suppose these are the last three loose tiles in your hand. You want to keep the two dots that can form a run. Which tile do you discard?</p>
         <div className="flex gap-2 py-3">
           {['20-circles-4', '21-circles-5', '25-circles-9'].map(tile => (
-            <Image key={tile} src={'/tiles/hk/' + tile + '.svg'} width={54} height={76}
+            <Image key={tile} unoptimized src={tileSvgSrc(tile)} width={54} height={76}
               alt={tile.slice(-1) + ' of dots'} className="rounded-md bg-tile-bg p-1 shadow-tile-rest" />
           ))}
         </div>

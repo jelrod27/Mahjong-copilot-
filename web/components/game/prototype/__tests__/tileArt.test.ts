@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +37,18 @@ describe('prototype tile artwork shim', () => {
     const mapped = new Set(allArtStems());
     for (const stem of pngStemsOnDisk()) {
       expect(mapped.has(stem), `${stem}.png is not referenced by any tile`).toBe(true);
+    }
+  });
+
+  it('applies the build version only to SVGs, leaving PNG URLs alone', () => {
+    const tile = TileFactory.getAllTiles()[0];
+    const png = tileArtSrc(tile, 'png');
+    vi.stubEnv('TILE_ART_VERSION', 'abc123');
+    try {
+      expect(tileArtSrc(tile)).toMatch(/\.svg\?v=abc123$/);
+      expect(tileArtSrc(tile, 'png')).toBe(png);
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

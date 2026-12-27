@@ -1,8 +1,23 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { buildContentSecurityPolicy } from "./lib/csp";
 
 const isDev = process.env.NODE_ENV !== "production";
+
+// One version for the SVG set. Changing any face invalidates the browser cache.
+function tileArtVersion() {
+  const dir = join(__dirname, "public/tiles/hk");
+  const hash = createHash("sha256");
+  for (const file of readdirSync(dir).sort()) {
+    if (file.endsWith(".svg")) hash.update(file).update(readFileSync(join(dir, file)));
+  }
+  return hash.digest("hex").slice(0, 16);
+}
+
+const artVersion = isDev ? "" : tileArtVersion();
 
 // Only the browser is subject to CSP, so this tracks the client DSN.
 // Baked into the routes manifest at build time — changing the env var needs a
@@ -15,6 +30,8 @@ const contentSecurityPolicy = buildContentSecurityPolicy({
 const legacyHost = { type: "host" as const, value: "mahjong-copilot\\.vercel\\.app" };
 
 const nextConfig: NextConfig = {
+  env: { TILE_ART_VERSION: artVersion },
+
   // Playwright uses 127.0.0.1 while dev may show localhost; avoids HMR /_next cross-origin noise.
   allowedDevOrigins: ["127.0.0.1", "localhost"],
 
@@ -39,6 +56,11 @@ const nextConfig: NextConfig = {
 
   async headers() {
     return [
+      ...(artVersion ? [{
+        source: "/tiles/hk/:stem.svg",
+        has: [{ type: "query" as const, key: "v", value: artVersion }],
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      }] : []),
       {
         source: "/(.*)",
         has: [legacyHost],

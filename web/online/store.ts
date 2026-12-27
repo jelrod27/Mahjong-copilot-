@@ -84,6 +84,10 @@ function redisStore(url: string, token: string): Store {
     read: key => command(['GET', key]),
     readPair: (first, second) => command(['MGET', first, second]),
     async swap(key, previous, value, ttl, assignments) {
+      if (!assignments?.keys.length) {
+        const condition = previous === null ? ['NX'] : ['IFEQ', previous];
+        return await command(['SET', key, value, ...condition, 'EX', ttl]) === 'OK';
+      }
       const keys = [key, ...(assignments?.keys ?? [])];
       return await command(['EVAL', SWAP, keys.length, ...keys, previous ?? '', value, ttl, assignments?.code ?? '']) === 1;
     },

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GameMode } from '@/models/MatchState';
-import { canResume as hasResumableGame, clearSavedGame } from '@/lib/matchStorage';
+import { canResume as hasResumableGame, clearSavedGame, soloSaveStatus } from '@/lib/matchStorage';
 import { useBrowserValue } from '@/hooks/useBrowserValue';
 import { Modal } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
@@ -41,7 +41,7 @@ export default function PlayPage() {
 
   const requestStart = (url: string) => {
     // Storage can change in another tab after the page's initial snapshot.
-    if (hasResumableGame()) {
+    if (soloSaveStatus() !== 'empty') {
       setPendingGameUrl(url);
       return;
     }
@@ -207,7 +207,7 @@ export default function PlayPage() {
             Replace your saved match?
           </h2>
           <p id="replace-match-description" className="mt-3 font-sans text-sm text-muted-foreground">
-            You have a match in progress. Starting a new match will replace it. Your progress in the saved match will be lost.
+            Starting a new match will replace any saved match in this browser. You’ll lose progress in that match.
           </p>
           <div className="mt-5 flex flex-col gap-2">
             <Button size="lg" variant="outline" onClick={() => setPendingGameUrl(null)}>

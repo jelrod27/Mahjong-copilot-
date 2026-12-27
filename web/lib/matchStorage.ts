@@ -118,14 +118,14 @@ function decodeSave(migrated: Record<string, unknown>): SavedGame | null {
  * resume path wants — a screen merely asking whether a save exists should not pay
  * for a full serialise and write.
  */
-function readSavedGame(persist: boolean, slot: MatchSaveSlot): SavedGame | null {
-  if (!isBrowser()) return null;
+function readSavedGame(persist: boolean, slot: MatchSaveSlot): SavedGame | null | 'blocked' {
+  if (typeof window === 'undefined') return null;
   let raw: string | null;
   try {
     raw = localStorage.getItem(keyFor(slot));
   } catch {
     // A blocked read says nothing about the saved match's integrity.
-    return null;
+    return 'blocked';
   }
   if (!raw) return null;
   try {
@@ -175,8 +175,14 @@ function readSavedGame(persist: boolean, slot: MatchSaveSlot): SavedGame | null 
   }
 }
 
-export function loadGame(slot: MatchSaveSlot = 'solo'): SavedGame | null {
-  return readSavedGame(true, slot);
+export function loadGame(slot: MatchSaveSlot = 'solo', onBlocked?: () => void): SavedGame | null {
+  const saved = readSavedGame(true, slot);
+  if (saved !== 'blocked') return saved;
+  // Retry a transient read once before switching this table to in-memory play.
+  const retry = readSavedGame(true, slot);
+  if (retry !== 'blocked') return retry;
+  onBlocked?.();
+  return null;
 }
 
 export function clearSavedGame(slot: MatchSaveSlot = 'solo'): void {
@@ -188,10 +194,13 @@ export function clearSavedGame(slot: MatchSaveSlot = 'solo'): void {
   }
 }
 
-/** Check for a resumable solo match without persisting migrations. */
-export function canResume(): boolean {
+/** An unreadable slot must not be offered for resume or silently overwritten. */
+export function soloSaveStatus(): 'blocked' | 'active' | 'empty' {
   const saved = readSavedGame(false, 'solo');
-  if (!saved || !saved.match) return false;
-  if (saved.match.phase === 'finished') return false;
-  return true;
+  if (saved === 'blocked') return 'blocked';
+  return saved?.match && saved.match.phase !== 'finished' ? 'active' : 'empty';
+}
+
+export function canResume(): boolean {
+  return soloSaveStatus() === 'active';
 }

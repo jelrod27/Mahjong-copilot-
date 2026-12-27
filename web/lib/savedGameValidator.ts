@@ -158,6 +158,18 @@ function validateGamePayload(game: Record<string, unknown>): ValidationResult {
       }
     }
   }
+  const playerIds = new Set(players.map(player => player.id));
+  if (playerIds.size !== 4) return fail('duplicate player ID');
+  const isSeatList = (list: unknown) => Array.isArray(list) && list.every(id => playerIds.has(id));
+  if ((game.claimablePlayers != null && !isSeatList(game.claimablePlayers)) ||
+      (game.passedPlayers != null && !isSeatList(game.passedPlayers))) {
+    return fail('invalid claim seats');
+  }
+  const draw = game.drawResult;
+  if (isObject(draw) && draw.reason === 'wallExhausted' &&
+      (!isSeatList(draw.tenpaiPlayerIds) || !isSeatList(draw.notenPlayerIds))) {
+    return fail('invalid draw seats');
+  }
   const playerDiscards = game['playerDiscards'];
   if (isObject(playerDiscards)) {
     for (const [k, v] of Object.entries(playerDiscards)) {
@@ -402,8 +414,10 @@ export function validateSavedGamePayload(parsed: unknown): ValidationResult {
     }
     const result = validateGamePayload(hand);
     if (!result.ok) return result;
-    if (isObject(rawMatch) && Array.isArray(hand.players) && hand.players[0].id !== rawMatch.humanPlayerId) {
-      return fail('hand does not match the human seat');
+    if (isObject(rawMatch) && Array.isArray(hand.players)) {
+      if (hand.players[0].id !== rawMatch.humanPlayerId || hand.players[0].isAI) {
+        return fail('hand does not match the human seat');
+      }
     }
   }
 

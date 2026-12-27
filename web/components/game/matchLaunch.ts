@@ -4,6 +4,7 @@
  */
 
 import { MatchState, GameMode } from '@/models/MatchState';
+import type { GameState } from '@/models/GameState';
 import { initializeMatch } from '@/engine/matchManager';
 import { resolveMatchRoster, NpcRosterMode } from '@/lib/rosterRotation';
 import { RosterId, getRoster } from '@/lib/cosmetics';
@@ -12,6 +13,42 @@ import { dailySeed } from '@/lib/dailyHand';
 import { NPCS } from '@/content/npcs';
 
 const HUMAN_ID = 'human-player';
+
+// Older saves used player-0 … player-3. The solo board and the next deal
+// expect human-player and ai_1 … ai_3. Keep references tied to the same seat.
+export function restoreSoloSeats(match: MatchState, game: GameState | null) {
+  if (!game || match.humanPlayerId === HUMAN_ID) return { match, game };
+
+  const ids = new Map(game.players.map((p, i) => [p.id, i === 0 ? HUMAN_ID : `ai_${i}`]));
+  const seat = (id: string) => ids.get(id) ?? id;
+  const bySeat = <T>(values: Record<string, T>) =>
+    Object.fromEntries(Object.entries(values).map(([id, value]) => [seat(id), value]));
+  const draw = game.drawResult;
+  const restored: GameState = {
+    ...game,
+    players: game.players.map(p => ({ ...p, id: seat(p.id) })),
+    playerDiscards: bySeat(game.playerDiscards),
+    lastDiscardedBy: game.lastDiscardedBy && seat(game.lastDiscardedBy),
+    claimablePlayers: game.claimablePlayers.map(seat),
+    passedPlayers: game.passedPlayers.map(seat),
+    pendingClaims: game.pendingClaims.map(c => ({ ...c, playerId: seat(c.playerId) })),
+    turnHistory: game.turnHistory.map(t => ({ ...t, playerId: seat(t.playerId) })),
+    winnerId: game.winnerId && seat(game.winnerId),
+    finalScores: bySeat(game.finalScores),
+    drawResult: draw?.reason === 'wallExhausted'
+      ? { ...draw, tenpaiPlayerIds: draw.tenpaiPlayerIds.map(seat), notenPlayerIds: draw.notenPlayerIds.map(seat) }
+      : draw,
+  };
+  return {
+    game: restored,
+    match: {
+      ...match,
+      humanPlayerId: HUMAN_ID,
+      currentHand: match.phase === 'playing' ? restored : null,
+      handResults: match.handResults.map(h => ({ ...h, winnerId: h.winnerId && seat(h.winnerId) })),
+    },
+  };
+}
 
 export interface LaunchMatchResult {
   match: MatchState;

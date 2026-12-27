@@ -28,6 +28,24 @@ beforeEach(() => {
 });
 
 describe('saved match protection', () => {
+  it('asks before replacing a match if the browser denies the last read before Start', async () => {
+    const user = userEvent.setup();
+    render(<PlayClient />);
+    const saved = seedSave();
+    const read = vi.spyOn(localStorage, 'getItem').mockImplementationOnce(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    try {
+      await user.click(screen.getByRole('button', { name: 'Start game', exact: true }));
+    } finally {
+      read.mockRestore();
+    }
+
+    expect(localStorage.getItem(SAVE_KEY)).toBe(saved);
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: /replace.*saved match/i })).toBeVisible();
+  });
+
   it.each(['Start game', 'Training table'])('preserves the save until %s is confirmed', async name => {
     const saved = seedSave();
     const user = userEvent.setup();

@@ -112,6 +112,17 @@ describe('matchStorage validation', () => {
     expect(loadGame()?.game?.players[0].id).toBe('player-0');
   });
 
+  it.each(['AI', 'duplicate'])('rejects a hand with an ambiguous %s seat before mapping IDs', kind => {
+    const players = getGame(basePayload).players as { id: string; isAI: boolean }[];
+    if (kind === 'AI') players[0].isAI = true;
+    else players[1].id = players[0].id;
+    setPayload(basePayload);
+
+    const restored = loadGame()!.game!;
+    expect(restored.players[0].isAI).toBe(false);
+    expect(new Set(restored.players.map(p => p.id)).size).toBe(4);
+  });
+
   it.each([{ currentDealerIndex: 42 }, { humanPlayerId: undefined }])(
     'does not offer to deal a hand with damaged seat data (%j)', fields => {
       Object.assign(basePayload.match as object, { phase: 'betweenHands', currentHand: null }, fields);
@@ -127,6 +138,19 @@ describe('matchStorage validation', () => {
     const tile = { id: 'bad', suit: 'bamboo' };
     game[field] = field === 'turnHistory' ? [{ action: 'discard', tile }] : [{ claimType: 'pung', tiles: [tile] }];
     expect(validateSavedGamePayload(basePayload)).toMatchObject({ ok: false });
+  });
+
+  it.each([
+    { claimablePlayers: 'player-0' },
+    { passedPlayers: [null] },
+    { drawResult: { reason: 'wallExhausted', tenpaiPlayerIds: [] } },
+  ])('falls back before translating malformed player lists (%j)', damage => {
+    Object.assign(getGame(basePayload), damage);
+    setPayload(basePayload);
+    const hand = loadGame()!.game!;
+    expect(hand.claimablePlayers).toEqual([]);
+    expect(hand.passedPlayers).toEqual([]);
+    expect(hand.drawResult).toBeUndefined();
   });
 
   it('recovers the latest draw rather than rewinding to the opening deal', () => {

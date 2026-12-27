@@ -7,6 +7,10 @@ import type { RoomRequest, RoomView } from '@/online/protocol';
 import { forgetSeat } from './roomStorage';
 import { requestRoom, RoomError } from './requestRoom';
 
+const PAUSE_MS = 120_000;
+const WARN_MS = PAUSE_MS - 20_000;
+type Idle = 'active' | 'warning' | 'paused' | 'refreshing';
+
 type Command<T> = T extends { token: string } ? Omit<T, 'token' | 'code'> : never;
 export type RoomCommand = Command<RoomRequest>;
 
@@ -17,12 +21,21 @@ export function useRoom(code: string, token: string, onExpired: () => void) {
   const [offline, setOffline] = useState('');
   const [busy, setBusy] = useState(false);
   const active = useRef<{ polling: boolean; controller: AbortController } | null>(null);
-  const lastPhase = useRef<RoomView['phase'] | null>(null);
+  const latest = useRef<RoomView | null>(null);
+  const lastActivity = useRef(0);
+  const [idle, setIdle] = useState<Idle>('active');
+  const idleRef = useRef<Idle>('active');
+  const changeIdle = useCallback((next: Idle) => {
+    if (idleRef.current === next) return;
+    idleRef.current = next;
+    setIdle(next);
+  }, []);
   const retryAt = useRef(0);
   const disconnected = useRef(false);
 
   const send = useCallback(async (command: RoomCommand) => {
     const polling = command.op === 'poll';
+    if (idleRef.current === 'paused' || (!polling && idleRef.current === 'refreshing')) return;
     // Never apply an older poll over an action or replay an action after a
     // timeout. Only the server knows whether the first request succeeded.
     if (active.current && (polling || !active.current.polling)) return;
@@ -31,6 +44,8 @@ export function useRoom(code: string, token: string, onExpired: () => void) {
     const controller = new AbortController();
     active.current = { polling, controller };
     if (!polling) {
+      lastActivity.current = Date.now();
+      changeIdle('active');
       setBusy(true);
       setMessage('');
     }
@@ -48,10 +63,14 @@ export function useRoom(code: string, token: string, onExpired: () => void) {
       }
       if (command.op === 'report') setMessage('Report recorded for this room.');
       if (command.op === 'start' && next.handNumber > 1) track('Room rematch');
-      if (next.phase === 'finished' && lastPhase.current === 'playing' && next.game) {
+      if (next.phase === 'finished' && latest.current?.phase === 'playing' && next.game) {
         track('Room hand finished', { humans: next.humansAtDeal, public: next.public });
       }
-      lastPhase.current = next.phase;
+      if (latest.current?.phase !== next.phase || idleRef.current === 'refreshing') {
+        lastActivity.current = Date.now();
+        changeIdle('active');
+      }
+      latest.current = next;
       disconnected.current = false;
       setOffline('');
       setRoom(next);
@@ -74,20 +93,53 @@ export function useRoom(code: string, token: string, onExpired: () => void) {
         if (!polling) setBusy(false);
       }
     }
-  }, [code, token, router, onExpired]);
+  }, [code, token, router, onExpired, changeIdle]);
+
+  const resume = useCallback(() => {
+    lastActivity.current = Date.now();
+    if (idleRef.current === 'warning') changeIdle('active');
+    if (idleRef.current !== 'paused') return;
+    changeIdle('refreshing');
+    retryAt.current = 0;
+    void send({ op: 'poll' });
+  }, [changeIdle, send]);
 
   useEffect(() => {
     const poll = () => void send({ op: 'poll' });
+    const tick = () => {
+      if (active.current || idleRef.current === 'paused') return;
+      const current = latest.current;
+      // Active hands and casual lobbies rely on every tick to advance the game.
+      if (current?.phase === 'finished' || (current?.phase === 'lobby' && !current.public && document.hidden)) {
+        const elapsed = Date.now() - lastActivity.current;
+        if (elapsed >= PAUSE_MS) return changeIdle('paused');
+        if (elapsed >= WARN_MS) changeIdle('warning');
+      }
+      poll();
+    };
+    const visibility = () => {
+      if (!document.hidden) resume();
+      else if (latest.current?.phase === 'lobby') lastActivity.current = Date.now();
+    };
+    const online = () => {
+      if (idleRef.current === 'paused') resume();
+      else poll();
+    };
+    const activity = ['pointerdown', 'keydown', 'scroll', 'focus'];
     poll();
-    const timer = window.setInterval(poll, 1000);
-    window.addEventListener('online', poll);
+    const timer = window.setInterval(tick, 1000);
+    for (const event of activity) window.addEventListener(event, resume);
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('online', online);
     return () => {
       clearInterval(timer);
-      window.removeEventListener('online', poll);
+      for (const event of activity) window.removeEventListener(event, resume);
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('online', online);
       active.current?.controller.abort();
       active.current = null;
     };
-  }, [send]);
+  }, [changeIdle, resume, send]);
 
-  return { room, send, message, offline, busy };
+  return { room, send, message, offline, busy: busy || idle === 'paused' || idle === 'refreshing', idle, resume };
 }

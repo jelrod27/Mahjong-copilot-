@@ -7,15 +7,18 @@ import BottomNav from "@/components/layout/BottomNav";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useBrowserValue } from "@/hooks/useBrowserValue";
 
+const sidebarCookie = /(?:^|;\s*)sidebar_state=(true|false)/;
+const wideScreen = "(min-width: 1280px)";
+
 function readSidebarCookie(): boolean | null {
   if (typeof document === "undefined") return null;
-  const match = document.cookie.match(/(?:^|;\s*)sidebar_state=(true|false)/);
+  const match = document.cookie.match(sidebarCookie);
   return match ? match[1] === "true" : null;
 }
 
 export function SidebarShell({ children }: { children: React.ReactNode }) {
-  const isXl = useMediaQuery("(min-width: 1280px)");
-  const storedPreference = useBrowserValue(readSidebarCookie, null);
+  const isXl = useMediaQuery(wideScreen);
+  const storedPreference = useBrowserValue<boolean | null | undefined>(readSidebarCookie, undefined);
 
   // Precedence, highest first: what the user just did, what they chose in a
   // previous session, and otherwise the viewport. Expressing it as one
@@ -30,6 +33,21 @@ export function SidebarShell({ children }: { children: React.ReactNode }) {
 
   return (
     <SidebarProvider open={open} onOpenChange={handleOpenChange}>
+      {/* Static HTML cannot know the cookie. Reserve the gap before first paint,
+          then let the sidebar manage its own width once React has read it. */}
+      {storedPreference === undefined && (
+        <>
+          <style media={wideScreen} suppressHydrationWarning>
+            {`[data-slot="sidebar-gap"] { width: var(--sidebar-width) !important; }`}
+          </style>
+          <script id="initial-sidebar-width">{`{
+            const saved = document.cookie.match(${sidebarCookie})?.[1];
+            if (saved) {
+              document.currentScript.previousElementSibling.media = saved === "true" ? "all" : "not all";
+            }
+          }`}</script>
+        </>
+      )}
       <AppSidebar />
       <div className="flex-1 flex flex-col min-h-screen overflow-x-hidden">
         <header className="lg:hidden flex items-center gap-3 p-3 bg-elevated border-b border-border/20">

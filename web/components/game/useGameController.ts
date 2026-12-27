@@ -78,7 +78,7 @@ const CLAIM_TIMEOUT_TRAINING = 20000;
 const DEBOUNCE_MS = 200;
 const TURN_TIMER_TICK_MS = 100;
 
-export type TablePreset = 'standard' | 'training' | 'guided';
+export type TablePreset = 'standard' | 'training' | 'guided' | 'practice';
 
 function claimTimeoutForPreset(preset: TablePreset): number {
   if (preset === 'guided') return 0;
@@ -295,8 +295,9 @@ export default function useGameController(
     resetHandState();
   }, [initialMode, resetHandState, initialMinFaan, npcRosterMode, fixedNpcRoster, onMatchRosterResolved, parlourFloor, dailyMode]);
 
-  // Guided practice is disposable. No read, write or reset may touch a saved match.
-  const disposable = tablePreset === 'guided' || (typeof dailyMode === 'object' && dailyMode.replay);
+  // Play with Hints keeps standard timers but shares the guided hand's save policy.
+  const disposable = tablePreset === 'guided' || tablePreset === 'practice' ||
+    (typeof dailyMode === 'object' && dailyMode.replay);
   const saveSlot: MatchSaveSlot | null = disposable ? null
     : parlourFloor ? `parlour-${parlourFloor}` : dailyMode ? 'daily' : 'solo';
   const readActiveSave = useCallback(() => {

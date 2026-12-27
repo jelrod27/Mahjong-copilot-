@@ -7,7 +7,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { getLevelById } from '@/content';
 import { MahjongTile } from '@/components/MahjongTile';
 import { SetBuilder } from '@/components/SetBuilder';
-import { getTileById, Tile } from '@/models/Tile';
+import { getAllTiles, getTileById, TileType } from '@/models/Tile';
 import useCompletedLessons from '@/hooks/useCompletedLessons';
 import { nextForCredit } from '../../courseProgress';
 import { Meter } from '@/components/ui/meter';
@@ -30,7 +30,6 @@ export default function LessonPage() {
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [showExplanation, setShowExplanation] = useState(false);
   const [correctAnswers, setCorrectAnswers] = useState(0);
-  const [setBuilderCompleted, setSetBuilderCompleted] = useState(false);
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [completionMessage, setCompletionMessage] = useState('');
 
@@ -55,6 +54,8 @@ export default function LessonPage() {
   const position = level.lessons.indexOf(lesson);
   const related = level.lessons.filter((_, index) => Math.abs(index - position) === 1);
   const hasQuiz = lesson.quiz && lesson.quiz.length > 0;
+  const buildHand = lesson.interactiveType === 'hand-builder';
+  const hasBuilder = buildHand || lesson.interactiveType === 'set-builder';
   const currentQuiz = lesson.quiz?.[quizIndex];
   const isLastQuiz = quizIndex === (lesson.quiz?.length || 0) - 1;
 
@@ -283,7 +284,7 @@ export default function LessonPage() {
           )}
 
           {/* Interactive button */}
-          {lesson.interactiveType === 'set-builder' && (
+          {hasBuilder && (
             <div className="p-6">
               <button
                 className="ds-btn-highlight w-full py-4 text-lg"
@@ -311,7 +312,7 @@ export default function LessonPage() {
               >
                 Take Quiz ({lesson.quiz?.length} questions)
               </button>
-            ) : !readingAhead && (
+            ) : !readingAhead && !buildHand && (
               <button
                 className="ds-btn-success w-full py-4 text-lg"
                 onClick={handleComplete}
@@ -417,7 +418,7 @@ export default function LessonPage() {
       )}
 
       {/* Interactive Section */}
-      {currentSection === 'interactive' && lesson.interactiveType === 'set-builder' && lesson.interactiveData?.availableTileIds && (
+      {currentSection === 'interactive' && hasBuilder && (
         <div className="flex-1 flex flex-col">
           <div className="flex items-center p-4 border-b border-border/20 bg-elevated">
             <button
@@ -432,28 +433,19 @@ export default function LessonPage() {
           </div>
 
           <SetBuilder
-            availableTiles={
-              lesson.interactiveData.availableTileIds
-                .map(id => getTileById(id))
-                .filter((tile): tile is Tile => tile !== undefined)
-            }
-            onValidSet={() => setSetBuilderCompleted(true)}
-          />
-
-          {setBuilderCompleted && (
-            <div className="ds-card p-4 text-center border-t-2 border-success mx-4 mb-4">
-              <p className="text-lg font-sans text-success mb-2">🎉 You&apos;ve built valid sets!</p>
-              <button
-                className="ds-btn-success px-6 py-3"
-                onClick={() => {
-                  setCurrentSection('content');
-                  handleComplete();
-                }}
-              >
-                {readingAhead ? 'Finish practice' : 'Complete Lesson'}
-              </button>
-            </div>
-          )}
+            availableTiles={getAllTiles().filter(tile => tile.type !== TileType.BONUS)}
+            targetSetType={buildHand ? 'hand' : undefined}
+          >
+            <button
+              className="ds-btn-success mx-4 mb-4 px-6 py-3"
+              onClick={() => {
+                setCurrentSection('content');
+                handleComplete();
+              }}
+            >
+              {readingAhead ? 'Finish practice' : 'Complete Lesson'}
+            </button>
+          </SetBuilder>
         </div>
       )}
     </div>

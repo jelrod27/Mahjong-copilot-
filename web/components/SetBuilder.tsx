@@ -4,8 +4,9 @@ import React, { useState, useCallback } from 'react';
 import { Tile, TileSuit, TileType } from '@/models/Tile';
 import { MahjongTile } from './MahjongTile';
 import { isSameTile, isPung, isChow, isKong } from '@/engine/claiming';
+import { findDecompositions } from '@/engine/winDetection';
 
-export type SetType = 'pung' | 'chow' | 'kong' | 'pair' | null;
+export type SetType = 'pung' | 'chow' | 'kong' | 'pair' | 'hand' | null;
 
 interface SetValidationResult {
   isValid: boolean;
@@ -15,6 +16,7 @@ interface SetValidationResult {
 
 interface SetBuilderProps {
   availableTiles: Tile[];
+  children?: React.ReactNode;
   onValidSet?: (tiles: Tile[], setType: SetType) => void;
   maxSelection?: number;
   targetSetType?: SetType;
@@ -22,15 +24,23 @@ interface SetBuilderProps {
 
 export const SetBuilder: React.FC<SetBuilderProps> = ({
   availableTiles,
+  children,
   onValidSet,
-  maxSelection = 4,
   targetSetType,
+  maxSelection = targetSetType === 'hand' ? 14 : 4,
 }) => {
+  const buildHand = targetSetType === 'hand';
   const [selectedTiles, setSelectedTiles] = useState<Tile[]>([]);
   const [validationResult, setValidationResult] = useState<SetValidationResult | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
 
   const validateSet = useCallback((tiles: Tile[]): SetValidationResult => {
+    if (buildHand) {
+      const standard = findDecompositions(tiles).some(hand => hand.melds.length === 4);
+      return standard
+        ? { isValid: true, setType: 'hand', message: 'Valid hand!' }
+        : { isValid: false, setType: null, message: 'Choose 14 tiles that form four chows or pungs and one pair.' };
+    }
     if (tiles.length === 0) return { isValid: false, setType: null, message: 'Select tiles to build a set' };
     if (tiles.length === 2) {
       if (isSameTile(tiles[0], tiles[1])) return { isValid: true, setType: 'pair', message: 'Valid Pair!' };
@@ -46,7 +56,7 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
       return { isValid: false, setType: null, message: 'A Kong needs 4 identical tiles' };
     }
     return { isValid: false, setType: null, message: 'Invalid number of tiles' };
-  }, []);
+  }, [buildHand]);
 
   const handleTilePress = (tile: Tile) => {
     setHasSubmitted(false);
@@ -85,7 +95,9 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
       {targetSetType && (
         <div className="bg-mahjong-gold p-4 text-center">
           <span className="text-lg font-semibold text-black">
-            Build a: <span className="font-bold uppercase">{targetSetType}</span>
+            {buildHand ? 'Build four chows or pungs and one pair' : (
+              <>Build a: <span className="font-bold uppercase">{targetSetType}</span></>
+            )}
           </span>
         </div>
       )}
@@ -137,7 +149,7 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
           onClick={handleCheck}
           disabled={selectedTiles.length === 0}
         >
-          Check Set
+          {buildHand ? 'Check Hand' : 'Check Set'}
         </button>
         <button
           className="flex-1 py-3 rounded-md text-base font-semibold text-gray-500 bg-white border-2 border-gray-500 hover:bg-gray-50"
@@ -147,8 +159,10 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
         </button>
       </div>
 
+      {validationResult?.isValid && children}
+
       {/* Available tiles */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="max-h-[45dvh] overflow-y-auto p-4">
         <h3 className="text-base font-semibold text-gray-900 mb-2">Available Tiles</h3>
         {tileGroups.map(group => (
           <div key={group.title} className="mb-4">
@@ -177,7 +191,7 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
         <h4 className="text-sm font-semibold text-gray-900 mb-1">Quick Reference:</h4>
         <p className="text-xs text-gray-500">Pung = 3 identical tiles</p>
         <p className="text-xs text-gray-500">Chow = 3 consecutive suit tiles</p>
-        <p className="text-xs text-gray-500">Kong = 4 identical tiles</p>
+        {!buildHand && <p className="text-xs text-gray-500">Kong = 4 identical tiles</p>}
         <p className="text-xs text-gray-500">Pair = 2 identical tiles</p>
       </div>
     </div>

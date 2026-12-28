@@ -302,6 +302,11 @@ function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { f
         <TileDisplayProvider showNumerals={showNumerals}>
       {showBoot && <BootOverlay onDone={dismissBoot} />}
       <VoiceSubtitle />
+      {controller.storageBlocked && (
+        <p role="status" className="pointer-events-none fixed inset-x-0 top-1 z-40 mx-auto w-fit rounded bg-background px-3 py-1 text-xs">
+          Couldn’t read your save. This new game won’t be saved.
+        </p>
+      )}
       {showOnboarding && (
         <PlayOnboardingDialog onDone={() => setShowOnboarding(false)} />
       )}

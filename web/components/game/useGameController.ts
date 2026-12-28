@@ -25,7 +25,7 @@ import { NpcRosterMode } from '@/lib/rosterRotation';
 import { RosterId } from '@/lib/cosmetics';
 import * as Sentry from '@sentry/nextjs';
 import { startAiTurn } from './aiTurnRunner';
-import { launchDailyMatch, launchParlourMatch, launchStandardMatch } from './matchLaunch';
+import { launchDailyMatch, launchParlourMatch, launchStandardMatch, restoreSoloSeats } from './matchLaunch';
 
 const HUMAN_ID = 'human-player';
 
@@ -98,6 +98,7 @@ export interface TenpaiStatus {
 export interface GameController {
   game: GameState | null;
   match: MatchState | null;
+  storageBlocked: boolean;
   selectedTileId: string | undefined;
   suggestedTileId: string | undefined;
   tutorAdvice: TutorAdvice | null;
@@ -288,15 +289,16 @@ export default function useGameController(
     (typeof dailyMode === 'object' && dailyMode.replay);
   const saveSlot: MatchSaveSlot | null = disposable ? null
     : parlourFloor ? `parlour-${parlourFloor}` : dailyMode ? 'daily' : 'solo';
+  const [storageBlocked, setStorageBlocked] = useState(false);
   const readActiveSave = useCallback(() => {
     if (!saveSlot) return null;
-    const saved = loadGame(saveSlot);
+    const saved = loadGame(saveSlot, () => setStorageBlocked(true));
     if (!saved?.match || saved.match.phase === 'finished') return null;
     if (dailyMode) {
       const date = typeof dailyMode === 'object' ? new Date(dailyMode.date) : undefined;
       if (saved.game?.seed !== dailySeed(date)) return null;
     }
-    return { ...saved, match: saved.match };
+    return restoreSoloSeats(saved.match, saved.game);
   }, [saveSlot, dailyMode]);
 
   // GameEntry remounts this controller when the requested table changes.
@@ -307,11 +309,16 @@ export default function useGameController(
     initialized.current = true;
     const saved = readActiveSave();
     if (saved) {
+      // Scores are already settled between hands. If the recap is missing,
+      // continue the match instead of waiting forever for a board to render.
+      const resumed = saved.match.phase === 'betweenHands' && !saved.game
+        ? startNextHand({ ...saved.match, humanPlayerId: HUMAN_ID })
+        : saved.match;
       // Restores a match from localStorage on mount. The saved blob is not
       // reachable during render and this deliberately runs once.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setMatch(saved.match);
-      setGame(saved.game ?? saved.match.currentHand ?? null);
+      setMatch(resumed);
+      setGame(saved.game ?? resumed.currentHand);
       setDifficulty(saved.match.difficulty);
     } else {
       startNewGame(initialDifficulty, initialMode);
@@ -320,13 +327,13 @@ export default function useGameController(
 
   // Neither saving nor finishing this table may change another table's save.
   useEffect(() => {
-    if (!saveSlot || (saveSlot === 'daily' && game?.seed !== dailySeed())) return;
+    if (!saveSlot || storageBlocked || (saveSlot === 'daily' && game?.seed !== dailySeed())) return;
     if (match?.phase === 'finished') {
       clearSavedGame(saveSlot);
     } else if (match) {
       saveGame(match, game, saveSlot);
     }
-  }, [match, game, saveSlot]);
+  }, [match, game, saveSlot, storageBlocked]);
 
   const continueToNextHand = useCallback(() => {
     const currentMatch = matchRef.current;
@@ -1120,7 +1127,7 @@ export default function useGameController(
   }, [game?.phase, game?.winnerId]);
 
   return {
-    game, match, selectedTileId, suggestedTileId, tutorAdvice, tenpaiStatus,
+    game, match, storageBlocked, selectedTileId, suggestedTileId, tutorAdvice, tenpaiStatus,
     tileClassifications, heatOverlays, claimOptions, claimTimer, turnTimer, turnTimeout, isGameOver, isMatchOver,
     scoringResult: match?.phase === 'betweenHands'
       ? match.handResults.at(-1)?.scoringResult ?? null

@@ -14,21 +14,10 @@ const KEY = 'mahjong_match_in_progress';
 
 function createMockMatch(overrides: Partial<MatchState> = {}): MatchState {
   return {
-    mode: 'quick',
-    difficulty: 'easy',
-    currentRound: WindTile.EAST,
-    handNumber: 1,
-    totalHandsPlayed: 0,
-    initialDealerIndex: 0,
-    currentDealerIndex: 0,
-    initialDealerHasRotated: false,
-    playerScores: [500, 0, 0, 0],
-    startingScore: 500,
-    handResults: [],
-    currentHand: null,
-    phase: 'playing',
-    playerNames: ['You', 'West AI', 'North AI', 'East AI'],
-    humanPlayerId: 'human-player',
+    ...initializeMatch({
+      mode: 'quick', difficulty: 'easy', humanPlayerId: 'human-player',
+      playerNames: ['You', 'West AI', 'North AI', 'East AI'], seed: 'storage-test',
+    }),
     ...overrides,
   };
 }
@@ -64,6 +53,12 @@ describe('storageService', () => {
     const match = createMockMatch({ phase: 'playing' });
     saveGame(match, null);
     expect(canResume()).toBe(true);
+  });
+
+  it('does not offer Resume or restore a playing match with neither hand available', () => {
+    saveGame(createMockMatch({ currentHand: null }), null);
+    expect(canResume()).toBe(false);
+    expect(loadGame()).toBeNull();
   });
 
   it('saves and loads a match round-trip', () => {

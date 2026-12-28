@@ -7,14 +7,11 @@ import RetroTile from '@/components/game/RetroTile';
 import { getTileById } from '@/models/Tile';
 import { Meter } from '@/components/ui/meter';
 import AdaptiveQuizCoach from '@/components/practice/AdaptiveQuizCoach';
-
-/* ─────────────────────────────────────────
-   Question data
-   ───────────────────────────────────────── */
+import { shuffle } from './shuffle';
 
 type PromptType = 'description-to-name' | 'image-to-name' | 'name-to-image';
 
-interface TileQuestionBase {
+interface TileQuestion {
   promptType: PromptType;
   /**
    * For description-to-name: the description text.
@@ -31,8 +28,6 @@ interface TileQuestionBase {
   answer: string;
   explanation: string;
 }
-
-type TileQuestion = TileQuestionBase;
 
 const PROMPT_HEADERS: Record<PromptType, string> = {
   'description-to-name': 'IDENTIFY THIS TILE',
@@ -78,15 +73,6 @@ const TILE_QUESTIONS: TileQuestion[] = [
   { promptType: 'image-to-name', prompt: 'flower-1', options: ['Plum Flower', 'Orchid Flower', 'Chrysanthemum Flower', 'Spring Season'], answer: 'Plum Flower', explanation: 'Plum is the first of the four flower bonus tiles, each appearing only once in the set.' },
 ];
 
-function shuffle<T>(arr: T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
 /**
  * Build a 10-question round that always includes at least one question of
  * each prompt type, then fills the rest randomly. Keeps every round
@@ -108,10 +94,6 @@ function buildRound(all: TileQuestion[], size: number): TileQuestion[] {
   const remaining = shuffle(Object.values(byType).flat()).slice(0, Math.max(0, size - seeds.length));
   return shuffle([...seeds, ...remaining]);
 }
-
-/* ─────────────────────────────────────────
-   Component
-   ───────────────────────────────────────── */
 
 const QUESTIONS_PER_ROUND = 10;
 const LS_KEY = '16bit-mahjong-practice';
@@ -219,7 +201,6 @@ export default function TileQuiz({ onBack }: { onBack: () => void }) {
         />
       </div>
 
-      {/* Question */}
       <div className="flex-1 p-6">
         <div className="ds-card p-5 mb-6">
           <p
@@ -243,7 +224,6 @@ export default function TileQuiz({ onBack }: { onBack: () => void }) {
           )}
         </div>
 
-        {/* Options */}
         {current.promptType === 'name-to-image' ? (
           <div className="grid grid-cols-2 gap-3">
             {current.options.map(option => {

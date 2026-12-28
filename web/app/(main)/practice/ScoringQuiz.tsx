@@ -5,10 +5,7 @@ import { useAppDispatch } from '@/store/hooks';
 import { quizCompleted } from '@/store/actions/progressActions';
 import { Meter } from '@/components/ui/meter';
 import AdaptiveQuizCoach from '@/components/practice/AdaptiveQuizCoach';
-
-/* ─────────────────────────────────────────
-   Question data
-   ───────────────────────────────────────── */
+import { shuffle } from './shuffle';
 
 interface ScoringQuestion {
   description: string;
@@ -90,15 +87,6 @@ const SCORING_QUESTIONS: ScoringQuestion[] = [
     explanation: 'The seat-matching flower gives 1 fan. This scores 16 base points, but cannot be declared at the default 3-fan table minimum.',
   },
 ];
-
-function shuffle<T>(arr: T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
 
 const QUESTIONS_PER_ROUND = 10;
 const LS_KEY = '16bit-mahjong-practice';
@@ -199,7 +187,6 @@ export default function ScoringQuiz({ onBack }: { onBack: () => void }) {
         />
       </div>
 
-      {/* Question */}
       <div className="flex-1 p-6">
         <div className="ds-card p-5 mb-4">
           <p className="font-display text-[10px] text-highlight tracking-wider mb-2">HOW MANY FANS?</p>
@@ -211,7 +198,6 @@ export default function ScoringQuiz({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
-        {/* Options */}
         <div className="space-y-2">
           {current.options.map(option => {
             const isSelected = selected === option;
@@ -240,7 +226,6 @@ export default function ScoringQuiz({ onBack }: { onBack: () => void }) {
           })}
         </div>
 
-        {/* Explanation */}
         {selected !== null && (
           <div className={`mt-4 ds-card p-4 border-l-4 ${
             selected === current.answer ? 'border-success' : 'border-accent'

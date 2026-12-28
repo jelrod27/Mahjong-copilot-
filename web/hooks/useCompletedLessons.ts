@@ -1,45 +1,70 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
-import { useBrowserValue } from '@/hooks/useBrowserValue';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
 const COMPLETED_LESSONS_KEY = '@mahjong_completed_lessons';
-
-// Stable identity: useBrowserValue compares snapshots by reference.
+const LESSONS_CHANGED = 'mahjong:lessons-changed';
 const NONE: string[] = [];
 
-function readCompletedLessons(): string[] {
+function subscribe(refresh: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key === COMPLETED_LESSONS_KEY || event.key === null) refresh();
+  }
+  window.addEventListener('storage', onStorage);
+  // Browsers only send storage events to other documents.
+  window.addEventListener(LESSONS_CHANGED, refresh);
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener(LESSONS_CHANGED, refresh);
+  };
+}
+
+function snapshot() {
   try {
-    const stored = localStorage.getItem(COMPLETED_LESSONS_KEY);
-    return stored ? JSON.parse(stored) : NONE;
+    return localStorage.getItem(COMPLETED_LESSONS_KEY);
+  } catch {
+    return undefined;
+  }
+}
+
+function refreshProgress() {
+  window.dispatchEvent(new Event(LESSONS_CHANGED));
+}
+
+function parseLessons(raw: string | null): string[] {
+  if (!raw) return NONE;
+  try {
+    const ids: unknown = JSON.parse(raw);
+    return Array.isArray(ids) && ids.every(id => typeof id === 'string') ? ids : NONE;
   } catch {
     return NONE;
   }
 }
 
-/**
- * Shared hook for reading and writing completed lesson state from localStorage.
- */
 export default function useCompletedLessons() {
-  // localStorage stays the source of truth; `added` only exists to re-render
-  // the caller after a write it made itself.
-  const stored = useBrowserValue(readCompletedLessons, NONE);
-  const [added, setAdded] = useState<string[]>(NONE);
+  const stored = useSyncExternalStore(subscribe, snapshot, () => null);
+  const completedLessons = useMemo(() => parseLessons(stored ?? null), [stored]);
 
-  const completedLessons = useMemo(
-    () => (added.length === 0 ? stored : [...stored, ...added]),
-    [stored, added],
-  );
-
-  const markComplete = useCallback((lessonId: string) => {
-    const current = readCompletedLessons();
-    if (current.includes(lessonId)) return;
-    localStorage.setItem(
-      COMPLETED_LESSONS_KEY,
-      JSON.stringify([...current, lessonId]),
-    );
-    setAdded(prev => (prev.includes(lessonId) ? prev : [...prev, lessonId]));
+  const markComplete = useCallback((lessonId: string, isNext: (ids: string[]) => boolean) => {
+    try {
+      // A failed read must never turn into a write over existing credit.
+      const current = parseLessons(localStorage.getItem(COMPLETED_LESSONS_KEY));
+      if (!current.includes(lessonId)) {
+        if (!isNext(current)) {
+          refreshProgress();
+          return 'ineligible';
+        }
+        localStorage.setItem(
+          COMPLETED_LESSONS_KEY,
+          JSON.stringify([...current, lessonId]),
+        );
+      }
+    } catch {
+      return 'unsaved';
+    }
+    refreshProgress();
+    return 'saved';
   }, []);
 
-  return { completedLessons, markComplete };
+  return { completedLessons, markComplete, progressUnavailable: stored === undefined, refreshProgress };
 }

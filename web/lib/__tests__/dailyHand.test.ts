@@ -1,14 +1,9 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
-  dailyDateKey, dailySeed, getDailyState, recordDailyResult, buildShareText,
+  dailyDateKey, dailySeed, finishDailyAttempt, dailyChallenge, challengeLink, sharedOutcome, getDailyState, recordDailyResult, buildShareText,
 } from '../dailyHand';
 
-const KEY = '16bit-mahjong-daily';
 const T0 = new Date('2026-06-10T15:00:00Z');
-
-beforeEach(() => {
-  window.localStorage.removeItem(KEY);
-});
 
 describe('daily seed', () => {
   it('derives a UTC date key so every player gets the same hand', () => {
@@ -76,8 +71,58 @@ describe('share card', () => {
   });
 
   it('contains only printable ASCII (no emoji)', () => {
-    recordDailyResult({ outcome: 'win', fan: 6, points: 512, scoreChange: 1024 }, T0);
-    const text = buildShareText(getDailyState(T0));
+    const text = winShareText();
     expect([...text].every(c => c === '\n' || (c.charCodeAt(0) >= 32 && c.charCodeAt(0) < 127))).toBe(true);
+  });
+});
+
+describe('dated challenges', () => {
+  it('only replays real, past UTC dates', () => {
+    expect(dailyChallenge('2026-06-09', T0)).toEqual({ date: '2026-06-09', replay: true });
+    for (const date of [null, '2026-06-10', '2026-06-11', '2026-02-31', 'nonsense']) {
+      expect(dailyChallenge(date, T0)).toEqual({ date: '2026-06-10', replay: false });
+    }
+  });
+
+  it('still shows the attempt when storage rejects a write', () => {
+    const blocked = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => { throw new Error('Full'); });
+    try {
+      const result = { outcome: 'draw', fan: 0, points: 0, scoreChange: 0 } as const;
+      expect(finishDailyAttempt(dailyChallenge(null, T0), result)).toMatchObject({ unsaved: true, todayResult: result });
+      expect(getDailyState(T0).playedToday).toBe(false);
+    } finally {
+      blocked.mockRestore();
+    }
+  });
+
+  it('keeps the first result and shows the second tab its own attempt', () => {
+    const tabA = dailyChallenge(null, T0);
+    const tabB = dailyChallenge(null, T0);
+    const loss = { outcome: 'loss', fan: 0, points: 0, scoreChange: -32 } as const;
+    const draw = { ...loss, outcome: 'draw', scoreChange: 0 } as const;
+    expect(finishDailyAttempt(tabA, loss).replay).toBe(false);
+    expect(finishDailyAttempt(tabB, draw)).toMatchObject({ replay: true, todayResult: draw });
+    expect(getDailyState(T0).todayResult).toEqual(loss);
+  });
+
+  it('treats a second run on the same day as unscored', () => {
+    recordDailyResult({ outcome: 'loss', fan: 0, points: 0, scoreChange: -64 }, T0);
+    expect(dailyChallenge('2026-06-10', T0)).toEqual({ date: '2026-06-10', replay: true });
+    expect(getDailyState(T0).todayResult?.outcome).toBe('loss');
+  });
+
+  it.each([0, 4, 10, 11, 13, 19])('round trips a self-reported %i-faan win', fan => {
+    const points = 8 * 2 ** Math.min(fan, 10);
+    const state = recordDailyResult({ outcome: 'win', fan, points, scoreChange: points * 2 }, T0);
+    const link = new URL(challengeLink(state, 'https://16bitmahjong.co'));
+    expect(link.searchParams.get('date')).toBe('2026-06-10');
+    expect(sharedOutcome(link.searchParams.get('friend'))).toBe(`win · ${fan} faan`);
+    expect(buildShareText(state)).toContain(link.toString());
+  });
+
+  it('rejects malformed and out-of-range shared results', () => {
+    for (const value of [null, 'win-999', 'win-20', 'win-04', 'win--1', 'win-1.5', 'win-13x']) {
+      expect(sharedOutcome(value)).toBeNull();
+    }
   });
 });

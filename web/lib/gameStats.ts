@@ -88,7 +88,7 @@ export function loadStats(): GameStats {
     }
     return stats;
   } catch {
-    return { ...DEFAULT_STATS };
+    return cloneDefaults();
   }
 }
 
@@ -127,7 +127,6 @@ export function recordMatchResult(result: MatchResult, completionId?: string): G
     stats.gamesWon++;
   }
 
-  // Update placement counts (bounds-check: humanPlacement must be 1-4)
   const placementIdx = result.humanPlacement - 1;
   if (placementIdx >= 0 && placementIdx < stats.placementCounts.length) {
     stats.placementCounts[placementIdx]++;
@@ -144,13 +143,11 @@ export function recordMatchResult(result: MatchResult, completionId?: string): G
     stats.currentTop2Streak = 0;
   }
 
-  // Difficulty breakdown
   stats.byDifficulty[result.difficulty].played++;
   if (result.humanPlacement === 1) {
     stats.byDifficulty[result.difficulty].won++;
   }
 
-  // Mode breakdown
   if (!stats.byMode[result.mode]) {
     stats.byMode[result.mode] = { played: 0, won: 0 };
   }
@@ -159,7 +156,6 @@ export function recordMatchResult(result: MatchResult, completionId?: string): G
     stats.byMode[result.mode].won++;
   }
 
-  // Best hand
   if (result.bestFanThisMatch > stats.bestFan) {
     stats.bestFan = result.bestFanThisMatch;
     stats.bestHandName = result.bestHandNameThisMatch;

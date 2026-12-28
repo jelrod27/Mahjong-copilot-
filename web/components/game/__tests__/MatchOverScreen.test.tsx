@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import MatchOverScreen from '../MatchOverScreen';
 import type { HandResult, MatchState } from '@/models/MatchState';
@@ -44,10 +44,6 @@ function renderRecap(match: MatchState, onPlayAgain = vi.fn()) {
 }
 
 describe('MatchOverScreen progress arc', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
   it('shows recorded progress without writing the match again on mount', async () => {
     const match = finishedMatch(200);
     const recap = renderRecap(match);

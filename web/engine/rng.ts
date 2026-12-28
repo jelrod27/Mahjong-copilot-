@@ -61,12 +61,6 @@ export function shuffleInPlace<T>(arr: T[], rng: Rng): T[] {
  * Uses the `crypto` global rather than an import so this module stays
  * dependency-free and runs unchanged in browsers, Workers and Node.
  *
- * Node needs >= 19 for that global: Node 18 exposes Web Crypto only behind
- * `--experimental-global-webcrypto`, so `crypto` is undefined there and every
- * unseeded `initializeGame` would throw. `package.json` declares >= 20.9.0,
- * which is what Next 16 requires anyway, so the floor is real rather than
- * aspirational. Do not lower it without giving this a Node-compatible source.
- *
  * KNOWN BOUND, and it is lower than "cryptographically seeded" suggests:
  * `createRng` collapses whatever it is given to 32 bits (`hashString`), and
  * mulberry32 carries a 32-bit state, so at most 2^32 distinct shuffles are
@@ -85,4 +79,20 @@ export function randomSeed(): string {
   const buf = new Uint32Array(2);
   crypto.getRandomValues(buf);
   return `${buf[0].toString(36)}-${buf[1].toString(36)}`;
+}
+
+/**
+ * Online deals store all 143 Fisher-Yates choices as the replay seed. They
+ * never pass through the legacy 32-bit hash. Solo deals keep their exact
+ * historical shuffle, including the Daily Hand and in-progress saves.
+ */
+export function wallRng(seed: string): Rng {
+  if (!/^room-v1:[0-9a-f]{286}$/.test(seed)) return createRng(seed);
+  let remaining = 144;
+  return () => {
+    const offset = 8 + (144 - remaining) * 2;
+    const index = parseInt(seed.slice(offset, offset + 2), 16);
+    if (remaining < 2 || index >= remaining) throw new Error('Invalid wall replay');
+    return (index + 0.5) / remaining--;
+  };
 }

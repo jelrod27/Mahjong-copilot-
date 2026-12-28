@@ -2,6 +2,7 @@ import {
   Home,
   BookOpen,
   Swords,
+  Users,
   Dice5,
   Library,
   TrendingUp,
@@ -23,6 +24,7 @@ export const navItems: NavItem[] = [
   { href: "/learn", label: "Learn", icon: BookOpen, tier: "primary" },
   { href: "/play", label: "Play", icon: Swords, tier: "primary" },
   { href: "/practice", label: "Practice", icon: Dice5, tier: "primary" },
+  { href: "/multiplayer/lobby", label: "Play with friends", icon: Users, tier: "more" },
   { href: "/reference", label: "Reference", icon: Library, tier: "more" },
   { href: "/progress", label: "Progress", icon: TrendingUp, tier: "more" },
   { href: "/settings", label: "Settings", icon: Settings, tier: "more" },
@@ -38,10 +40,7 @@ export const bottomNavMoreItems: NavItem[] = navItems.filter(
   (item) => item.tier === "more",
 );
 
-/** Placeholder item for the More trigger (not a route, not part of navItems). */
-export const bottomNavMoreTrigger: NavItem = {
-  href: "#more",
+export const bottomNavMoreTrigger = {
   label: "More",
   icon: MoreHorizontal,
-  tier: "more",
 };

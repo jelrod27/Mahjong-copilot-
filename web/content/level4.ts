@@ -1,7 +1,7 @@
 // Level 4: Scoring Fundamentals
 // Learn how Hong Kong Mahjong scoring works — fans, payments, and common hands
 
-import {Lesson, Level} from './level1';
+import type { Level } from './level1';
 
 export const Level4: Level = {
   id: 4,
@@ -12,18 +12,18 @@ export const Level4: Level = {
   lessons: [
     {
       id: "4-1",
-      title: "What is a Fan?",
-      subtitle: "The currency of mahjong scoring",
+      title: "What Is Faan (Fan) in Hong Kong Mahjong?",
+      subtitle: "How faan changes your base payment and when you can declare a win",
       content: [
-        "In Hong Kong Mahjong, scoring is based on FANS (番).",
+        "Each faan doubles the base payment until it reaches the limit.",
         "",
         "A fan is a scoring element — think of fans like multipliers.",
         "The more fans your hand has, the more points it's worth.",
         "",
         "How it works:",
         "• Each winning hand has a BASE value of 8 points",
-        "• Each fan DOUBLES your payment",
-        "• Formula: Payment = 8 × 2^(number of fans)",
+        "• Each fan doubles the base up to the limit",
+        "• Base payment = 8 × 2^(number of fans), capped at 8,192 points",
         "",
         "Example:",
         "• 0 fan = 8 points (a 'chicken hand' — the lowest possible score)",
@@ -31,49 +31,46 @@ export const Level4: Level = {
         "• 2 fan = 32 points",
         "• 3 fan = 64 points",
         "",
-        "Most tables also require a MINIMUM of 3 fan to declare a win at all.",
-        "A 0-fan chicken hand can't actually be called — 3 fan is the real floor.",
+        "Check the minimum faan before declaring a win. Casual and online rooms allow a complete zero-faan chicken hand.",
+        "Family requires at least 1 faan. Standard requires at least 3 faan.",
         "",
         "The doubling adds up FAST. A 7-fan hand is worth 1,024 points!",
         "",
-        "There's a cap at 10 fan — called a LIMIT HAND — worth 8,192 points maximum.",
-        "Any hand with 10+ fans pays the limit."
+        "At 10 fan the base reaches its limit of 8,192 points.",
+        "The amount you collect depends on how you win."
       ],
       quiz: [
         {
           id: "q4-1-1",
-          type: "multiple-choice",
-          question: "What is the base payment in Hong Kong Mahjong?",
+          question: "What is the base payment for a zero-faan hand in Casual play?",
           options: ["4 points", "8 points", "16 points", "32 points"],
           correctAnswer: "8 points",
-          explanation: "The base payment is 8 points. A 0-fan winning hand (Chicken Hand) pays exactly 8."
+          explanation: "A chicken hand has an 8-point base. The discarder pays twice that amount."
         },
         {
           id: "q4-1-2",
-          type: "multiple-choice",
-          question: "A hand with 3 fans is worth how many points?",
+          question: "What is the base payment for a hand with 3 fan?",
           options: ["24 points", "32 points", "48 points", "64 points"],
           correctAnswer: "64 points",
           explanation: "Payment = 8 × 2^3 = 8 × 8 = 64 points. Each fan doubles!"
         },
         {
           id: "q4-1-3",
-          type: "multiple-choice",
-          question: "What happens when a hand reaches 10 or more fans?",
+          question: "What happens to the base payment at 10 or more fans?",
           options: ["It keeps doubling", "It's capped at 8,192 points", "The game ends immediately", "You get bonus tiles"],
           correctAnswer: "It's capped at 8,192 points",
-          explanation: "10+ fans = limit hand = maximum payment of 8,192 points. No matter how many extra fans you stack up."
+          explanation: "10+ fans = limit hand = maximum base payment of 8,192 points. No matter how many extra fans you stack up."
         }
       ]
     },
     {
       id: "4-2",
       title: "Dragon Fans",
-      subtitle: "Red, Green, and White power",
+      subtitle: "How to score red, green and white dragon sets",
       content: [
-        "DRAGON PUNGS are one of the easiest fans to earn.",
+        "A pung or kong of a dragon earns one fan.",
         "",
-        "Each pung (or kong) of a dragon is worth 1 fan:",
+        "Look for sets of these tiles:",
         "• Red Dragon pung/kong = 1 fan",
         "• Green Dragon pung/kong = 1 fan",
         "• White Dragon pung/kong = 1 fan",
@@ -93,7 +90,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-2-1",
-          type: "multiple-choice",
           question: "How many fans is a pung of Green Dragons worth?",
           options: ["0 fan", "1 fan", "2 fan", "3 fan"],
           correctAnswer: "1 fan",
@@ -101,7 +97,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-2-2",
-          type: "multiple-choice",
           question: "You have pungs of Red Dragon AND White Dragon. How many dragon fans?",
           options: ["1 fan", "2 fan", "3 fan", "It's a limit hand"],
           correctAnswer: "2 fan",
@@ -138,7 +133,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-3-1",
-          type: "multiple-choice",
           question: "You're sitting South. The prevailing wind is East. How much is a pung of South Wind?",
           options: ["0 fan", "1 fan (seat wind)", "1 fan (prevailing wind)", "2 fan"],
           correctAnswer: "1 fan (seat wind)",
@@ -146,7 +140,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-3-2",
-          type: "multiple-choice",
           question: "It's the East round and you're sitting East. How much is a pung of East Wind worth?",
           options: ["0 fan", "1 fan", "2 fan", "3 fan"],
           correctAnswer: "2 fan",
@@ -157,9 +150,9 @@ export const Level4: Level = {
     {
       id: "4-4",
       title: "Concealed & Self-Drawn",
-      subtitle: "Bonus fans for how you win",
+      subtitle: "How concealed and self-drawn hands earn extra faan",
       content: [
-        "You can earn extra fans based on HOW you win, not just WHAT you win with.",
+        "Both bonuses can apply to the same win.",
         "",
         "CONCEALED HAND (1 fan)",
         "If you win without exposing any melds — meaning you never claimed",
@@ -182,7 +175,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-4-1",
-          type: "multiple-choice",
           question: "You win by self-draw with no exposed melds. How many bonus fans?",
           options: ["0 fan", "1 fan", "2 fan", "3 fan"],
           correctAnswer: "2 fan",
@@ -190,7 +182,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-4-2",
-          type: "multiple-choice",
           question: "You claimed a pung earlier, then draw your winning tile. What bonus fans?",
           options: ["0 fan", "1 fan (self-drawn only)", "1 fan (concealed only)", "2 fan"],
           correctAnswer: "1 fan (self-drawn only)",
@@ -201,7 +192,7 @@ export const Level4: Level = {
     {
       id: "4-5",
       title: "All Pungs & Suit Scoring",
-      subtitle: "Big fan hands from tile patterns",
+      subtitle: "Compare All Pungs, Mixed One Suit and Pure One Suit in Hong Kong Mahjong",
       content: [
         "Some hand patterns are worth significant fans on their own.",
         "",
@@ -232,7 +223,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-5-1",
-          type: "multiple-choice",
           question: "How many fans is a Pure One Suit hand worth?",
           options: ["3 fan", "5 fan", "7 fan", "10 fan (limit)"],
           correctAnswer: "7 fan",
@@ -240,7 +230,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-5-2",
-          type: "multiple-choice",
           question: "Your hand has 4 pungs + 1 pair, and all tiles are Bamboo plus some winds. What patterns apply?",
           options: ["All Pungs only (3 fan)", "Mixed One Suit only (3 fan)", "Both All Pungs AND Mixed One Suit (6 fan)", "Pure One Suit (7 fan)"],
           correctAnswer: "Both All Pungs AND Mixed One Suit (6 fan)",
@@ -250,12 +239,10 @@ export const Level4: Level = {
     },
     {
       id: "4-6",
-      title: "Payment Calculation",
-      subtitle: "Who pays whom and how much",
+      title: "Hong Kong Mahjong Payments by Discard and Self-Draw",
+      subtitle: "Compare discard and self-draw payouts at the same final faan count",
       content: [
-        "In Hong Kong Mahjong, every hand has a BASE payment (8 x 2^fan,",
-        "capped at the limit). But nobody pays exactly the base — it gets",
-        "doubled for at least one player, depending on HOW you won.",
+        "Your base payment is 8 × 2^fan, capped at 8,192 points. Each opponent pays either the base or twice the base.",
         "",
         "WIN BY DISCARD:",
         "The discarder pays DOUBLE the base amount.",
@@ -266,7 +253,7 @@ export const Level4: Level = {
         "ALL THREE other players pay you, and each pays DOUBLE the base.",
         "Total collected: 6x the base (2x + 2x + 2x).",
         "",
-        "So a self-drawn win collects 1.5x as much as a discard win overall.",
+        "For example, at 3 final faan the base is 64 points. A discard win collects 128 + 64 + 64 = 256. A self-draw collects 128 + 128 + 128 = 384.",
         "",
         "BASE PAYMENT TABLE (before the doubling above):",
         "• 0 fan: 8 pts (Chicken Hand)",
@@ -280,7 +267,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-6-1",
-          type: "multiple-choice",
           question: "You win by discard with 3 fan. How many total points do you receive?",
           options: ["64 points (from one player)", "192 points (64 each, from three players)", "256 points (128 from the discarder + 64 + 64 from the others)", "384 points (128 from all three)"],
           correctAnswer: "256 points (128 from the discarder + 64 + 64 from the others)",
@@ -288,16 +274,14 @@ export const Level4: Level = {
         },
         {
           id: "q4-6-2",
-          type: "multiple-choice",
-          question: "You self-draw with 2 fan. How many total points do you receive?",
+          question: "You self-draw with 2 final fan at a Family table. How many total points do you receive?",
           options: ["32 points", "96 points", "128 points", "192 points"],
           correctAnswer: "192 points",
           explanation: "Base = 8 x 2^2 = 32. Self-draw: all 3 opponents pay double the base (64 each). Total: 64 x 3 = 192."
         },
         {
           id: "q4-6-3",
-          type: "multiple-choice",
-          question: "Why are self-drawn wins more valuable than discard wins (all else equal)?",
+          question: "Why do self-drawn wins pay more than discard wins at the same final fan count?",
           options: ["They give bonus fans", "All 3 opponents pay double, not just the discarder", "The base points increase", "You get extra tiles"],
           correctAnswer: "All 3 opponents pay double, not just the discarder",
           explanation: "Both win types have 3 payers. On a discard win only the discarder pays double (the other two pay the base). On a self-draw, all 3 pay double. Plus you get the +1 Self-Drawn fan!"
@@ -307,9 +291,9 @@ export const Level4: Level = {
     {
       id: "4-7",
       title: "Fan Counting Practice",
-      subtitle: "Test your scoring skills",
+      subtitle: "Count faan for sample hands with dragon sets, seat flowers and self-draws",
       content: [
-        "Let's practice counting fans on example hands!",
+        "Check which bonuses can stack before adding up your score.",
         "",
         "Remember the scoring elements:",
         "• Self-drawn win: +1 fan",
@@ -338,7 +322,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-7-1",
-          type: "multiple-choice",
           question: "Hand: 4 pungs of various tiles + pair. Self-drawn. 1 flower tile matching their seat wind. Seat wind pung included. How many fans?",
           options: ["3 fan", "5 fan", "6 fan", "7 fan"],
           correctAnswer: "6 fan",
@@ -346,7 +329,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-7-2",
-          type: "multiple-choice",
           question: "Hand: All tiles are Characters, with a pung of Green Dragons. Won by discard, concealed, no flowers. How many fans?",
           options: ["3 fan", "5 fan", "6 fan", "8 fan"],
           correctAnswer: "6 fan",
@@ -354,7 +336,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-7-3",
-          type: "multiple-choice",
           question: "Hand: All tiles are Dots, no honor tiles. Self-drawn, concealed, no flowers. How many fans?",
           options: ["7 fan", "9 fan", "10 fan (limit!)", "11 fan"],
           correctAnswer: "10 fan (limit!)",
@@ -364,22 +345,22 @@ export const Level4: Level = {
     },
     {
       id: "4-8",
-      title: "Scoring Master",
-      subtitle: "You've learned the numbers game",
+      title: "Hong Kong Mahjong Scoring Quiz",
+      subtitle: "Review bonuses, limit hands and how each opponent pays",
       content: [
-        "Congratulations! You now understand Hong Kong Mahjong scoring.",
+        "Can you tell the difference between a base payment and a total payout?",
         "",
         "KEY TAKEAWAYS:",
         "",
-        "1. Fans are multipliers: Payment = 8 x 2^fan",
+        "1. Base payment = 8 x 2^fan, capped at the limit",
         "2. Fans stack — combine multiple scoring elements for big payouts",
-        "3. Self-drawn wins pay 6x the base (1.5x a discard win's 4x total)",
+        "3. At equal final fan, self-draw collects 6x the base and a discard win collects 4x",
         "4. Limit hands cap the base at 8,192 points",
-        "5. Most tables require 3+ fan to declare a win at all",
+        "5. The minimum is 0 faan in Casual and online rooms, 1 in Family and 3 in Standard",
         "",
         "FAN CHEAT SHEET:",
         "• +1: Self-drawn, Concealed, Dragon pung, Seat wind, Prevailing wind, No flowers",
-        "• +1 each: Flower/season tiles matching your seat wind (others score 0)",
+        "• A matching seat flower or season earns 1 fan. A complete set earns 2 fan including its seat tile.",
         "• +3: All Pungs, Mixed One Suit",
         "• +4: Seven Pairs",
         "• +7: Pure One Suit",
@@ -397,7 +378,6 @@ export const Level4: Level = {
       quiz: [
         {
           id: "q4-8-1",
-          type: "multiple-choice",
           question: "What's the base payment cap for a limit hand (10+ fan)?",
           options: ["128 points", "256 points", "512 points", "8,192 points"],
           correctAnswer: "8,192 points",
@@ -405,7 +385,6 @@ export const Level4: Level = {
         },
         {
           id: "q4-8-2",
-          type: "multiple-choice",
           question: "Which strategy tip did we learn about scoring?",
           options: ["Always go for chicken hands", "Expose melds early for safety", "Waiting for a concealed self-draw multiplies your payout", "Flowers are the most important fan"],
           correctAnswer: "Waiting for a concealed self-draw multiplies your payout",

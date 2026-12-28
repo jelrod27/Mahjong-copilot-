@@ -1,7 +1,7 @@
 // Level 3: Hand Combinations & Scoring Fundamentals
 // Learn common winning hand patterns and basic scoring concepts
 
-import {Lesson, QuizQuestion, Level} from './level1';
+import type { Level } from './level1';
 
 export const Level3: Level = {
   id: 3,
@@ -10,15 +10,14 @@ export const Level3: Level = {
   recommendedAction: "Discover the patterns that score points.",
   unlockRequirement: "Complete Level 2",
   lessons: [
-    // LESSON 1: Winning Hand Structure
     {
       id: "3-1",
-      title: "The Winning Formula",
-      subtitle: "4 sets + 1 pair = win",
+      title: "What Makes a Winning Mahjong Hand?",
+      subtitle: "Recognize a complete hand and check that it meets the minimum faan",
       content: [
-        "Every winning mahjong hand follows the same formula:",
+        "In Hong Kong Mahjong, the most common complete shape has four sets and a pair.",
         "",
-        "4 SETS + 1 PAIR = 14 TILES",
+        "Count 14 tiles plus one extra tile per kong. Special shapes include Seven Pairs and Thirteen Orphans.",
         "",
         "The 4 sets can be any combination of:",
         "• Pungs (3 identical tiles)",
@@ -34,37 +33,34 @@ export const Level3: Level = {
         "• Pung of North Winds",
         "• Pair of 8-Bamboo",
         "",
-        "That's 3+3+3+3+2 = 14 tiles. WIN!"
+        "That makes 14 tiles. You still need to meet the minimum faan to declare a win."
       ],
       quiz: [
         {
           id: "q3-1-1",
-          type: "multiple-choice",
-          question: "How many tiles are in a winning hand?",
+          question: "How many tiles are in a standard complete hand with no kongs?",
           options: ["12", "13", "14", "16"],
           correctAnswer: "14",
           explanation: "4 sets (12 tiles) + 1 pair (2 tiles) = 14 tiles total."
         },
         {
           id: "q3-1-2",
-          type: "multiple-choice",
-          question: "Which of these is NOT required for a winning hand?",
-          options: ["4 sets", "1 pair", "At least 1 Kong", "Exactly 14 tiles"],
+          question: "Which of these is optional in a standard complete hand?",
+          options: ["4 sets", "1 pair", "At least 1 Kong", "Two identical tiles for the pair"],
           correctAnswer: "At least 1 Kong",
           explanation: "Kongs are optional! You can win with 4 Pungs, or 4 Chows, or any mix. No Kong required."
         }
       ]
     },
 
-    // LESSON 2: All Pungs Hand
     {
       id: "3-2",
       title: "All Pungs (對對和)",
-      subtitle: "When you love triplets",
+      subtitle: "How to recognize four pungs or kongs and a pair in a complete hand",
       content: [
         "An ALL PUNGS hand (also called All Triplets) is exactly what it sounds like:",
         "",
-        "4 Pungs + 1 Pair",
+        "4 pungs or kongs + 1 pair",
         "",
         "Example:",
         "• Pung of 3-Dots",
@@ -82,22 +78,20 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-2-1",
-          type: "multiple-choice",
-          question: "An All Pungs hand contains how many Pungs?",
+          question: "In All Pungs, how many sets must be pungs or kongs?",
           options: ["2", "3", "4", "5"],
           correctAnswer: "4",
-          explanation: "All Pungs = 4 Pungs + 1 Pair. The 4 Pungs give you 12 tiles, the pair gives you 2, totaling 14."
+          explanation: "All Pungs requires four sets of identical tiles plus one pair. A kong counts as one set."
         }
       ]
     },
 
-    // LESSON 3: All Chows Hand
     {
       id: "3-3",
       title: "All Chows (平和)",
-      subtitle: "The smooth hand",
+      subtitle: "How to win with four sequences and a pair",
       content: [
-        "An ALL CHOWS hand (called Pinfu in Japanese) uses only sequences:",
+        "In All Chows, all four sets are sequences.",
         "",
         "4 CHOWS + 1 PAIR",
         "",
@@ -109,9 +103,7 @@ export const Level3: Level = {
         "• Pair of 5-Bamboo",
         "",
         "All Chows just needs 4 chows + 1 pair — nothing else restricts it.",
-        "The pair can be any tile (including honors), the hand can be",
-        "concealed or exposed, and it scores the same whether you self-draw",
-        "or win by discard.",
+        "Any pair, including honors, works. The pattern earns one faan whether you win by discard or self-draw. Concealed and self-drawn wins can earn additional faan.",
         "",
         "All Chows is a common, flexible hand pattern."
       ],
@@ -119,7 +111,6 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-3-1",
-          type: "multiple-choice",
           question: "Can an All Chows hand contain a Pung?",
           options: ["Yes, one Pung is allowed", "No, only Chows allowed", "Yes, if it's a Kong", "Only in Chinese variants"],
           correctAnswer: "No, only Chows allowed",
@@ -128,13 +119,12 @@ export const Level3: Level = {
       ]
     },
 
-    // LESSON 4: Mixed Hand
     {
       id: "3-4",
       title: "Mixed Hand",
-      subtitle: "The most common pattern",
+      subtitle: "Learn how to combine pungs and chows in one mahjong hand",
       content: [
-        "Most winning hands are MIXED — some Pungs, some Chows.",
+        "A mixed hand contains at least one pung and one chow.",
         "",
         "Examples:",
         "",
@@ -157,7 +147,6 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-4-1",
-          type: "multiple-choice",
           question: "Which hand configuration is most common?",
           options: ["All Pungs", "All Chows", "Mixed (Pungs + Chows)", "Seven Pairs"],
           correctAnswer: "Mixed (Pungs + Chows)",
@@ -166,13 +155,12 @@ export const Level3: Level = {
       ]
     },
 
-    // LESSON 5: Honors & Suit Mix
     {
       id: "3-5",
       title: "Using Honor Tiles",
       subtitle: "Winds and Dragons in your hand",
       content: [
-        "Honor tiles (Winds and Dragons) can only form Pungs or Kongs — NOT Chows.",
+        "Winds and dragons can form pairs, pungs and kongs. They cannot form chows.",
         "",
         "This makes them predictable but valuable.",
         "",
@@ -184,30 +172,28 @@ export const Level3: Level = {
         "• Pair of White Dragons (honor)",
         "",
         "This hand has:",
-        "• 3 Honor sets (2 Pungs + 1 Pair)",
+        "• 2 honor pungs and 1 honor pair",
         "• 2 Suit sets (2 Chows)",
         "",
         "Honor tiles are worth points in most scoring systems.",
-        "Dragon Pungs and Wind Pungs add value to your hand!"
+        "Dragon pungs and pungs of your seat wind or the prevailing wind earn faan."
       ],
       tiles: ["dragon-red", "dragon-red", "dragon-red", "wind-east", "wind-east", "wind-east", "dot-3", "dot-4", "dot-5", "bamboo-6", "bamboo-7", "bamboo-8", "dragon-white", "dragon-white"],
       quiz: [
         {
           id: "q3-5-1",
-          type: "multiple-choice",
           question: "Can Winds form a Chow?",
-          options: ["Yes: East-South-West", "Yes: East-South-North", "No, Winds can only be Pungs", "Only in Hong Kong rules"],
-          correctAnswer: "No, Winds can only be Pungs",
-          explanation: "Honor tiles (Winds and Dragons) cannot form sequences. They can only be Pungs (3) or Kongs (4)."
+          options: ["Yes: East-South-West", "Yes: East-South-North", "No, Winds cannot form sequences", "Only in Hong Kong rules"],
+          correctAnswer: "No, Winds cannot form sequences",
+          explanation: "Honor tiles (Winds and Dragons) cannot form sequences. They can form pairs, pungs or kongs."
         }
       ]
     },
 
-    // LESSON 6: Basic Scoring Concepts
     {
       id: "3-6",
       title: "How Scoring Works",
-      subtitle: "Points, doubles, and limits",
+      subtitle: "How dragon sets, self-draws and special patterns affect your score",
       content: [
         "Scoring in mahjong varies by region, but the basics are similar:",
         "",
@@ -221,7 +207,7 @@ export const Level3: Level = {
         "Special patterns multiply the score:",
         "• All Pungs: 3 fan",
         "• All Chows: 1 fan",
-        "• Hand with all 3 Dragons: Big limit hand!",
+        "• A pung or kong of each dragon makes Big Three Dragons, a limit hand.",
         "",
         "3. LIMIT HANDS",
         "Rare hands score maximum points:",
@@ -234,24 +220,22 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-6-1",
-          type: "multiple-choice",
-          question: "What increases a hand's score?",
-          options: ["Having more Chows than Pungs", "Including Dragon Pungs", "Using only Bamboo tiles", "Winning on the first turn"],
-          correctAnswer: "Including Dragon Pungs",
-          explanation: "Dragon Pungs (and Wind Pungs) add value. Chows are neutral. Special honor tiles = more points!"
+          question: "Which set earns the one-faan dragon bonus?",
+          options: ["A chow of Dots", "A pung of Green Dragons", "A pung of 5 Bamboo", "A pung of East Winds"],
+          correctAnswer: "A pung of Green Dragons",
+          explanation: "A pung or kong of any dragon earns a dragon bonus. A wind set earns a wind bonus only when it matches the seat or prevailing wind."
         }
       ]
     },
 
-    // LESSON 7: Hand Building Practice
     {
       id: "3-7",
       title: "Build a Winning Hand",
-      subtitle: "Interactive practice",
+      subtitle: "Use the set builder to practice combining four sets and a pair",
       content: [
         "Time to practice building complete winning hands!",
         "",
-        "Remember the formula: 4 SETS + 1 PAIR",
+        "Select 14 tiles for four chows or pungs and one pair. Tap 'Check Hand' to check the shape.",
         "",
         "Try building:",
         "• An All Pungs hand",
@@ -263,44 +247,24 @@ export const Level3: Level = {
         "• Start by picking your pair (2 identical tiles)",
         "• Then build 4 sets around it",
         "• Remember: Chows only work with suit tiles",
-        "• Honors can only be Pungs/Kongs"
+        "• Use honors for pungs or your pair. Leave kongs out of this 14-tile exercise."
       ],
-      interactiveType: 'set-builder',
-      interactiveData: {
-        availableTileIds: [
-          // Full set for hand building
-          "dot-1", "dot-2", "dot-3", "dot-4", "dot-5", "dot-6", "dot-7", "dot-8", "dot-9",
-          "dot-1", "dot-2", "dot-3", "dot-4", "dot-5", "dot-6", "dot-7", "dot-8", "dot-9",
-          "bamboo-1", "bamboo-2", "bamboo-3", "bamboo-4", "bamboo-5", "bamboo-6", "bamboo-7", "bamboo-8", "bamboo-9",
-          "bamboo-1", "bamboo-2", "bamboo-3", "bamboo-4", "bamboo-5", "bamboo-6", "bamboo-7", "bamboo-8", "bamboo-9",
-          "character-1", "character-2", "character-3", "character-4", "character-5", "character-6", "character-7", "character-8", "character-9",
-          "character-1", "character-2", "character-3", "character-4", "character-5", "character-6", "character-7", "character-8", "character-9",
-          // Multiple copies of honors
-          "wind-east", "wind-east", "wind-east", "wind-east",
-          "wind-south", "wind-south", "wind-south", "wind-south",
-          "wind-west", "wind-west", "wind-west", "wind-west",
-          "wind-north", "wind-north", "wind-north", "wind-north",
-          "dragon-red", "dragon-red", "dragon-red", "dragon-red",
-          "dragon-green", "dragon-green", "dragon-green", "dragon-green",
-          "dragon-white", "dragon-white", "dragon-white", "dragon-white",
-        ]
-      }
+      interactiveType: 'hand-builder'
     },
 
-    // LESSON 8: Summary
     {
       id: "3-8",
-      title: "Level 3 Complete!",
-      subtitle: "You know hand patterns",
+      title: "Mahjong Hand Patterns Quiz",
+      subtitle: "Review which tiles can form a chow and how to recognize common winning hands",
       content: [
         "🎉 You now understand how winning hands are built!",
         "",
         "Quick recap:",
-        "• Winning hand = 4 sets + 1 pair (14 tiles)",
-        "• All Pungs = 4 Pungs + pair (worth more)",
+        "• Standard shape = 4 sets + 1 pair (14 tiles plus one per kong)",
+        "• All Pungs = 4 pungs or kongs + pair",
         "• All Chows = 4 Chows + pair (flexible)",
         "• Mixed = any combo of Pungs/Chows + pair",
-        "• Honors add value (Dragons/Winds score points)",
+        "• Dragon sets and matching wind sets score fan",
         "• Special hands = special scores",
         "",
         "Up next in Level 4: Advanced scoring and special hands!"
@@ -308,7 +272,6 @@ export const Level3: Level = {
       quiz: [
         {
           id: "q3-8-1",
-          type: "multiple-choice",
           question: "An All Pungs hand scores more than a Mixed hand because:",
           options: ["It has more tiles", "It's harder to achieve", "It uses only red tiles", "It's required for winning"],
           correctAnswer: "It's harder to achieve",
@@ -316,7 +279,6 @@ export const Level3: Level = {
         },
         {
           id: "q3-8-2",
-          type: "multiple-choice",
           question: "Which tiles can form a Chow?",
           options: ["Only Dots", "Any suit tiles (Dots/Bamboo/Characters)", "Only Winds", "Any tile"],
           correctAnswer: "Any suit tiles (Dots/Bamboo/Characters)",
@@ -326,5 +288,3 @@ export const Level3: Level = {
     }
   ]
 };
-
-export default Level3;

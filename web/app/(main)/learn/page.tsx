@@ -4,8 +4,8 @@ import { breadcrumbJsonLd, courseListJsonLd } from '@/lib/structuredData';
 import LearnClient from './LearnClient';
 
 export const metadata = pageMetadata({
-  title: 'Learn Hong Kong Mahjong',
-  description: 'A seven-level course in Hong Kong Mahjong: identify all 144 tiles, build sets and winning hands, count fan, and learn how a hand actually runs from deal to win.',
+  title: 'How to Play Hong Kong Mahjong for Beginners',
+  description: 'Learn Hong Kong Mahjong for free. Identify the tiles, build sets, count faan and follow a hand from the deal to the last discard. Try a quiz at your own pace.',
   path: '/learn',
 });
 

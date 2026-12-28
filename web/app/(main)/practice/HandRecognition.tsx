@@ -5,10 +5,7 @@ import { useAppDispatch } from '@/store/hooks';
 import { quizCompleted } from '@/store/actions/progressActions';
 import { Meter } from '@/components/ui/meter';
 import AdaptiveQuizCoach from '@/components/practice/AdaptiveQuizCoach';
-
-/* ─────────────────────────────────────────
-   Question data
-   ───────────────────────────────────────── */
+import { shuffle } from './shuffle';
 
 interface HandQuestion {
   tiles: string;
@@ -90,15 +87,6 @@ const HAND_QUESTIONS: HandQuestion[] = [
     explanation: 'Invalid: Flower tiles cannot form melds. They are bonus tiles set aside when drawn.',
   },
 ];
-
-function shuffle<T>(arr: T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
 
 const QUESTIONS_PER_ROUND = 10;
 const LS_KEY = '16bit-mahjong-practice';
@@ -199,7 +187,6 @@ export default function HandRecognition({ onBack }: { onBack: () => void }) {
         />
       </div>
 
-      {/* Question */}
       <div className="flex-1 p-6">
         <div className="ds-card p-5 mb-6">
           <p className="font-display text-[10px] text-success tracking-wider mb-3">IS THIS A VALID WINNING HAND?</p>
@@ -208,7 +195,6 @@ export default function HandRecognition({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
-        {/* Yes / No buttons */}
         <div className="grid grid-cols-2 gap-3">
           {[true, false].map(answer => {
             const label = answer ? 'Valid' : 'Invalid';
@@ -236,7 +222,6 @@ export default function HandRecognition({ onBack }: { onBack: () => void }) {
           })}
         </div>
 
-        {/* Explanation */}
         {selected !== null && (
           <div className={`mt-6 ds-card p-4 border-l-4 ${
             selected === current.isValid ? 'border-success' : 'border-accent'

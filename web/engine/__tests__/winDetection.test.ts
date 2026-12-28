@@ -7,6 +7,17 @@ import {
 import { WindTile, DragonTile } from '@/models/Tile';
 import { MeldInfo } from '@/models/GameState';
 
+const nonWinningHand = () => [
+  dot(1, 1), dot(2, 1), dot(4, 1), // not a chow (gap)
+  bam(3, 1), bam(5, 1), bam(7, 1), // scattered
+  char(1, 1), char(3, 1), char(5, 1),
+  windTile(WindTile.EAST, 1),
+  windTile(WindTile.SOUTH, 1),
+  dragonTile(DragonTile.RED, 1),
+  dragonTile(DragonTile.GREEN, 1),
+  dragonTile(DragonTile.WHITE, 1),
+];
+
 describe('isWinningHand', () => {
   it('returns true for 4 pungs + pair', () => {
     expect(isWinningHand(buildAllPungsHand())).toBe(true);
@@ -29,17 +40,7 @@ describe('isWinningHand', () => {
   });
 
   it('returns false for random non-winning 14 tiles', () => {
-    const hand = [
-      dot(1, 1), dot(2, 1), dot(4, 1), // not a chow (gap)
-      bam(3, 1), bam(5, 1), bam(7, 1), // scattered
-      char(1, 1), char(3, 1), char(5, 1),
-      windTile(WindTile.EAST, 1),
-      windTile(WindTile.SOUTH, 1),
-      dragonTile(DragonTile.RED, 1),
-      dragonTile(DragonTile.GREEN, 1),
-      dragonTile(DragonTile.WHITE, 1),
-    ];
-    expect(isWinningHand(hand)).toBe(false);
+    expect(isWinningHand(nonWinningHand())).toBe(false);
   });
 });
 
@@ -84,33 +85,17 @@ describe('isSevenPairs', () => {
 });
 
 describe('findDecompositions', () => {
-  it('returns decompositions for a standard winning hand', () => {
+  it('returns standard decompositions with four melds and a pair', () => {
     const decomps = findDecompositions(buildAllPungsHand());
     expect(decomps.length).toBeGreaterThan(0);
-  });
-
-  it('each standard decomposition has 4 melds and a pair', () => {
-    const decomps = findDecompositions(buildAllPungsHand());
     for (const d of decomps) {
-      // Standard decompositions (non-special) should have 4 melds and a 2-tile pair
-      if (d.melds.length === 4) {
-        expect(d.pair).toHaveLength(2);
-      }
+      expect(d.melds).toHaveLength(4);
+      expect(d.pair).toHaveLength(2);
     }
   });
 
   it('returns empty for non-winning hand', () => {
-    const hand = [
-      dot(1, 1), dot(2, 1), dot(4, 1),
-      bam(3, 1), bam(5, 1), bam(7, 1),
-      char(1, 1), char(3, 1), char(5, 1),
-      windTile(WindTile.EAST, 1),
-      windTile(WindTile.SOUTH, 1),
-      dragonTile(DragonTile.RED, 1),
-      dragonTile(DragonTile.GREEN, 1),
-      dragonTile(DragonTile.WHITE, 1),
-    ];
-    expect(findDecompositions(hand)).toHaveLength(0);
+    expect(findDecompositions(nonWinningHand())).toHaveLength(0);
   });
 });
 
@@ -180,6 +165,14 @@ describe('calculateShanten', () => {
 });
 
 describe('calculateShanten — gap waits (kanchan)', () => {
+  const gapHand = () => [
+    bam(7, 1), bam(7, 2), bam(7, 3),
+    dot(3, 1), dot(3, 2), dot(3, 3),
+    dot(7, 1), dot(7, 2),
+    dot(4, 1), dot(6, 1),
+    bam(2, 1), char(7, 1), dragonTile(DragonTile.WHITE, 1),
+  ];
+
   it('credits a gap wait (4_6, needing 5) as a partial meld', () => {
     // The gap branch in `countMeldsAndPartials` was unreachable: `t3` was
     // derived from `t2`, so its guard `t3 && !t2` could never hold. A gap
@@ -188,24 +181,11 @@ describe('calculateShanten — gap waits (kanchan)', () => {
     //
     // Two pungs (bam 7, dot 3), a pair (dot 7), the gap (dot 4 + dot 6), and
     // three floaters. With the gap scored the hand is 2 away; without it, 3.
-    const hand = [
-      bam(7, 1), bam(7, 2), bam(7, 3),
-      dot(3, 1), dot(3, 2), dot(3, 3),
-      dot(7, 1), dot(7, 2),
-      dot(4, 1), dot(6, 1),
-      bam(2, 1), char(7, 1), dragonTile(DragonTile.WHITE, 1),
-    ];
-    expect(calculateShanten(hand)).toBe(2);
+    expect(calculateShanten(gapHand())).toBe(2);
   });
 
   it('scores a gap wait level with the adjacent wait it competes with', () => {
-    const withGap = [
-      bam(7, 1), bam(7, 2), bam(7, 3),
-      dot(3, 1), dot(3, 2), dot(3, 3),
-      dot(7, 1), dot(7, 2),
-      dot(4, 1), dot(6, 1),
-      bam(2, 1), char(7, 1), dragonTile(DragonTile.WHITE, 1),
-    ];
+    const withGap = gapHand();
     const withAdjacent = withGap.map(t => (t.id === dot(6, 1).id ? dot(5, 1) : t));
 
     // Both are one tile from a chow. A gap wait is narrower — only the 5 fills

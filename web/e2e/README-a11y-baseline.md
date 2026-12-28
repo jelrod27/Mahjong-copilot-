@@ -50,8 +50,8 @@ Order of the ten non-tile stops:
 5. `Discard pool` (scrollable region)
 6. `Discard tip` (scrollable region)
 7. `Ask Uncle Gam why` (live tutor coach)
-8. `Expand faan meter`
-9. `Expand discard reading`
+8. `Expand Faan` followed by the projected range and distance
+9. `Expand discard Reading` followed by the discard summary
 10. `Sort hand by suit and number`
 
 …followed by the 14 hand tiles, contiguously and last.

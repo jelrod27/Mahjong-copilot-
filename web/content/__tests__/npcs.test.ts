@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NPCS, npcForDifficulty, pickVoiceLine, NpcEmotion } from '../npcs';
+import { NPCS, pickVoiceLine, NpcEmotion } from '../npcs';
 
 const ALL_EMOTIONS: NpcEmotion[] = [
   'idle',
@@ -11,10 +11,6 @@ const ALL_EMOTIONS: NpcEmotion[] = [
 ];
 
 describe('NPC roster', () => {
-  it('exposes 10 NPCs (two rosters + the Parlour cast)', () => {
-    expect(Object.keys(NPCS)).toHaveLength(10);
-  });
-
   it('contains the expected character ids (rosters + Parlour cast)', () => {
     expect(Object.keys(NPCS).sort()).toEqual(['aki', 'bo', 'gam', 'hana', 'jin', 'mei', 'pearl', 'riko', 'sora', 'yuki']);
   });
@@ -52,14 +48,6 @@ describe('NPC roster', () => {
         }
       }
     }
-  });
-});
-
-describe('npcForDifficulty', () => {
-  it('maps each difficulty to a distinct NPC', () => {
-    expect(npcForDifficulty('easy').id).toBe('mei');
-    expect(npcForDifficulty('medium').id).toBe('hana');
-    expect(npcForDifficulty('hard').id).toBe('yuki');
   });
 });
 

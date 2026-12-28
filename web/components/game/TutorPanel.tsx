@@ -1,39 +1,20 @@
 'use client';
 
-import React from 'react';
 import { TutorAdvice } from '@/engine/types';
 import { Sparkles, Lightbulb, Info, GraduationCap } from 'lucide-react';
 import UncleGamCoach, { type LiveTipCoachContext } from './UncleGamCoach';
 
 interface TutorPanelProps {
-  advice: TutorAdvice | null;
-  coachContext?: Omit<LiveTipCoachContext, 'tutorMessage' | 'adviceType'>;
+  advice: TutorAdvice;
+  coachContext: Omit<LiveTipCoachContext, 'tutorMessage' | 'adviceType'>;
 }
 
 export default function TutorPanel({ advice, coachContext }: TutorPanelProps) {
-  if (!advice) return null;
-
-  const getIcon = () => {
-    switch (advice.type) {
-      case 'discard':
-        return <Lightbulb size={18} className="text-highlight" aria-hidden />;
-      case 'claim':
-        return <Sparkles size={18} className="text-info" aria-hidden />;
-      default:
-        return <Info size={18} className="text-accent" aria-hidden />;
-    }
-  };
-
-  const getTitle = () => {
-    switch (advice.type) {
-      case 'discard':
-        return 'Discard tip';
-      case 'claim':
-        return 'Claim window';
-      default:
-        return 'Table read';
-    }
-  };
+  const { Icon, color, title } = advice.type === 'discard'
+    ? { Icon: Lightbulb, color: 'text-highlight', title: 'Discard tip' }
+    : advice.type === 'claim'
+      ? { Icon: Sparkles, color: 'text-info', title: 'Claim window' }
+      : { Icon: Info, color: 'text-accent', title: 'Table read' };
 
   return (
     <div className="animate-slide-up">
@@ -46,25 +27,23 @@ export default function TutorPanel({ advice, coachContext }: TutorPanelProps) {
 
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              {getIcon()}
+              <Icon size={18} className={color} aria-hidden />
               <span className="font-display text-[9px] font-semibold uppercase tracking-[0.16em] text-foreground md:text-[10px]">
-                {getTitle()}
+                {title}
               </span>
             </div>
             <p className="font-sans text-xs leading-relaxed text-foreground/95 md:text-sm">
               {advice.message}
             </p>
-            {coachContext && (
-              <UncleGamCoach
-                key={advice.message}
-                mode="live-tip"
-                context={{
-                  ...coachContext,
-                  tutorMessage: advice.message,
-                  adviceType: advice.type,
-                }}
-              />
-            )}
+            <UncleGamCoach
+              key={advice.message}
+              mode="live-tip"
+              context={{
+                ...coachContext,
+                tutorMessage: advice.message,
+                adviceType: advice.type,
+              }}
+            />
           </div>
         </div>
       </div>

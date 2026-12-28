@@ -139,7 +139,9 @@ export function buildVisualReplay(
     return null;
   }
 
-  const dealerIndex = Math.max(0, finishedState.players.findIndex(p => p.isDealer));
+  const dealerIndex = finishedState.players.findIndex(p => p.isDealer);
+  if (finishedState.players.length !== 4 || dealerIndex < 0) return null;
+  const [first, second, third, fourth] = finishedState.players;
   const aiPlayers = finishedState.players
     .map((p, index) => (p.isAI ? { index, difficulty: p.aiDifficulty ?? 'medium', personality: p.aiPersonality } : null))
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
@@ -147,7 +149,8 @@ export function buildVisualReplay(
   let state = initializeGame({
     playerNames: finishedState.players.map(p => p.name),
     aiPlayers,
-    humanPlayerId: finishedState.players[0]?.id ?? viewerPlayerId,
+    seatIds: [first.id, second.id, third.id, fourth.id],
+    humanPlayerId: first.id,
     variant: finishedState.variant,
     dealerIndex,
     seatWinds: finishedState.players.map(p => p.seatWind),
@@ -157,22 +160,14 @@ export function buildVisualReplay(
     seed: finishedState.seed,
   });
 
-  // Preserve exact player IDs in case non-default IDs were used in tests/fixtures
-  if (state.players.some((p, i) => p.id !== finishedState.players[i]?.id)) {
-    const idMap = new Map(state.players.map((p, i) => [p.id, finishedState.players[i].id]));
-    state = {
-      ...state,
-      players: state.players.map((p, i) => ({ ...p, id: finishedState.players[i].id })),
-      playerDiscards: Object.fromEntries(
-        Object.entries(state.playerDiscards).map(([k, v]) => [idMap.get(k) ?? k, v]),
-      ),
-    };
-  }
+  // Replaying does not need to build another copy of the log at every step.
+  state = { ...state, actionLog: undefined };
 
   const frames: ReplayFrame[] = [];
   const turningPoints: ReplayTurningPoint[] = [];
 
-  const initialViewer = state.players.find(p => p.id === viewerPlayerId) ?? state.players[0];
+  const initialViewer = state.players.find(p => p.id === viewerPlayerId);
+  if (!initialViewer) return null;
   let prevShanten = viewerShantenOf(state, initialViewer.id);
   let reachedTenpai = prevShanten === 0;
 
@@ -219,7 +214,8 @@ export function buildVisualReplay(
 
     // Skip routine DRAWs, non-resolving PASSes, and pending CLAIM submissions
     // whose window is still open waiting on other claimants.
-    if (entry.type === 'DRAW') continue;
+    if (entry.type === 'DRAW' && state.phase !== GamePhase.FINISHED) continue;
+    if (entry.type === 'DECLARE_KONG' && state.isRobKongOpportunity) continue;
     if (entry.type === 'PASS' && !transitionedToWin && !resolvedMeld) continue;
     if (entry.type === 'CLAIM' && !transitionedToWin && !resolvedMeld) continue;
 
@@ -245,7 +241,7 @@ export function buildVisualReplay(
       frameSummary = state.isSelfDrawn
         ? (winTileName ? `won self-drawn with ${winTileName}` : 'declared self-drawn Mahjong')
         : (winTileName ? `claimed ${winTileName} for Mahjong` : 'claimed discard for Mahjong');
-    } else if (entry.type === 'PASS' && resolvedMeld) {
+    } else if ((entry.type === 'PASS' || entry.type === 'CLAIM') && resolvedMeld) {
       frameActorId = resolvedMeld.playerId;
       frameActorName = resolvedMeld.playerName;
       frameTile = prevState.lastDiscardedTile ?? resolvedMeld.meld.tiles[0];
@@ -254,6 +250,10 @@ export function buildVisualReplay(
         resolvedMeld.meld.type === 'kong'
           ? (tileName ? `declared kong with ${tileName}` : 'declared kong')
           : (tileName ? `claimed ${resolvedMeld.meld.type} with ${tileName}` : `claimed ${resolvedMeld.meld.type}`);
+    }
+
+    if (state.phase === GamePhase.FINISHED && state.drawResult?.reason === 'wallExhausted') {
+      frameSummary = 'reached the end of the wall';
     }
 
     let turningPoint: ReplayTurningPoint | undefined;
@@ -300,6 +300,21 @@ export function buildVisualReplay(
 
     prevShanten = shanten;
   }
+
+  // A truncated log can contain only legal moves but end on a different board.
+  // Sorting the concealed hand is a local display choice and is not logged.
+  if (state.phase !== finishedState.phase || state.winnerId !== finishedState.winnerId ||
+      state.turnPhase !== finishedState.turnPhase || state.wall.length !== finishedState.wall.length ||
+      state.discardPile.length !== finishedState.discardPile.length ||
+      state.discardPile.some((tile, i) => tile.id !== finishedState.discardPile[i].id) ||
+      state.players.some((player, i) => {
+        const actual = finishedState.players[i];
+        return player.hand.length !== actual.hand.length ||
+          player.hand.some(tile => !actual.hand.some(t => t.id === tile.id)) ||
+          player.melds.length !== actual.melds.length ||
+          player.melds.some((meld, j) => meld.type !== actual.melds[j].type ||
+            meld.tiles.some(tile => !actual.melds[j].tiles.some(t => t.id === tile.id)));
+      })) return null;
 
   return frames.length > 1 ? { frames, turningPoints } : null;
 }

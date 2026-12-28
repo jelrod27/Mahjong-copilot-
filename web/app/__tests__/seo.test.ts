@@ -5,19 +5,25 @@ import { AllLevels } from '@/content';
 import { SITE_URL } from '@/lib/siteMetadata';
 
 /**
- * Before this change a production build served `<title>16 Bit Mahjong</title>`
- * and one shared description on every URL, with zero canonical tags — ~70 pages
- * that were indistinguishable to a crawler. These tests pin the properties that
- * fixed it, because nothing else in the suite looks at metadata.
+ * Crawlers once saw the same title and description on every URL
+ * and no canonical tags to distinguish the pages.
  */
 
 describe('sitemap', () => {
   const entries = sitemap();
   const urls = entries.map(e => e.url);
 
+  it('includes public entry points and excludes personal or live pages', () => {
+    for (const path of ['/multiplayer/lobby', '/daily', '/about', '/credits', '/privacy',
+      '/contact', '/reference/rules', '/reference/hands', '/reference/glossary', '/reference/scoring']) {
+      expect(urls).toContain(SITE_URL + path);
+    }
+    for (const path of ['/progress', '/settings', '/play/game', '/login', '/multiplayer/ranked']) {
+      expect(urls).not.toContain(SITE_URL + path);
+    }
+  });
+
   it('lists every lesson', () => {
-    // Derived from AllLevels, so adding Level 8 needs no edit here. If someone
-    // replaces the derivation with a literal list, this fails.
     for (const level of AllLevels) {
       for (const lesson of level.lessons) {
         expect(urls, `missing lesson ${lesson.id}`).toContain(

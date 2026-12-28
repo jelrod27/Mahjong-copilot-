@@ -3,20 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Playwright snapshots are per-platform: a baseline generated on macOS is
- * `-chromium-darwin.png`, CI on ubuntu looks for `-chromium-linux.png`. Only
- * darwin baselines are committed today, so on CI these would fail on a missing
- * file and turn every PR red — the opposite of this suite's purpose.
- *
- * Skip (loudly) when the current platform has no baseline. To enable on CI:
- *   1. on Linux, run
- *        UPDATE_SNAPSHOTS=1 npm run test:e2e -- visual.spec.ts --update-snapshots
- *      (or download the `playwright-snapshots` artifact from any CI run, which
- *      runs exactly that command)
- *   2. commit the resulting `*-chromium-linux.png` files
- * These then run automatically — no code change needed.
- *
- * `UPDATE_SNAPSHOTS=1` is load-bearing, not belt-and-braces — see below.
+ * macOS and Linux use separate baselines. Missing baselines skip the tests.
+ * To regenerate snapshots locally, run
+ * UPDATE_SNAPSHOTS=1 npm run test:e2e -- visual.spec.ts --update-snapshots
+ * CI also publishes playwright-snapshots on failure or a missing Linux baseline.
+ * Review the generated images and commit the matching platform files.
  */
 const SNAPSHOT_PLATFORM = process.platform === 'darwin' ? 'darwin' : 'linux';
 const HAS_BASELINES = fs.existsSync(
@@ -90,9 +81,8 @@ test.describe('Visual regression', () => {
       await page.setViewportSize(viewport);
       await page.addInitScript(() => window.localStorage.clear());
       await page.goto('/');
-      // The server renders a generic Play label and placeholder tiles. Wait for
-      // the fresh-profile CTA before capturing the actual landing experience.
-      await expect(page.getByRole('link', { name: 'Play your first hand' })).toBeVisible();
+      await expect(page.getByText('Daily Hand', { exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Play now' })).toBeVisible();
       await waitForFonts(page);
 
       await expect(page).toHaveScreenshot(`landing-${name}.png`, {

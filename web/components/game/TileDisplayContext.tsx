@@ -13,14 +13,9 @@ import { createContext, useContext, type ReactNode } from 'react';
  * Defaults to off, so a tile rendered outside a provider, in a test or a
  * cosmetics thumbnail, shows the plain face.
  */
-interface TileDisplay {
-  /** Print the rank as a numeral on suited tiles. */
-  showNumerals: boolean;
-}
+const TileDisplayContext = createContext(false);
 
-const TileDisplayContext = createContext<TileDisplay>({ showNumerals: false });
-
-export function useTileDisplay(): TileDisplay {
+export function useTileDisplay(): boolean {
   return useContext(TileDisplayContext);
 }
 
@@ -32,7 +27,7 @@ export function TileDisplayProvider({
   children: ReactNode;
 }) {
   return (
-    <TileDisplayContext.Provider value={{ showNumerals }}>
+    <TileDisplayContext.Provider value={showNumerals}>
       {children}
     </TileDisplayContext.Provider>
   );

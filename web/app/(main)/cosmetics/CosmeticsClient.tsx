@@ -1,6 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
+import { useBrowserValue } from '@/hooks/useBrowserValue';
+import { getDailyState } from '@/lib/dailyHand';
+import { PARLOUR_FLOORS, getParlourProgress } from '@/lib/parlour';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
   setTilePalette,
@@ -9,20 +13,20 @@ import {
   setNpcRosterMode,
 } from '@/store/actions/settingsActions';
 import {
-  TILE_PALETTES,
-  TABLE_FELTS,
-  ROSTERS,
   DEFAULT_TILE_PALETTE,
   DEFAULT_TABLE_FELT,
   DEFAULT_ROSTER,
+  TILE_PALETTES,
+  TABLE_FELTS,
+  ROSTERS,
   TilePaletteId,
   TableFeltId,
   RosterId,
+  isPaletteUnlocked,
   TilePalette,
 } from '@/lib/cosmetics';
 import { AppConstants } from '@/constants/appConstants';
 import { isNpcRosterMode, type NpcRosterMode } from '@/lib/rosterRotation';
-import { useBrowserValue } from '@/hooks/useBrowserValue';
 import RetroTile from '@/components/game/RetroTile';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
 import { NPCS, NpcId } from '@/content/npcs';
@@ -65,7 +69,7 @@ function readStoredCosmetics(): StoredCosmetics {
       npcRosterMode: isNpcRosterMode(modeRaw) ? modeRaw : 'auto',
     };
   } catch {
-    return DEFAULT_COSMETICS;
+    return { ...DEFAULT_COSMETICS };
   }
 }
 
@@ -79,15 +83,27 @@ const PREVIEW_TILES = [
   { id: 'preview-char', suit: TileSuit.CHARACTER, type: TileType.SUIT, number: 7, nameEnglish: '7 Character', nameChinese: '', nameJapanese: '', assetPath: '' },
 ];
 
+const emptyCollection = { bestStreak: 0, highestCleared: 0 };
+const seasonal = Object.values(TILE_PALETTES).filter(p => p.unlock);
+const standard = Object.values(TILE_PALETTES).filter(p => !p.unlock);
+
+function readCollection() {
+  return {
+    bestStreak: getDailyState().bestStreak,
+    highestCleared: getParlourProgress().highestCleared,
+  };
+}
+
 export default function CosmeticsPage() {
   const dispatch = useAppDispatch();
   // Read persisted localStorage cosmetics synchronously on first client paint
   // so ACTIVE badges never lag behind async SettingsInitializer hydration (F2).
   const stored = useBrowserValue(readStoredCosmetics, DEFAULT_COSMETICS);
-  const reduxPalette = useAppSelector(s => s.settings.tilePalette);
-  const reduxFelt = useAppSelector(s => s.settings.tableFelt);
-  const reduxRoster = useAppSelector(s => s.settings.npcRoster);
-  const reduxRosterMode = useAppSelector(s => s.settings.npcRosterMode);
+  // The server and the hydration pass must agree even if Redux has already loaded.
+  const settings = useAppSelector(s => s.settings);
+  const ready = stored !== DEFAULT_COSMETICS;
+  const { tilePalette: reduxPalette, tableFelt: reduxFelt, npcRoster: reduxRoster, npcRosterMode: reduxRosterMode } =
+    ready ? settings : DEFAULT_COSMETICS;
 
   const [pickedPalette, setPickedPalette] = useState<TilePaletteId | null>(null);
   const [pickedFelt, setPickedFelt] = useState<TableFeltId | null>(null);
@@ -116,16 +132,75 @@ export default function CosmeticsPage() {
     setPickedRosterMode('auto');
     void dispatch(setNpcRosterMode('auto'));
   };
+  const progress = useBrowserValue(readCollection, emptyCollection);
+  const collected = seasonal.filter(p => isPaletteUnlocked(p, progress)).length;
+
+  function paletteCard(palette: TilePalette) {
+    const { id, label, unlock } = palette;
+    const unlocked = isPaletteUnlocked(palette, progress);
+    let description = palette.description;
+    if (unlock && !unlocked) {
+      description = unlock.milestone === 'highestCleared'
+        ? `Clear floor ${unlock.target} of the Jade Parlour.`
+        : unlock.target === 1
+          ? 'Finish your first Daily Hand.'
+          : `Play the Daily Hand ${unlock.target} days in a row.`;
+    }
+
+    return (
+      <CosmeticCard
+        key={id}
+        label={label}
+        description={description}
+        active={id === tilePalette}
+        locked={!unlocked}
+        onClick={() => onPickPalette(id)}
+        testId={`palette-card-${id}`}
+      >
+        <div className="flex items-center justify-center gap-1 py-3 rounded bg-background" aria-hidden>
+          {PREVIEW_TILES.map(tile => (
+            <RetroTile key={tile.id} tile={tile} size="sm" paletteOverride={palette} />
+          ))}
+        </div>
+      </CosmeticCard>
+    );
+  }
 
   return (
     <div className="min-h-screen pb-12">
       <PageHeader
         eyebrow="COSMETICS"
-        title="Style the table."
+        title="Mahjong table and tile styles"
         description="Pick a tile palette, table felt, and opponent roster. All free, all stored locally."
       />
 
-      {/* NPC roster */}
+      <section id="seasons" className="px-4 pt-6">
+        <h2 className="font-display text-xs text-highlight tracking-wider">
+          FOUR SEASONS · {collected}/{seasonal.length} collected
+        </h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Collect all four sets year-round. You keep them even if you miss a day.
+        </p>
+        <div className="my-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <Link href="/play/game?daily=1" className="text-info underline underline-offset-4">
+            Daily Hand · best streak {progress.bestStreak}
+          </Link>
+          <Link href="/parlour" className="text-info underline underline-offset-4">
+            Jade Parlour · {progress.highestCleared}/{PARLOUR_FLOORS.length} floors
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 xl:grid-cols-4 gap-3">
+          {seasonal.map(paletteCard)}
+        </div>
+      </section>
+
+      <section className="px-4 pt-8">
+        <h2 className="font-display text-xs text-highlight tracking-wider mb-3">TILE PALETTE</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {standard.map(paletteCard)}
+        </div>
+      </section>
+
       <section className="px-4 pt-6">
         <h2 className="font-display text-xs text-highlight tracking-wider mb-3">OPPONENT ROSTER</h2>
         <div className="grid grid-cols-1 gap-3">
@@ -133,7 +208,7 @@ export default function CosmeticsPage() {
             label="Auto rotate"
             description="Alternate Original Crew and Night Shift each new match."
             active={npcRosterMode === 'auto'}
-            onClick={onPickAutoRotate}
+            onClick={() => onPickAutoRotate()}
             testId="roster-card-auto"
           >
             <div className="flex items-center justify-center gap-2 py-2">
@@ -161,33 +236,6 @@ export default function CosmeticsPage() {
         </div>
       </section>
 
-      {/* Tile palettes */}
-      <section className="px-4 pt-8">
-        <h2 className="font-display text-xs text-highlight tracking-wider mb-3">TILE PALETTE</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {Object.values(TILE_PALETTES).map(palette => (
-            <CosmeticCard
-              key={palette.id}
-              label={palette.label}
-              description={palette.description}
-              active={palette.id === tilePalette}
-              onClick={() => onPickPalette(palette.id)}
-              testId={`palette-card-${palette.id}`}
-            >
-              <div
-                className="flex items-center justify-center gap-1 p-3 rounded"
-                style={{ backgroundColor: palette.faceBg === '#1a1226' ? '#0a0612' : '#1a1320' }}
-              >
-                {PREVIEW_TILES.map(tile => (
-                  <PalettePreviewTile key={tile.id} tile={tile} palette={palette} />
-                ))}
-              </div>
-            </CosmeticCard>
-          ))}
-        </div>
-      </section>
-
-      {/* Table felts */}
       <section className="px-4 pt-8">
         <h2 className="font-display text-xs text-highlight tracking-wider mb-3">TABLE FELT</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -212,14 +260,11 @@ export default function CosmeticsPage() {
   );
 }
 
-/* ─────────────────────────────────────────
-   Card primitive
-   ───────────────────────────────────────── */
-
 function CosmeticCard({
   label,
   description,
   active,
+  locked = false,
   onClick,
   testId,
   children,
@@ -227,6 +272,7 @@ function CosmeticCard({
   label: string;
   description: string;
   active: boolean;
+  locked?: boolean;
   onClick: () => void;
   testId: string;
   children: React.ReactNode;
@@ -234,18 +280,20 @@ function CosmeticCard({
   return (
     <button
       type="button"
+      disabled={locked}
       onClick={onClick}
       data-testid={testId}
       aria-pressed={active}
-      className={`text-left ds-card p-4 transition-all ${
+      className={`flex flex-col items-stretch text-left ds-card p-3 sm:p-4 transition-all ${
         active
           ? 'border-info bg-info/10 shadow-[0_0_18px_rgba(69,183,209,0.35)]'
-          : 'hover:border-info/50'
+          : 'enabled:hover:border-info/50 disabled:cursor-not-allowed'
       }`}
     >
       <div className="mb-3">{children}</div>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
         <p className="font-sans text-base text-foreground">{label}</p>
+        {locked && <span className="text-xs text-muted-foreground">Locked</span>}
         {active && (
           <span className="rounded bg-info/20 px-2 py-0.5 font-display text-[8px] text-info">
             ACTIVE
@@ -255,14 +303,6 @@ function CosmeticCard({
       <p className="text-sm font-sans text-muted-foreground mt-0.5">{description}</p>
     </button>
   );
-}
-
-/* ─────────────────────────────────────────
-   Preview tiles + portraits
-   ───────────────────────────────────────── */
-
-function PalettePreviewTile({ tile, palette }: { tile: typeof PREVIEW_TILES[number]; palette: TilePalette }) {
-  return <RetroTile tile={tile} size="sm" paletteOverride={palette} />;
 }
 
 function RosterPreviewMember({ id }: { id: NpcId }) {

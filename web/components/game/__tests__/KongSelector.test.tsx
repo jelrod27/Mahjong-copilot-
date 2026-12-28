@@ -57,7 +57,6 @@ describe('KongSelector and ActionBar multi-kong flow', () => {
         canDeclareKong
         kongOptions={[KONG_OPT_1, KONG_OPT_2]}
         canDeclareWin={false}
-        hasClaimOptions={false}
         claimOptions={[]}
         onDiscard={() => true}
         onKong={onKong}
@@ -86,7 +85,6 @@ describe('KongSelector and ActionBar multi-kong flow', () => {
       canDeclareKong: true,
       kongOptions: [KONG_OPT_1, KONG_OPT_2],
       canDeclareWin: false,
-      hasClaimOptions: false,
       claimOptions: [],
       onDiscard: () => true,
       onKong: () => true,

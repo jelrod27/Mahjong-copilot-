@@ -101,7 +101,7 @@ export default function HandReplayScrubber({
               <span className="font-display text-[9px] uppercase tracking-wider text-muted-foreground">
                 Key moments:
               </span>
-              {visualReplay.turningPoints.slice(0, 6).map(tp => {
+              {visualReplay.turningPoints.slice(-6).map(tp => {
                 const isActive = cursorSafe === tp.frameIndex;
                 const tone =
                   tp.kind === 'shantenDrop'
@@ -201,7 +201,7 @@ export default function HandReplayScrubber({
             <button
               type="button"
               onClick={() => setCursor(0)}
-              disabled={scrubberInert || cursorSafe === 0}
+              disabled={cursorSafe === 0}
               aria-label="Jump to first turn"
               className="ds-btn font-display text-[8px] px-2 py-1 disabled:opacity-40 disabled:cursor-not-allowed"
             >
@@ -210,7 +210,7 @@ export default function HandReplayScrubber({
             <button
               type="button"
               onClick={() => step(-1)}
-              disabled={scrubberInert || cursorSafe === 0}
+              disabled={cursorSafe === 0}
               aria-label="Previous turn"
               className="ds-btn px-2 py-1 font-display text-[8px] disabled:cursor-not-allowed disabled:opacity-40"
             >

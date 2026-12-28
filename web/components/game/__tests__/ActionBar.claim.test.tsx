@@ -39,7 +39,6 @@ const baseProps = {
   canDiscard: false,
   canDeclareKong: false,
   canDeclareWin: false,
-  hasClaimOptions: true,
   onDiscard: vi.fn(),
   onKong: vi.fn(),
   onWin: vi.fn(),
@@ -118,7 +117,7 @@ describe('ActionBar — claim guidance (PRD GAME-06)', () => {
     expect(passHint.textContent).toMatch(/concealed|improve|shape/i);
   });
 
-  it('claim buttons are not rendered before the human\'s claim turn', () => {
+  it('announces the wait and hides claim buttons when the human is ineligible', () => {
     render(
       <ActionBar
         {...baseProps}
@@ -127,14 +126,12 @@ describe('ActionBar — claim guidance (PRD GAME-06)', () => {
         discardedTile={dragon}
       />,
     );
-    // The buttons would be inert until the claim rotation reaches the human —
-    // an absent control is honest, a dead-looking one still invites the tap.
     expect(screen.queryByTestId('claim-best-button')).not.toBeInTheDocument();
     expect(screen.queryByTestId('claim-pass-button')).not.toBeInTheDocument();
-    expect(screen.getByTestId('claim-waiting-state')).toBeInTheDocument();
+    expect(screen.getByTestId('claim-waiting-state')).toHaveAttribute('aria-live', 'polite');
   });
 
-  it('claim buttons render on the human\'s claim turn', () => {
+  it('shows claim buttons while the human can respond', () => {
     render(
       <ActionBar
         {...baseProps}
@@ -145,20 +142,6 @@ describe('ActionBar — claim guidance (PRD GAME-06)', () => {
     );
     expect(screen.getByTestId('claim-best-button')).toBeInTheDocument();
     expect(screen.queryByTestId('claim-waiting-state')).not.toBeInTheDocument();
-  });
-
-  it('announces the waiting state to assistive technology', () => {
-    render(
-      <ActionBar
-        {...baseProps}
-        canClaimNow={false}
-        claimOptions={[pungClaim]}
-        discardedTile={dragon}
-      />,
-    );
-    // The claim window opens and closes without any user action, so a screen
-    // reader must be told — otherwise the state change is silent.
-    expect(screen.getByTestId('claim-waiting-state')).toHaveAttribute('aria-live', 'polite');
   });
 
   it('announces available claims when the human can act', () => {

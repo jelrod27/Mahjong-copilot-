@@ -162,7 +162,7 @@ tiles (after melds) get identically-sized tiles, so the 14-tile case overflows.
 
 ## Commands you will need
 
-All commands run from `/Users/justinelrod/Projects/Mahjong-copilot-/web`.
+All commands run from `web/`.
 
 | Purpose   | Command                        | Expected on success       |
 |-----------|--------------------------------|---------------------------|

@@ -6,25 +6,11 @@ import { cn } from '@/lib/utils';
 /**
  * Behaviour-only modal wrapper.
  *
- * Wraps `@base-ui/react/dialog` — already a dependency, already proven in
- * `components/game/GlossaryModal.tsx` — so focus trapping and Escape-to-close
- * come for free. Every hand-rolled overlay this replaces had neither: all
- * three in-scope call sites rendered a bare `<div role="dialog">`, so Escape
- * did nothing and Tab walked straight out of the dialog into the page behind.
- *
- * DELIBERATELY NOT A STYLED CARD. The three call sites have genuinely
- * different surfaces (two are bottom-sheet-on-mobile with `ds-card-elevated`,
- * one is an always-centred `ds-card` with a highlight border) and collapsing
- * them into one look would be a redesign, which plan 023 forbids. So this owns
- * layering and keyboard behaviour only; the caller passes the same layout
- * classes and the same inner markup it had before.
- *
- * SCOPE — fixes keyboard behaviour for the three dialogs plan 023 names, not
- * every dialog in the app. `components/game/**` is out of scope, and
- * `PlayOnboardingDialog` already has its own focus trap and is left alone.
+ * Base UI handles focus trapping and Escape. Callers supply the layout
+ * classes and style the dialog surface.
  */
 
-export interface ModalProps {
+interface ModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
@@ -70,5 +56,3 @@ export function Modal({
     </Dialog.Root>
   );
 }
-
-export default Modal;

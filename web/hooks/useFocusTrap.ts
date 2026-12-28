@@ -41,7 +41,6 @@ export function useFocusTrap<T extends HTMLElement>(
       });
     };
 
-    // Focus the first interactive element on mount.
     const initial = getFocusable();
     if (initial.length > 0) initial[0].focus();
 
@@ -64,7 +63,6 @@ export function useFocusTrap<T extends HTMLElement>(
     container.addEventListener('keydown', handleKeyDown);
     return () => {
       container.removeEventListener('keydown', handleKeyDown);
-      // Restore focus to the previously-focused element (if it still exists).
       if (previouslyFocused && document.body.contains(previouslyFocused)) {
         previouslyFocused.focus();
       }

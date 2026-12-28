@@ -11,7 +11,7 @@ describe('lesson meta descriptions', () => {
     }
   });
 
-  it('keeps every description within Google’s display limit', () => {
+  it('keeps every description within the site’s length budget', () => {
     for (const lesson of lessons) {
       expect(lessonMetaDescription(lesson).length, lesson.id).toBeLessThanOrEqual(155);
     }
@@ -47,6 +47,14 @@ describe('lesson meta descriptions', () => {
   it('starts each description with readable prose, not a header', () => {
     for (const lesson of lessons) {
       expect(lessonMetaDescription(lesson)[0], lesson.id).toMatch(/[A-Za-z0-9"'“]/);
+    }
+  });
+
+  it('ends snippets before lists and unfinished headings', () => {
+    for (const lesson of lessons) {
+      const description = lessonMetaDescription(lesson);
+      expect(description, lesson.id).not.toContain('•');
+      expect(description, lesson.id).toMatch(/[.!?…]$/);
     }
   });
 

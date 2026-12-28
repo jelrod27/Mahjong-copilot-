@@ -14,7 +14,6 @@ import { tileKey, isHiddenTile } from '@/models/Tile';
 import type { Tile } from '@/models/Tile';
 import type { GameState, MeldInfo, Player } from '@/models/GameState';
 import { getRoster, getTableFelt, getTilePalette } from '@/lib/cosmetics';
-import type { NpcId } from '@/content/npcs';
 import {
   DEAD_WALL_SLOTS,
   DISCARD_COLUMNS,
@@ -91,14 +90,15 @@ export function projectScene(
   };
 
   const cosmetics = resolveCosmetics(input.cosmetics);
+  const npcSeats = input.cosmetics.npcSeatsOverride ?? cosmetics.roster.seats;
   const seats = game.players
-    .map((player, index) => projectSeat(player, seatOf(index), input.cosmetics))
+    .map((player, index) => projectSeat(player, seatOf(index), npcSeats))
     .sort((a, b) => a.id - b.id);
 
   const tiles: SceneTile[] = [];
   game.players.forEach((player, index) => {
     const seat = seatOf(index);
-    tiles.push(...projectHand(player, seat, seat === 0, input));
+    tiles.push(...projectHand(player, seat, input));
     tiles.push(...projectMelds(player, seat));
     tiles.push(...projectFlowers(player, seat));
     tiles.push(...projectDiscards(player, seat, game));
@@ -134,7 +134,7 @@ function resolveCosmetics(input: SceneCosmeticsInput): SceneCosmetics {
 function projectSeat(
   player: Player,
   seat: SeatId,
-  cosmetics: SceneCosmeticsInput,
+  npcSeats: SceneCosmetics['roster']['seats'],
 ): SceneSeat {
   return {
     id: seat,
@@ -143,16 +143,8 @@ function projectSeat(
     isDealer: player.isDealer,
     isViewer: seat === 0,
     angle: seatAngle(seat),
-    npcId: npcForSeat(seat, cosmetics),
+    npcId: seat === 0 ? null : npcSeats[ROSTER_POSITION_BY_SEAT[seat]],
   };
-}
-
-function npcForSeat(seat: SeatId, cosmetics: SceneCosmeticsInput): NpcId | null {
-  if (seat === 0) return null;
-  const position = ROSTER_POSITION_BY_SEAT[seat];
-  return cosmetics.npcSeatsOverride
-    ? cosmetics.npcSeatsOverride[position]
-    : getRoster(cosmetics.rosterId).seats[position];
 }
 
 /**
@@ -172,9 +164,9 @@ function npcForSeat(seat: SeatId, cosmetics: SceneCosmeticsInput): NpcId | null 
 function projectHand(
   player: Player,
   seat: SeatId,
-  isViewer: boolean,
   input: SceneProjectionInput,
 ): SceneTile[] {
+  const isViewer = seat === 0;
   const count = player.hand.length;
   return player.hand.map((tile, index) => ({
     id: isViewer ? tile.id : `hand:${seat}:${index}`,
@@ -332,14 +324,7 @@ function projectWall(game: GameState): SceneTile[] {
   });
 }
 
-/**
- * A redacted view carries `hiddenTile` placeholders wherever the viewer is not
- * entitled to a face, and those carry no rank, wind, dragon, flower or season —
- * `tileKey` throws on them by design. Resolving them to a blank face here is
- * what lets a renderer draw a redacted state unchanged, which is the promise
- * `engine/redaction.ts` makes; the alternative is a crash on the first
- * concealed kong.
- */
+/** tileKey rejects redacted placeholders. Concealed melds handle their backs in showsMeldBack. */
 function faceOf(tile: Tile): TileFace | null {
   if (isHiddenTile(tile)) return null;
   return { key: tileKey(tile), suit: tile.suit };

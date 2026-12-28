@@ -204,14 +204,14 @@ const claimScenarios: ClaimScenario[] = [
     discarded: dot(5, 2),
     expected: 'CLAIM:win',
   })),
-  {
-    decisionPoint: 'easy claims a valuable dragon pung',
-    seed: 'decision-easy-dragon-pung',
-    difficulty: 'easy',
+  ...(['easy', 'medium'] as const).map(difficulty => ({
+    decisionPoint: 'claim a valuable dragon pung',
+    seed: `decision-${difficulty}-dragon-pung`,
+    difficulty,
     hand: dragonPungClaimHand,
     discarded: dragonTile(DragonTile.RED, 3),
     expected: 'CLAIM:pung:dragon_red,dragon_red',
-  },
+  })),
   {
     decisionPoint: 'medium passes on a neutral pung at equal shanten',
     seed: 'decision-medium-pung',

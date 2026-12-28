@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import {
+  type GeminiVisionJsonOptions,
   GEMINI_MODEL_BALANCED,
   generateGeminiVisionJson,
   isGeminiConfigured,
 } from '@/lib/gemini';
 import { checkRateLimit, getClientIp } from '@/lib/apiRateLimit';
-import { ALL_TILE_IDS, sanitizeTileIds } from '@/lib/handPhotoParser';
+import { ALL_TILE_IDS, MAX_PHOTO_BASE64_LENGTH, PHOTO_TOO_LARGE, sanitizeTileIds } from '@/lib/handPhotoParser';
 import type { TileId } from '@/models/Tile';
 
 const ALLOWED_MIME_TYPES = new Set([
@@ -16,15 +17,9 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/heif',
 ] as const);
 
-type AllowedMimeType =
-  | 'image/jpeg'
-  | 'image/png'
-  | 'image/webp'
-  | 'image/heic'
-  | 'image/heif';
+type AllowedMimeType = GeminiVisionJsonOptions['mimeType'];
 
 // ~5 MB raw image -> ~6.7 MB base64 + JSON envelope overhead
-const MAX_BASE64_LENGTH = 7_000_000;
 const MAX_BODY_BYTES = 7_500_000;
 
 interface PhotoScanRequest {
@@ -77,13 +72,7 @@ async function readTextWithByteLimit(
   request: Request,
   maxBytes: number,
 ): Promise<{ text: string } | { tooLarge: true }> {
-  if (!request.body) {
-    const text = await request.text();
-    if (new TextEncoder().encode(text).byteLength > maxBytes) {
-      return { tooLarge: true };
-    }
-    return { text };
-  }
+  if (!request.body) return { text: '' };
 
   const reader = request.body.getReader();
   const decoder = new TextDecoder();
@@ -148,9 +137,9 @@ export async function POST(request: Request) {
 
   // Strip optional data URL prefix if client sent one
   const cleanedBase64 = body.imageBase64.replace(/^data:[^;]+;base64,/, '').trim();
-  if (cleanedBase64.length > MAX_BASE64_LENGTH) {
+  if (cleanedBase64.length > MAX_PHOTO_BASE64_LENGTH) {
     return NextResponse.json(
-      { error: 'Image is too large. Please use a photo under 5 MB.' },
+      { error: PHOTO_TOO_LARGE },
       { status: 413 },
     );
   }

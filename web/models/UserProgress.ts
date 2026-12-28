@@ -16,12 +16,6 @@ export interface LevelProgress {
   completedAt?: Date;
 }
 
-export const calculateProgressPercentage = (progress: LevelProgress): number => {
-  return progress.totalLessons > 0
-    ? progress.completedLessons / progress.totalLessons
-    : 0.0;
-};
-
 export interface UserProgress {
   userId: string;
   variant: string;
@@ -34,21 +28,6 @@ export interface UserProgress {
   lastUpdated: Date;
   createdAt: Date;
 }
-
-export const calculateOverallProgress = (progress: UserProgress): number => {
-  const levels = Object.values(progress.levelProgress);
-  if (levels.length === 0) return 0.0;
-
-  const totalProgress = levels.reduce((sum, p) => {
-    return sum + calculateProgressPercentage(p);
-  }, 0.0);
-
-  return totalProgress / levels.length;
-};
-
-export const getCompletedLevels = (progress: UserProgress): number => {
-  return Object.values(progress.levelProgress).filter(p => p.isCompleted).length;
-};
 
 export const userProgressToJson = (progress: UserProgress): Record<string, any> => {
   const levelProgressJson: Record<string, any> = {};

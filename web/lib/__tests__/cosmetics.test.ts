@@ -9,18 +9,37 @@ import {
   getTilePalette,
   getTableFelt,
   getRoster,
+  isPaletteUnlocked,
 } from '../cosmetics';
 import { TileSuit } from '@/models/Tile';
 
 describe('TILE_PALETTES', () => {
-  it('exposes 5 palettes including high-contrast', () => {
-    expect(Object.keys(TILE_PALETTES).sort()).toEqual([
+  function available(bestStreak: number, highestCleared: number) {
+    return Object.values(TILE_PALETTES)
+      .filter(p => isPaletteUnlocked(p, { bestStreak, highestCleared }))
+      .map(p => p.id).sort();
+  }
+
+  it('keeps all five original palettes available from the start', () => {
+    expect(available(0, 0)).toEqual([
       'bone-wood',
       'high-contrast',
       'ivory',
       'neon',
       'retro',
     ]);
+  });
+
+  it('awards the seasons independently at the exact Daily and Parlour milestones', () => {
+    const original = available(0, 0);
+    const rewards = (days: number, floors: number) =>
+      available(days, floors).filter(id => !original.includes(id));
+    expect(rewards(1, 0)).toEqual(['spring']);
+    expect(rewards(0, 1)).toEqual(['summer']);
+    expect(rewards(2, 8)).toEqual(['spring', 'summer']);
+    expect(rewards(3, 0)).toEqual(['autumn', 'spring']);
+    expect(rewards(0, 9)).toEqual(['summer', 'winter']);
+    expect(rewards(12, 9)).toHaveLength(4);
   });
 
   it('uses bone-wood as the default tile palette', () => {
@@ -50,14 +69,15 @@ describe('TILE_PALETTES', () => {
 });
 
 describe('TABLE_FELTS', () => {
-  it('exposes 4 felts including the classic-green default', () => {
+  it('exposes 5 felts including the harbour default', () => {
     expect(Object.keys(TABLE_FELTS).sort()).toEqual([
       'bamboo-mat',
       'casino-black',
       'classic-green',
+      'harbour',
       'tournament-red',
     ]);
-    expect(DEFAULT_TABLE_FELT).toBe('classic-green');
+    expect(DEFAULT_TABLE_FELT).toBe('harbour');
   });
 
   it('every felt has a className that matches its id', () => {
@@ -91,10 +111,10 @@ describe('lookup helpers fall back to defaults on bad input', () => {
     expect(getTilePalette(null).id).toBe('bone-wood');
   });
 
-  it('getTableFelt returns classic-green for unknown id', () => {
-    expect(getTableFelt('not-a-felt' as never).id).toBe('classic-green');
-    expect(getTableFelt(undefined).id).toBe('classic-green');
-    expect(getTableFelt(null).id).toBe('classic-green');
+  it('getTableFelt returns harbour for unknown id', () => {
+    expect(getTableFelt('not-a-felt' as never).id).toBe('harbour');
+    expect(getTableFelt(undefined).id).toBe('harbour');
+    expect(getTableFelt(null).id).toBe('harbour');
   });
 
   it('getRoster returns default for unknown id', () => {

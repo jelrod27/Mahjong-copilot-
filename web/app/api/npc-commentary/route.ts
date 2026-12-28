@@ -42,7 +42,7 @@ const COMMENTARY_SCHEMA = {
   required: ['line', 'gamLine'],
 };
 
-const SYSTEM_INSTRUCTION = `You write brief, vivid dialogue for rivals in "16 Bit Mahjong" inside the Jade Parlour (a Hong Kong Mahjong tower).
+const SYSTEM_INSTRUCTION = `You write brief, vivid dialogue for rivals in "16-Bit Mahjong" inside the Jade Parlour (a Hong Kong Mahjong tower).
 Style rules:
 - Stay strictly in character using the rival's archetype, blurb, and sample lines.
 - Max 2 short sentences for the rival (under 160 characters). Never break character or mention AI.

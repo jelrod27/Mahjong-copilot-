@@ -1,55 +1,48 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useBrowserValue } from '@/hooks/useBrowserValue';
+import { useEffect } from 'react';
 
 const BOOT_SESSION_KEY = 'mj_boot_shown';
 const BOOT_DURATION_MS = 1600;
 
-function shouldPlayBoot(): boolean {
-  if (window.sessionStorage.getItem(BOOT_SESSION_KEY)) return false;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
-  return true;
+export function shouldPlayBoot(): boolean {
+  if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+  try {
+    return !window.sessionStorage.getItem(BOOT_SESSION_KEY);
+  } catch {
+    return false;
+  }
 }
 
-/**
- * Cartridge boot: a CRT power-on sweep with the logo glowing in, shown once
- * per browser session when entering the game table. Click to skip; hidden
- * entirely under prefers-reduced-motion (CSS) and after the first showing.
- */
-export default function BootOverlay() {
-  // Reading the session flag is pure, so it belongs in render; only the write
-  // and the hide timer are effects.
-  const shouldBoot = useBrowserValue(shouldPlayBoot, false);
-  const [hidden, setHidden] = useState(false);
-
+/** The table stays paused until the animation finishes or the player skips it. */
+export default function BootOverlay({ onDone }: { onDone: () => void }) {
   useEffect(() => {
-    if (!shouldBoot) return;
-    window.sessionStorage.setItem(BOOT_SESSION_KEY, '1');
-    // No cleanup on purpose: StrictMode's double-invoke would cancel the hide
-    // timer (the re-run early-returns on the session flag) and strand the
-    // overlay. A stray late setHidden(true) is harmless.
-    setTimeout(() => setHidden(true), BOOT_DURATION_MS);
-  }, [shouldBoot]);
-
-  if (!shouldBoot || hidden) return null;
+    try {
+      window.sessionStorage.setItem(BOOT_SESSION_KEY, '1');
+    } catch {
+      // Session storage is optional.
+    }
+    const timer = setTimeout(onDone, BOOT_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, [onDone]);
 
   return (
-    <div
+    <button
+      type="button"
       className="boot-overlay"
-      onClick={() => setHidden(true)}
+      onClick={onDone}
       data-testid="boot-overlay"
-      aria-hidden
+      aria-label="Skip introduction"
     >
-      <div className="boot-screen" />
-      <div className="boot-logo text-center">
-        <p className="font-display text-3xl text-highlight ds-text-glow-strong sm:text-5xl">
-          16 BIT MAHJONG
-        </p>
-        <p className="mt-2 font-sans text-xs text-muted-foreground">
+      <span className="boot-screen" />
+      <span className="boot-logo text-center">
+        <span className="block font-display text-3xl text-highlight ds-text-glow-strong sm:text-5xl">
+          16-BIT MAHJONG
+        </span>
+        <span className="mt-2 block font-sans text-xs text-muted-foreground">
           THE JADE PARLOUR AWAITS
-        </p>
-      </div>
-    </div>
+        </span>
+      </span>
+    </button>
   );
 }

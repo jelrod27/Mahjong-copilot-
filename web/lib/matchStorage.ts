@@ -2,8 +2,8 @@
  * Persistent storage for in-progress matches.
  * Uses localStorage so the player can close the browser and resume later.
  */
-import { MatchState, matchStateToJson, matchStateFromJson } from '@/models/MatchState';
-import { GameState, gameStateToJson, gameStateFromJson } from '@/models/GameState';
+import { MatchState, matchStateFromJson } from '@/models/MatchState';
+import { GameState, gameStateFromJson } from '@/models/GameState';
 import {
   validateSavedGamePayload,
   readPresentationLog,
@@ -65,15 +65,10 @@ function persistMigration(migrated: Record<string, unknown>, slot: MatchSaveSlot
 }
 
 function isBrowser(): boolean {
-  return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
-}
-
-export function hasSavedGame(): boolean {
-  if (!isBrowser()) return false;
   try {
-    const raw = localStorage.getItem(MATCH_KEY);
-    return !!raw;
+    return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
   } catch {
+    // Some browsers throw SecurityError on the storage getter itself.
     return false;
   }
 }
@@ -82,7 +77,7 @@ export function saveGame(match: MatchState | null, game: GameState | null, slot:
   if (!isBrowser()) return;
   try {
     const payload: SavedGame = {
-      match,
+      match: match?.phase === 'playing' && game ? { ...match, currentHand: game } : match,
       game,
       savedAt: new Date().toISOString(),
       version: SAVE_VERSION,
@@ -93,41 +88,9 @@ export function saveGame(match: MatchState | null, game: GameState | null, slot:
   }
 }
 
-/**
- * Read the stored save. `persist` writes a migrated payload back, which only the
- * resume path wants — a screen merely asking whether a save exists should not pay
- * for a full serialise and write.
- */
-function readSavedGame(persist: boolean, slot: MatchSaveSlot): SavedGame | null {
-  if (!isBrowser()) return null;
+function decodeSave(migrated: Record<string, unknown>): SavedGame | null {
+  if (!validateSavedGamePayload(migrated).ok) return null;
   try {
-    const raw = localStorage.getItem(keyFor(slot));
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-
-    // Gate the version as stored — an unrecognised version never reaches the
-    // migrator, and the shape rules below are only ever applied to a payload the
-    // migrator has brought up to the current format.
-    if (!isObject(parsed) || !isSupportedSaveVersion(parsed)) {
-      clearSavedGame(slot);
-      return null;
-    }
-
-    const migrated = migrateSavedPayload(parsed);
-    if (!migrated) {
-      clearSavedGame(slot);
-      return null;
-    }
-
-    const validation = validateSavedGamePayload(migrated);
-    if (!validation.ok) {
-      clearSavedGame(slot);
-      return null;
-    }
-
-    if (persist && migrated !== parsed) persistMigration(migrated, slot);
-
-    // Deserialize dates and tile objects
     const rawMatch = migrated['match'];
     const rawGame = migrated['game'];
     const match = rawMatch ? matchStateFromJson(rawMatch as Record<string, any>) : null;
@@ -146,13 +109,80 @@ function readSavedGame(persist: boolean, slot: MatchSaveSlot): SavedGame | null 
       presentationLog: readPresentationLog(migrated),
     };
   } catch {
+    return null;
+  }
+}
+
+/**
+ * Read the stored save. `persist` writes a migrated payload back, which only the
+ * resume path wants — a screen merely asking whether a save exists should not pay
+ * for a full serialise and write.
+ */
+function readSavedGame(persist: boolean, slot: MatchSaveSlot): SavedGame | null | 'blocked' {
+  if (typeof window === 'undefined') return null;
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(keyFor(slot));
+  } catch {
+    // A blocked read says nothing about the saved match's integrity.
+    return 'blocked';
+  }
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+
+    // Gate the version as stored — an unrecognised version never reaches the
+    // migrator, and the shape rules below are only ever applied to a payload the
+    // migrator has brought up to the current format.
+    if (!isObject(parsed) || !isSupportedSaveVersion(parsed)) {
+      clearSavedGame(slot);
+      return null;
+    }
+
+    const migrated = migrateSavedPayload(parsed);
+    if (!migrated) {
+      clearSavedGame(slot);
+      return null;
+    }
+
+    const saved = decodeSave(migrated);
+    if (saved) {
+      if (persist && migrated !== parsed) persistMigration(migrated, slot);
+      return saved;
+    }
+
+    // Earlier writers could leave the opening deal in currentHand. Prefer
+    // the live game and fall back to that older snapshot only if necessary.
+    const match = migrated.match;
+    if (isObject(match) && (match.phase === 'playing' || match.phase === 'betweenHands')) {
+      const candidates = [migrated.game, match.currentHand].filter(isObject);
+      // A lost recap must not cost the player the already-settled match.
+      const betweenHands = match.phase === 'betweenHands';
+      for (const game of betweenHands ? [...candidates, null] : candidates) {
+        const repaired = { ...migrated, game, match: { ...match, currentHand: betweenHands ? null : game } };
+        const restored = decodeSave(repaired);
+        if (restored) {
+          if (persist) persistMigration(repaired, slot);
+          return restored;
+        }
+      }
+    }
+    clearSavedGame(slot);
+    return null;
+  } catch {
     clearSavedGame(slot);
     return null;
   }
 }
 
-export function loadGame(slot: MatchSaveSlot = 'solo'): SavedGame | null {
-  return readSavedGame(true, slot);
+export function loadGame(slot: MatchSaveSlot = 'solo', onBlocked?: () => void): SavedGame | null {
+  const saved = readSavedGame(true, slot);
+  if (saved !== 'blocked') return saved;
+  // Retry a transient read once before switching this table to in-memory play.
+  const retry = readSavedGame(true, slot);
+  if (retry !== 'blocked') return retry;
+  onBlocked?.();
+  return null;
 }
 
 export function clearSavedGame(slot: MatchSaveSlot = 'solo'): void {
@@ -164,14 +194,13 @@ export function clearSavedGame(slot: MatchSaveSlot = 'solo'): void {
   }
 }
 
-/**
- * Lightweight check — returns true only if a non-finished, non-between-hands game is stored.
- */
-export function canResume(): boolean {
-  // Reads without persisting: this runs in a mount effect on the /play landing
-  // screen, which only decides whether to offer Resume.
+/** An unreadable slot must not be offered for resume or silently overwritten. */
+export function soloSaveStatus(): 'blocked' | 'active' | 'empty' {
   const saved = readSavedGame(false, 'solo');
-  if (!saved || !saved.match) return false;
-  if (saved.match.phase === 'finished') return false;
-  return true;
+  if (saved === 'blocked') return 'blocked';
+  return saved?.match && saved.match.phase !== 'finished' ? 'active' : 'empty';
+}
+
+export function canResume(): boolean {
+  return soloSaveStatus() === 'active';
 }

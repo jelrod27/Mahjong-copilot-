@@ -15,7 +15,7 @@ import { Tile, TileSuit, TileType, DragonTile } from '@/models/Tile';
 import { MeldInfo } from '@/models/GameState';
 import { WindTile } from '@/models/Tile';
 import { FanItem, ScoringContext, ScoringResult } from './types';
-import { calculateShanten, canPlayerWin } from './winDetection';
+import { ALL_TILE_PROTOTYPES, calculateShanten, canPlayerWin } from './winDetection';
 import { calculateScore, flowerFans } from './scoring';
 
 /** A fan the player is partway toward, with what's still needed. */
@@ -148,8 +148,7 @@ export function projectFaan(
       });
     } else if (offSuitCount <= 2) {
       // Close to a flush — need to shed off-suit tiles
-      const denom = Math.max(allTiles.length, 1);
-      const progress = Math.max(0, 1 - offSuitCount / denom);
+      const progress = 1 - offSuitCount / allTiles.length;
       inProgress.push({
         name: hasHonors ? 'Mixed One Suit' : 'Pure One Suit',
         fan: hasHonors ? 3 : 7,
@@ -161,9 +160,8 @@ export function projectFaan(
 
   // --- All Pungs / All Chows progression ---
   // Count pung/kong-like structures in both exposed melds and concealed triplets.
-  const realMelds = exposedMelds.filter(m => m.type !== 'pair');
-  const exposedPungs = realMelds.filter(m => m.type === 'pung' || m.type === 'kong').length;
-  const exposedChows = realMelds.filter(m => m.type === 'chow').length;
+  const exposedPungs = exposedMelds.filter(m => m.type === 'pung' || m.type === 'kong').length;
+  const exposedChows = exposedMelds.filter(m => m.type === 'chow').length;
   const concealedTriplets = countConcealedTriplets(concealed);
 
   const totalPungs = exposedPungs + concealedTriplets;
@@ -223,7 +221,6 @@ export function projectFaan(
   // Waits are still enumerated explicitly for the projection UI.
   const waitTiles = findTenpaiWaits(concealed, exposedMelds);
   const shanten = calculateShanten(concealed, exposedMelds);
-  const waits: Tile[] = waitTiles;
   let bestCase: ScoringResult | null = null;
 
   for (const wait of waitTiles) {
@@ -258,7 +255,7 @@ export function projectFaan(
     lockedIn,
     inProgress,
     shanten,
-    waits: waits.map(w => w.nameEnglish),
+    waits: waitTiles.map(w => w.nameEnglish),
     bestCase,
     projectedMin,
     projectedMax,
@@ -338,9 +335,7 @@ function tileKeyFor(t: Tile): string {
  * a tile whose last copy is already in their own pung.
  */
 function findTenpaiWaits(hand: Tile[], melds: MeldInfo[]): Tile[] {
-  const prototypes = allTilePrototypes();
   const waits: Tile[] = [];
-  const seen = new Set<string>();
   const visibleCounts = new Map<string, number>();
 
   for (const tile of [...hand, ...melds.flatMap(m => m.tiles)]) {
@@ -348,59 +343,12 @@ function findTenpaiWaits(hand: Tile[], melds: MeldInfo[]): Tile[] {
     visibleCounts.set(key, (visibleCounts.get(key) ?? 0) + 1);
   }
 
-  for (const proto of prototypes) {
+  for (const proto of ALL_TILE_PROTOTYPES) {
     const key = tileKeyFor(proto);
-    if (seen.has(key)) continue;
-    seen.add(key);
     if ((visibleCounts.get(key) ?? 0) >= 4) continue;
     if (canPlayerWin([...hand, proto], melds)) {
-      waits.push(proto);
+      waits.push({ ...proto });
     }
   }
   return waits;
-}
-
-/** One prototype Tile object per distinct tile type. */
-function allTilePrototypes(): Tile[] {
-  const tiles: Tile[] = [];
-  let id = 0;
-  for (const suit of ALL_SUITS) {
-    for (let n = 1; n <= 9; n++) {
-      tiles.push({
-        id: `proto_${id++}`,
-        suit,
-        type: TileType.SUIT,
-        number: n,
-        nameEnglish: `${n} ${suit}`,
-        nameChinese: '',
-        nameJapanese: '',
-        assetPath: '',
-      });
-    }
-  }
-  for (const wind of [WindTile.EAST, WindTile.SOUTH, WindTile.WEST, WindTile.NORTH]) {
-    tiles.push({
-      id: `proto_${id++}`,
-      suit: TileSuit.WIND,
-      type: TileType.HONOR,
-      wind,
-      nameEnglish: `${wind} Wind`,
-      nameChinese: '',
-      nameJapanese: '',
-      assetPath: '',
-    });
-  }
-  for (const dragon of [DragonTile.RED, DragonTile.GREEN, DragonTile.WHITE]) {
-    tiles.push({
-      id: `proto_${id++}`,
-      suit: TileSuit.DRAGON,
-      type: TileType.HONOR,
-      dragon,
-      nameEnglish: `${dragon} Dragon`,
-      nameChinese: '',
-      nameJapanese: '',
-      assetPath: '',
-    });
-  }
-  return tiles;
 }

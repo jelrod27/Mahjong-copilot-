@@ -3,13 +3,6 @@ import { resolveBeginnerAssist, isBeginnerAssistSetting } from '../beginnerAssis
 import { settingsReducer } from '@/store/reducers/settingsReducer';
 import { SETTINGS_SET_BEGINNER_ASSIST } from '@/store/actions/settingsActions';
 
-/**
- * The rule is "on at Beginner tables, off elsewhere, and the player can
- * overrule it permanently". A boolean cannot hold that, because it cannot
- * distinguish "off because this is a hard table" from "off because the player
- * said so", and only the second should survive sitting down at an easy table.
- */
-
 describe('resolving beginner assist', () => {
   it('follows the table when left on auto', () => {
     expect(resolveBeginnerAssist('auto', 'easy')).toBe(true);
@@ -18,18 +11,17 @@ describe('resolving beginner assist', () => {
   });
 
   it('overrules the table in both directions', () => {
-    // The half that a plain boolean gets wrong: an explicit off has to stay
-    // off at an easy table, and an explicit on has to stay on at a hard one.
     expect(resolveBeginnerAssist('off', 'easy')).toBe(false);
     expect(resolveBeginnerAssist('on', 'hard')).toBe(true);
   });
 
-  it('is total over every setting and difficulty', () => {
-    for (const setting of ['auto', 'on', 'off'] as const) {
-      for (const difficulty of ['easy', 'medium', 'hard'] as const) {
-        expect(typeof resolveBeginnerAssist(setting, difficulty)).toBe('boolean');
-      }
-    }
+  it.each([
+    ['auto', [true, false, false]],
+    ['on', [true, true, true]],
+    ['off', [false, false, false]],
+  ] as const)('resolves %s across easy, medium and hard', (setting, expected) => {
+    const levels = ['easy', 'medium', 'hard'] as const;
+    expect(levels.map(level => resolveBeginnerAssist(setting, level))).toEqual(expected);
   });
 });
 

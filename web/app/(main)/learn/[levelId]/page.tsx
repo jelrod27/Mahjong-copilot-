@@ -34,7 +34,7 @@ export async function generateMetadata({
   }
 
   return pageMetadata({
-    title: `${level.title} — Level ${level.id}`,
+    title: `${level.title} in Hong Kong Mahjong`,
     // The level's own description is written for learners, so it doubles as a
     // meta description rather than needing a parallel string that would drift.
     description: `${level.description}. Level ${level.id} of the Hong Kong Mahjong course — ${level.lessons.length} lessons.`,

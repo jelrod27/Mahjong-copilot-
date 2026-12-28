@@ -88,8 +88,7 @@ export function deriveEvents(
 type Push = (event: Unsequenced<PresentationEvent>) => void;
 
 /**
- * The deal reveals flowers for every seat and draws their replacements inside
- * the one transition, so it is multi-event on every run.
+ * Between deal and turnChange, any flowers are revealed and replaced.
  *
  * One thing is not recoverable here, and it is worth being exact about what it
  * costs. The engine keeps no record of which of a seat's flowers came off the
@@ -147,12 +146,12 @@ function pushTransitionEvents(previous: GameState, next: GameState, push: Push) 
     });
   }
 
-  const win = findClaimedWin(previous, next);
-  if (win) {
-    push({ kind: 'claim', seat: win.seat, claim: 'win', tile: win.tile.id, meldIndex: NO_MELD });
+  const ended = next.phase === GamePhase.FINISHED && previous.phase !== GamePhase.FINISHED;
+  const winnerIndex = ended ? next.players.findIndex(p => p.id === next.winnerId) : -1;
+  if (winnerIndex !== -1 && next.winnerId && !next.isSelfDrawn && next.winningTile) {
+    push({ kind: 'claim', seat: winnerIndex, claim: 'win', tile: next.winningTile.id, meldIndex: NO_MELD });
   }
 
-  const ended = next.phase === GamePhase.FINISHED && previous.phase !== GamePhase.FINISHED;
   if (next.currentPlayerIndex !== previous.currentPlayerIndex && !ended) {
     push({ kind: 'turnChange', to: next.currentPlayerIndex });
   }
@@ -160,7 +159,6 @@ function pushTransitionEvents(previous: GameState, next: GameState, push: Push) 
   pushWallEvents(previous, next, meld, push);
 
   if (ended) {
-    const winnerIndex = next.players.findIndex(p => p.id === next.winnerId);
     push({
       kind: 'handEnd',
       winner: winnerIndex === -1 ? null : winnerIndex,
@@ -261,9 +259,8 @@ interface MeldDelta {
 
 /**
  * The meld a transition created or upgraded, and the tile that completed it.
- * A claimed tile is the one meld tile that was not already in the claimant's
- * hand; a concealed kong is built entirely from hand, so it reports its own
- * first tile.
+ * Report the public discard for exposed claims, the first tile for concealed
+ * kongs and the added fourth tile for upgrades.
  */
 function findMeldDelta(previous: GameState, next: GameState): MeldDelta | null {
   for (let seat = 0; seat < previous.players.length; seat++) {
@@ -312,13 +309,4 @@ function findMeldDelta(previous: GameState, next: GameState): MeldDelta | null {
  */
 function meldClaim(meld: MeldInfo): ClaimKind {
   return meld.type === 'pair' ? 'pung' : meld.type;
-}
-
-/** A win taken off another player's tile — the claim forms no meld. */
-function findClaimedWin(previous: GameState, next: GameState): { seat: SeatId; tile: Tile } | null {
-  if (next.phase !== GamePhase.FINISHED || previous.phase === GamePhase.FINISHED) return null;
-  if (!next.winnerId || next.isSelfDrawn || !next.winningTile) return null;
-  const seat = next.players.findIndex(p => p.id === next.winnerId);
-  if (seat === -1) return null;
-  return { seat, tile: next.winningTile };
 }

@@ -86,7 +86,6 @@ describe('getEasyClaimDecision', () => {
         priority: 1,
       };
 
-      // This must NOT throw a TypeError
       const decision = getEasyClaimDecision(state, 0, [pungClaimWithEmptyTiles]);
       expect(decision.action.type).toBe('PASS');
       expect(decision.reasoning).toBe('Easy AI: passing on claim');
@@ -95,7 +94,6 @@ describe('getEasyClaimDecision', () => {
     it('should NOT crash when pungClaim has undefined tilesFromHand[0]', () => {
       const state = buildGameState([dot(1, 1), dot(2, 1), dot(3, 1)]);
 
-      // Also guard against tilesFromHand being an array with no first element
       const pungClaimNoFirst: AvailableClaim = {
         playerId: 'player_0',
         claimType: 'pung',
@@ -146,8 +144,6 @@ describe('getEasyClaimDecision', () => {
         priority: 1,
       };
 
-      // South wind is not player 0's seat wind (EAST) and not a dragon,
-      // so the AI should always pass
       const decision = getEasyClaimDecision(state, 0, [pungClaim]);
       expect(decision.action.type).toBe('PASS');
     });

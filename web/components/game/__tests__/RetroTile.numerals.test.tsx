@@ -59,6 +59,16 @@ describe('rank numerals', () => {
     expect(container.querySelector('.mahjong-tile-numeral')).toBeNull();
   });
 
+  it('includes the printed rank once in the button name alongside the tile state', () => {
+    const tile = find((t) => t.suit === TileSuit.DOT && t.number === 5);
+    render(
+      <TileDisplayProvider showNumerals>
+        <RetroTile tile={tile} onClick={() => {}} isSelected />
+      </TileDisplayProvider>,
+    );
+    expect(screen.getByRole('button')).toHaveAccessibleName('Mahjong tile: 5 dot. selected.');
+  });
+
   it('keeps the numeral out of the accessibility tree', () => {
     // The tile's name already speaks the rank, so announcing the digit too
     // would read "Five Dot, 5".

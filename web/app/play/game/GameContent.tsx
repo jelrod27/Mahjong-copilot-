@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useBrowserValue } from '@/hooks/useBrowserValue';
@@ -18,16 +18,17 @@ import { GameMode } from '@/models/MatchState';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setActiveMatchRoster } from '@/store/actions/settingsActions';
 import { hasSeenPlayOnboarding } from '@/lib/playOnboarding';
-import BootOverlay from '@/components/game/BootOverlay';
+import BootOverlay, { shouldPlayBoot } from '@/components/game/BootOverlay';
+import GuidedBoard from '@/components/game/GuidedBoard';
+import { track } from '@vercel/analytics';
 import FloorDialog from '@/components/parlour/FloorDialog';
 import musicEngine from '@/lib/musicEngine';
 import { GamePhase } from '@/models/GameState';
 import { getFloor, floorSupportCast, isFloorUnlocked, recordFloorAttempt, recordFloorWin } from '@/lib/parlour';
 import DailyResultDialog from '@/components/daily/DailyResultDialog';
-import { recordDailyResult, DailyState } from '@/lib/dailyHand';
+import { dailyChallenge, sharedOutcome, finishDailyAttempt, DailyResult } from '@/lib/dailyHand';
 import { recordCompletedMatch } from '@/lib/completedMatchStats';
 import { computeFinalRankings } from '@/engine/matchManager';
-import { useEffect, useRef } from 'react';
 import { resolveBeginnerAssist } from '@/lib/beginnerAssist';
 
 const URL_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
@@ -35,14 +36,27 @@ const URL_MODES = ['quick', 'full'] as const;
 
 export default function GameContent() {
   const searchParams = useSearchParams();
-  // Query-only navigation must not carry a previous table's controller into a new save slot.
-  return <GameEntry key={searchParams.toString()} searchParams={searchParams} />;
+  const router = useRouter();
+  const query = searchParams.toString();
+  const [attempt, setAttempt] = useState(0);
+
+  function playFloor(floor: number) {
+    const nextQuery = `floor=${floor}`;
+    // Replaying the same URL needs a fresh controller and pre-match dialog too.
+    if (nextQuery === query) setAttempt(n => n + 1);
+    else router.push(`/play/game?${nextQuery}`);
+  }
+
+  return <GameEntry key={`${attempt}:${query}`} searchParams={searchParams} playFloor={playFloor} />;
 }
 
-type GameEntryProps = { searchParams: ReturnType<typeof useSearchParams> };
+type GameEntryProps = {
+  searchParams: ReturnType<typeof useSearchParams>;
+  playFloor: (floor: number) => void;
+};
 
-function GameEntry({ searchParams }: GameEntryProps) {
-  const rawFloor = searchParams.get('floor');
+function GameEntry(props: GameEntryProps) {
+  const rawFloor = props.searchParams.get('floor');
   const floorDef = rawFloor && /^[1-9]$/.test(rawFloor) ? getFloor(Number(rawFloor)) : undefined;
   const floorUnlocked = useBrowserValue<boolean | null>(
     () => !floorDef || isFloorUnlocked(floorDef.floor),
@@ -63,10 +77,10 @@ function GameEntry({ searchParams }: GameEntryProps) {
       </div>
     );
   }
-  return <GameSession searchParams={searchParams} floorDef={floorDef} />;
+  return <GameSession {...props} floorDef={floorDef} />;
 }
 
-function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: ReturnType<typeof getFloor> }) {
+function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { floorDef: ReturnType<typeof getFloor> }) {
   const router = useRouter();
   const rawDifficulty = searchParams.get('difficulty');
   const difficulty: (typeof URL_DIFFICULTIES)[number] = (URL_DIFFICULTIES as readonly string[]).includes(
@@ -86,10 +100,13 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
     : undefined;
   // Daily Hand: ?daily=1 — one seeded single hand, same for everyone today
   const dailyMode = !floorDef && searchParams.get('daily') === '1';
-  const tablePreset: TablePreset = searchParams.get('table') === 'training' ? 'training' : 'standard';
+  const [challenge] = useState(() => dailyMode ? dailyChallenge(searchParams.get('date')) : null);
+  const friend = challenge?.date === searchParams.get('date') ? sharedOutcome(searchParams.get('friend')) : null;
+  const guided = !dailyMode && !floorDef && searchParams.get('table') === 'guided';
+  const tablePreset: TablePreset = guided ? 'guided' : searchParams.get('table') === 'training' ? 'training' : 'standard';
   const isTrainingTable = tablePreset === 'training';
-  const effectiveDifficulty = isTrainingTable ? 'easy' : difficulty;
-  const effectiveMinFaan = isTrainingTable ? 0 : minFaan;
+  const effectiveDifficulty = guided || isTrainingTable ? 'easy' : difficulty;
+  const effectiveMinFaan = guided || isTrainingTable ? 0 : minFaan;
   const showTutor = useAppSelector((s) => s.settings.showTutor);
   const displayMode = useAppSelector((s) => s.settings.displayMode);
   const liveFaanMeter = useAppSelector((s) => s.settings.liveFaanMeter);
@@ -98,8 +115,11 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
   const npcRosterMode = useAppSelector((s) => s.settings.npcRosterMode);
   const npcRoster = useAppSelector((s) => s.settings.npcRoster);
   const dispatch = useAppDispatch();
-  const [showOnboarding, setShowOnboarding] = useState(() => !floorDef && !hasSeenPlayOnboarding());
+  const [showOnboarding, setShowOnboarding] = useState(() => !guided && !floorDef && !hasSeenPlayOnboarding());
   const [showPreMatch, setShowPreMatch] = useState(() => !!floorDef);
+  const [showBoot, setShowBoot] = useState(() => !guided && !showOnboarding && !showPreMatch && shouldPlayBoot());
+  const dismissBoot = useCallback(() => setShowBoot(false), []);
+  const paused = showBoot || showOnboarding || showPreMatch;
   const [postMatchDialogDismissed, setPostMatchDialogDismissed] = useState(false);
   const floorResultRecordedRef = useRef(false);
 
@@ -121,39 +141,58 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
 
   const controller = useGameController(
     effectiveDifficulty,
-    mode,
-    showTutor,
-    liveFaanMeter,
+    guided ? 'single' : mode,
+    guided || showTutor,
+    !guided && liveFaanMeter,
     effectiveMinFaan,
     tileVoice,
     tablePreset,
-    npcRosterMode,
+    guided ? 'fixed' : npcRosterMode,
     npcRoster,
-    onMatchRosterResolved,
+    guided ? undefined : onMatchRosterResolved,
     floorDef?.floor,
-    dailyMode,
-    displayMode,
+    challenge ?? false,
+    guided ? 'tutor' : displayMode,
     gameSpeed,
-    dailyMode ? undefined : recordCompletedMatch,
+    dailyMode || guided ? undefined : recordCompletedMatch,
+    paused,
   );
 
+  const activity = dailyMode ? 'daily' : floorDef ? 'parlour' : tablePreset;
+  const firstDiscard = useRef<string | null>(null);
+  const handEnded = useRef<string | null>(null);
+  const discard = () => {
+    const accepted = controller.discardSelected();
+    if (accepted && controller.game && firstDiscard.current !== controller.game.id) {
+      firstDiscard.current = controller.game.id;
+      track('first_manual_discard', { mode: activity });
+    }
+    return accepted;
+  };
+  useEffect(() => {
+    if (controller.isGameOver && controller.game && handEnded.current !== controller.game.id) {
+      handEnded.current = controller.game.id;
+      track('hand_ended', { mode: activity });
+    }
+  }, [controller.isGameOver, controller.game, activity]);
+
   // Daily Hand outcome: derive from the single hand and record once.
-  const [dailyState, setDailyState] = useState<DailyState | null>(null);
+  const [dailyState, setDailyState] = useState<ReturnType<typeof finishDailyAttempt> | null>(null);
   const dailyRecordedRef = useRef(false);
   const dailyMatchOver = dailyMode && controller.isMatchOver && !!controller.match;
   useEffect(() => {
-    if (!dailyMatchOver || dailyRecordedRef.current) return;
+    if (!challenge || !dailyMatchOver || dailyRecordedRef.current) return;
     dailyRecordedRef.current = true;
     const hand = controller.match!.handResults[0];
     const humanWon = hand?.winnerId === 'human-player';
     const scoreChange = hand?.scoreChanges?.[0] ?? 0;
-    const next = recordDailyResult({
+    const result: DailyResult = {
       outcome: humanWon ? 'win' : hand?.winnerId ? 'loss' : 'draw',
       fan: humanWon ? (hand?.scoringResult?.totalFan ?? 0) : 0,
       points: humanWon ? (hand?.scoringResult?.totalPoints ?? 0) : 0,
       scoreChange,
-    });
-    setDailyState(next);
+    };
+    setDailyState(finishDailyAttempt(challenge, result));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dailyMatchOver]);
 
@@ -261,11 +300,20 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
     <GameErrorBoundary>
       <TilePaletteProvider>
         <TileDisplayProvider showNumerals={showNumerals}>
-        <PrototypeVariantProvider>
-      <BootOverlay />
+      {showBoot && <BootOverlay onDone={dismissBoot} />}
       <VoiceSubtitle />
+      {controller.storageBlocked && (
+        <p role="status" className="pointer-events-none fixed inset-x-0 top-1 z-40 mx-auto w-fit rounded bg-background px-3 py-1 text-xs">
+          Couldn’t read your save. This new game won’t be saved.
+        </p>
+      )}
       {showOnboarding && (
         <PlayOnboardingDialog onDone={() => setShowOnboarding(false)} />
+      )}
+      {dailyMode && challenge?.replay && !dailyMatchOver && (
+        <p className="pointer-events-none fixed inset-x-0 top-1 z-40 mx-auto w-fit rounded bg-background px-3 py-1 text-xs">
+          Unscored replay · {challenge.date}
+        </p>
       )}
       {isTrainingTable && (
         <div
@@ -277,42 +325,48 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
           </span>
         </div>
       )}
-      <GameBoard
-        gameState={controller.game}
-        match={controller.match}
-        humanPlayerId="human-player"
-        selectedTileId={controller.selectedTileId}
-        suggestedTileId={controller.suggestedTileId}
-        tutorAdvice={controller.tutorAdvice}
-        tenpaiStatus={controller.tenpaiStatus}
-        tileClassifications={controller.tileClassifications}
-        heatOverlays={controller.heatOverlays}
-        faanProjection={controller.faanProjection}
-        onTileSelect={controller.selectTile}
-        onSortHand={controller.sortHand}
-        onDiscard={controller.discardSelected}
-        onKong={controller.declareKong}
-        onWin={controller.declareWin}
-        onClaimBest={controller.claimBest}
-        onSubmitChow={controller.submitChow}
-        onPass={controller.pass}
-        canDeclareKong={controller.canDeclareKong}
-        kongOptions={controller.kongOptions}
-        canDeclareWin={controller.canDeclareWin}
-        winShortfall={controller.winShortfall}
-        hasClaimOptions={controller.claimOptions.length > 0}
-        claimOptions={controller.claimOptions}
-        claimTimer={controller.claimTimer}
-        claimTimeoutMs={controller.claimTimeoutMs}
-        turnTimer={controller.turnTimer}
-        turnTimeoutMs={controller.turnTimeout}
-        npcSeatsOverride={floorSeats}
-      />
+      {guided ? (
+        <GuidedBoard game={controller.game} controller={controller} onDiscard={discard} />
+      ) : (
+        <div inert={paused}>
+          <PrototypeVariantProvider>
+          <GameBoard
+            gameState={controller.game}
+            match={controller.match}
+            humanPlayerId="human-player"
+            selectedTileId={controller.selectedTileId}
+            suggestedTileId={controller.suggestedTileId}
+            tutorAdvice={controller.tutorAdvice}
+            tenpaiStatus={controller.tenpaiStatus}
+            tileClassifications={controller.tileClassifications}
+            heatOverlays={controller.heatOverlays}
+            faanProjection={controller.faanProjection}
+            onTileSelect={controller.selectTile}
+            onSortHand={controller.sortHand}
+            onDiscard={discard}
+            onKong={controller.declareKong}
+            onWin={controller.declareWin}
+            onClaimBest={controller.claimBest}
+            onSubmitChow={controller.submitChow}
+            onPass={controller.pass}
+            canDeclareKong={controller.canDeclareKong}
+            kongOptions={controller.kongOptions}
+            canDeclareWin={controller.canDeclareWin}
+            winShortfall={controller.winShortfall}
+            claimOptions={controller.claimOptions}
+            claimTimer={controller.claimTimer}
+            claimTimeoutMs={controller.claimTimeoutMs}
+            turnTimer={controller.turnTimer}
+            turnTimeoutMs={controller.turnTimeout}
+            npcSeatsOverride={floorSeats}
+          />
+          </PrototypeVariantProvider>
+        </div>
+      )}
 
       {/* Daily Hand result — replaces the match-over flow */}
-      {dailyMatchOver && dailyState && <DailyResultDialog state={dailyState} />}
+      {dailyMatchOver && dailyState && <DailyResultDialog state={dailyState} replay={dailyState.replay} friend={friend} />}
 
-      {/* Parlour: rival greets you before the first tile */}
       {floorDef && showPreMatch && !controller.isMatchOver && (
         <FloorDialog
           npcId={floorDef.rival}
@@ -342,14 +396,10 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
               : 'Challenge again'
           }
           onAction={() => {
-            // Full navigation on purpose: same-route pushes would keep the
-            // finished match's controller state alive.
             if (floorHumanWon && floorDef.floor >= 9) {
               router.push('/parlour');
             } else {
-              const next = floorHumanWon ? floorDef.floor + 1 : floorDef.floor;
-              // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full reload to reset finished controller state
-              window.location.href = `/play/game?floor=${next}`;
+              playFloor(floorHumanWon ? floorDef.floor + 1 : floorDef.floor);
             }
           }}
           secondaryLabel={floorHumanWon ? 'See the table' : 'Back to the Parlour'}
@@ -363,26 +413,21 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
         />
       )}
 
-      {/* Between hands — show hand result */}
-      {controller.match?.phase === 'betweenHands' && controller.isGameOver && (
+      {controller.match && controller.isGameOver && ((guided && controller.isMatchOver) || controller.match.phase === 'betweenHands') && (
         <HandResultScreen
           gameState={controller.game}
           match={controller.match}
           scoringResult={controller.scoringResult}
-          onContinue={controller.continueToNextHand}
+          onContinue={guided ? () => controller.startNewGame('easy', 'single') : controller.continueToNextHand}
         />
       )}
 
-      {/* Match over — show final standings */}
-      {controller.isMatchOver && controller.match && !dailyMode && (!floorDef || postMatchDialogDismissed) && (
+      {controller.isMatchOver && controller.match && !dailyMode && !guided && (!floorDef || postMatchDialogDismissed) && (
         <MatchOverScreen
           match={controller.match}
           onPlayAgain={() => {
             if (floorDef) {
-              // Full navigation so the floor remount records attempts and
-              // shows pre-match dialogue again
-              // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full reload to reset finished floor state
-              window.location.href = `/play/game?floor=${floorDef.floor}`;
+              playFloor(floorDef.floor);
             } else {
               controller.startNewGame(effectiveDifficulty, mode);
             }
@@ -390,7 +435,6 @@ function GameSession({ searchParams, floorDef }: GameEntryProps & { floorDef: Re
           onBackToMenu={() => router.push(floorDef ? '/parlour' : '/play')}
         />
       )}
-        </PrototypeVariantProvider>
         </TileDisplayProvider>
       </TilePaletteProvider>
     </GameErrorBoundary>

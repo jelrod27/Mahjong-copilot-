@@ -1,13 +1,8 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
+import { expectGameBoardReady } from './helpers/gameBoard';
 
 /** iPhone SE viewport */
 const MOBILE_VIEWPORT = { width: 375, height: 667 };
-
-/** Wait for game board to be mounted and turn indicator visible. */
-async function expectGameBoardReady(page: Page) {
-  await expect(page.getByTestId('game-board-root')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId('game-phase-banner')).toBeVisible({ timeout: 60_000 });
-}
 
 test.describe('Mobile viewport tests', () => {
   test.beforeEach(async ({ page }) => {
@@ -52,16 +47,13 @@ test.describe('Mobile viewport tests', () => {
     await page.goto('/play/game?difficulty=easy');
     await expectGameBoardReady(page);
 
-    // Wait for human turn with discard button
     const discardBtn = page.getByTestId('discard-tile-button');
     await discardBtn.waitFor({ state: 'visible', timeout: 60_000 });
 
-    // Tiles in hand should be visible
     const tiles = page.locator('[data-testid="human-hand-tile"]');
     const count = await tiles.count();
     expect(count).toBeGreaterThan(0);
 
-    // Tap a tile — it should become selected
     await tiles.first().click();
     await expect(discardBtn).toBeEnabled();
   });
@@ -70,14 +62,12 @@ test.describe('Mobile viewport tests', () => {
     await page.goto('/reference');
     await expect(page.getByRole('heading', { name: 'Quick Reference' })).toBeVisible();
 
-    // All 4 tabs should be visible and tappable
     for (const tab of ['Tiles', 'Scoring', 'Hands', 'Glossary']) {
       const tabBtn = page.getByRole('tab', { name: tab });
       await expect(tabBtn).toBeVisible();
       await tabBtn.click();
     }
 
-    // After clicking Glossary (last tab), its content should appear
     await expect(page.getByText(/\d+ terms/)).toBeVisible();
   });
 
@@ -85,7 +75,6 @@ test.describe('Mobile viewport tests', () => {
     await page.goto('/progress');
     await expect(page.getByRole('heading', { name: 'YOUR PROGRESS' })).toBeVisible();
 
-    // Check that the page body does not exceed viewport width (no horizontal scroll)
     const bodyWidth = await page.evaluate(() => document.body.scrollWidth);
     expect(bodyWidth).toBeLessThanOrEqual(MOBILE_VIEWPORT.width + 1);
   });

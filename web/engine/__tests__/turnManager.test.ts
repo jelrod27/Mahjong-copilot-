@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { initializeGame, applyAction, getLegalClaims, buildWinScoringContext, GameOptions } from '../turnManager';
 import { GamePhase, GameState, Player } from '@/models/GameState';
-import { TileType, WindTile } from '@/models/Tile';
+import { Tile, TileType, WindTile } from '@/models/Tile';
 import { dot, bam, char, windTile, makePlayer, flowerTile } from './testHelpers';
 
 const defaultOptions: GameOptions = {
@@ -15,6 +15,20 @@ const defaultOptions: GameOptions = {
 };
 
 describe('initializeGame', () => {
+  it('keys hands and discard piles by the supplied seat identities', () => {
+    const seatIds = ['alice', 'bob', 'carol', 'dan'] as const;
+    const state = initializeGame({ ...defaultOptions, seatIds });
+    expect(state.players.map(p => p.id)).toEqual(seatIds);
+    expect(state.playerDiscards).toEqual({ alice: [], bob: [], carol: [], dan: [] });
+  });
+
+  it('keeps the original solo identities when seat IDs are omitted', () => {
+    const state = initializeGame(defaultOptions);
+    const ids = ['human-1', 'ai_1', 'ai_2', 'ai_3'];
+    expect(state.players.map(p => p.id)).toEqual(ids);
+    expect(Object.keys(state.playerDiscards)).toEqual(ids);
+  });
+
   it('creates a game in PLAYING phase', () => {
     const state = initializeGame(defaultOptions);
     expect(state.phase).toBe(GamePhase.PLAYING);
@@ -67,7 +81,7 @@ describe('applyAction - DRAW', () => {
 
     const newState = applyAction(state, 'human-1', { type: 'DRAW' });
     expect(newState).not.toBeNull();
-    // Hand size may vary due to bonus tile handling, but turnPhase should be discard
+    expect(newState!.players[0].hand).toHaveLength(handSizeBefore + 1);
     expect(newState!.turnPhase).toBe('discard');
     // Wall should shrink by at least 1
     expect(newState!.wall.length).toBeLessThan(wallSizeBefore);
@@ -200,9 +214,7 @@ describe('claim phase - currentPlayerIndex tracking', () => {
     const afterDiscard = applyAction(discardState, 'human-1', { type: 'DISCARD', tile: dot(5, 1) });
     expect(afterDiscard).not.toBeNull();
     expect(afterDiscard!.turnPhase).toBe('claim');
-    // Critical: currentPlayerIndex must NOT be 0 (the discarder) — that causes deadlock
-    expect(afterDiscard!.currentPlayerIndex).not.toBe(0);
-    // Should be AI 1 (index 1) — first player in turn order who can claim
+    // Rotation points to the next draw, even while the claim window is open.
     expect(afterDiscard!.currentPlayerIndex).toBe(1);
   });
 });
@@ -757,13 +769,9 @@ describe('robbing the kong', () => {
 });
 
 describe('handleFlowerDraw - iterative loop (no recursion)', () => {
-  it('handles drawing a single bonus tile and replacing it from dead wall', () => {
-    // DRAW takes from wall[0] which is a bonus tile; replacement comes from deadWall[0]
-    const bonusTile = flowerTile('Plum', 1);
-    const replacementTile = dot(1, 100);
-
-    const state: GameState = {
-      id: 'test-flower-draw',
+  function flowerDrawState(id: string, wall: Tile[], deadWall: Tile[]): GameState {
+    return {
+      id,
       variant: 'Hong Kong Mahjong',
       phase: GamePhase.PLAYING,
       turnPhase: 'draw',
@@ -782,10 +790,8 @@ describe('handleFlowerDraw - iterative loop (no recursion)', () => {
           hand: [bam(4,2), bam(5,2), bam(6,2), bam(7,2), bam(8,2), bam(9,2),
                  char(1,2), char(2,2), char(3,2), char(4,2), char(5,2), char(6,2), char(7,2)] }),
       ],
-      // Wall: bonus tile on top (drawn by DRAW), then normal tiles
-      wall: [bonusTile, ...Array.from({ length: 48 }, (_, i) => bam(1, 200 + i))],
-      // Dead wall: normal replacement on top (used by handleFlowerDraw)
-      deadWall: [replacementTile, ...Array.from({ length: 13 }, (_, i) => char(1, 200 + i))],
+      wall,
+      deadWall,
       discardPile: [],
       playerDiscards: { 'human-1': [], 'ai_1': [], 'ai_2': [], 'ai_3': [] },
       lastDiscardedTile: undefined,
@@ -800,6 +806,18 @@ describe('handleFlowerDraw - iterative loop (no recursion)', () => {
       turnHistory: [],
       turnTimeLimit: 20,
     };
+  }
+
+  it('handles drawing a single bonus tile and replacing it from dead wall', () => {
+    // DRAW takes from wall[0] which is a bonus tile; replacement comes from deadWall[0]
+    const bonusTile = flowerTile('Plum', 1);
+    const replacementTile = dot(1, 100);
+
+    const state = flowerDrawState(
+      'test-flower-draw',
+      [bonusTile, ...Array.from({ length: 48 }, (_, i) => bam(1, 200 + i))],
+      [replacementTile, ...Array.from({ length: 13 }, (_, i) => char(1, 200 + i))],
+    );
 
     const afterDraw = applyAction(state, 'human-1', { type: 'DRAW' });
     expect(afterDraw).not.toBeNull();
@@ -818,45 +836,11 @@ describe('handleFlowerDraw - iterative loop (no recursion)', () => {
     const bonus3 = flowerTile('Chrysanthemum', 3);
     const normalReplacement = dot(1, 100);
 
-    const state: GameState = {
-      id: 'test-chained-flowers',
-      variant: 'Hong Kong Mahjong',
-      phase: GamePhase.PLAYING,
-      turnPhase: 'draw',
-      currentPlayerIndex: 0,
-      players: [
-        makePlayer({ id: 'human-1', name: 'Human', isAI: false, seatWind: WindTile.EAST,
-          hand: [dot(2,1), dot(3,1), dot(4,1), dot(5,1), dot(6,1), dot(7,1),
-                 dot(8,1), dot(9,1), bam(1,1), bam(2,1), bam(3,1), bam(4,1)] }),
-        makePlayer({ id: 'ai_1', name: 'AI 1', isAI: true, seatWind: WindTile.SOUTH,
-          hand: [bam(5,1), bam(6,1), bam(7,1), bam(8,1), bam(9,1), char(1,1),
-                 char(2,1), char(3,1), char(4,1), char(5,1), char(6,1), char(7,1), char(8,1)] }),
-        makePlayer({ id: 'ai_2', name: 'AI 2', isAI: true, seatWind: WindTile.WEST,
-          hand: [char(9,1), dot(1,2), dot(2,2), dot(3,2), dot(4,2), dot(5,2),
-                 dot(6,2), dot(7,2), dot(8,2), dot(9,2), bam(1,2), bam(2,2), bam(3,2)] }),
-        makePlayer({ id: 'ai_3', name: 'AI 3', isAI: true, seatWind: WindTile.NORTH,
-          hand: [bam(4,2), bam(5,2), bam(6,2), bam(7,2), bam(8,2), bam(9,2),
-                 char(1,2), char(2,2), char(3,2), char(4,2), char(5,2), char(6,2), char(7,2)] }),
-      ],
-      // Wall: first tile is bonus (drawn by handleDraw)
-      wall: [bonus1, ...Array.from({ length: 47 }, (_, i) => bam(1, 200 + i))],
-      // Dead wall: 3 bonus tiles on top, then normal replacement
-      // handleFlowerDraw draws from dead wall first; 2 bonus, then normal
-      deadWall: [bonus2, bonus3, normalReplacement, ...Array.from({ length: 11 }, (_, i) => char(1, 200 + i))],
-      discardPile: [],
-      playerDiscards: { 'human-1': [], 'ai_1': [], 'ai_2': [], 'ai_3': [] },
-      lastDiscardedTile: undefined,
-      lastDiscardedBy: undefined,
-      lastAction: undefined,
-      pendingClaims: [],
-      claimablePlayers: [],
-      passedPlayers: [],
-      prevailingWind: WindTile.EAST,
-      finalScores: {},
-      createdAt: new Date(),
-      turnHistory: [],
-      turnTimeLimit: 20,
-    };
+    const state = flowerDrawState(
+      'test-chained-flowers',
+      [bonus1, ...Array.from({ length: 47 }, (_, i) => bam(1, 200 + i))],
+      [bonus2, bonus3, normalReplacement, ...Array.from({ length: 11 }, (_, i) => char(1, 200 + i))],
+    );
 
     const afterDraw = applyAction(state, 'human-1', { type: 'DRAW' });
     expect(afterDraw).not.toBeNull();
@@ -876,44 +860,11 @@ describe('handleFlowerDraw - iterative loop (no recursion)', () => {
     const bonusTile = flowerTile('Plum', 1);
     const replacementTile = dot(1, 100);
 
-    const state: GameState = {
-      id: 'test-flower-wall-replacement',
-      variant: 'Hong Kong Mahjong',
-      phase: GamePhase.PLAYING,
-      turnPhase: 'draw',
-      currentPlayerIndex: 0,
-      players: [
-        makePlayer({ id: 'human-1', name: 'Human', isAI: false, seatWind: WindTile.EAST,
-          hand: [dot(2,1), dot(3,1), dot(4,1), dot(5,1), dot(6,1), dot(7,1),
-                 dot(8,1), dot(9,1), bam(1,1), bam(2,1), bam(3,1), bam(4,1)] }),
-        makePlayer({ id: 'ai_1', name: 'AI 1', isAI: true, seatWind: WindTile.SOUTH,
-          hand: [bam(5,1), bam(6,1), bam(7,1), bam(8,1), bam(9,1), char(1,1),
-                 char(2,1), char(3,1), char(4,1), char(5,1), char(6,1), char(7,1), char(8,1)] }),
-        makePlayer({ id: 'ai_2', name: 'AI 2', isAI: true, seatWind: WindTile.WEST,
-          hand: [char(9,1), dot(1,2), dot(2,2), dot(3,2), dot(4,2), dot(5,2),
-                 dot(6,2), dot(7,2), dot(8,2), dot(9,2), bam(1,2), bam(2,2), bam(3,2)] }),
-        makePlayer({ id: 'ai_3', name: 'AI 3', isAI: true, seatWind: WindTile.NORTH,
-          hand: [bam(4,2), bam(5,2), bam(6,2), bam(7,2), bam(8,2), bam(9,2),
-                 char(1,2), char(2,2), char(3,2), char(4,2), char(5,2), char(6,2), char(7,2)] }),
-      ],
-      // Wall: bonus on top (drawn), then replacement
-      wall: [bonusTile, replacementTile, ...Array.from({ length: 47 }, (_, i) => bam(1, 200 + i))],
-      // Empty dead wall forces handleFlowerDraw to draw from wall
-      deadWall: [],
-      discardPile: [],
-      playerDiscards: { 'human-1': [], 'ai_1': [], 'ai_2': [], 'ai_3': [] },
-      lastDiscardedTile: undefined,
-      lastDiscardedBy: undefined,
-      lastAction: undefined,
-      pendingClaims: [],
-      claimablePlayers: [],
-      passedPlayers: [],
-      prevailingWind: WindTile.EAST,
-      finalScores: {},
-      createdAt: new Date(),
-      turnHistory: [],
-      turnTimeLimit: 20,
-    };
+    const state = flowerDrawState(
+      'test-flower-wall-replacement',
+      [bonusTile, replacementTile, ...Array.from({ length: 47 }, (_, i) => bam(1, 200 + i))],
+      [],
+    );
 
     const afterDraw = applyAction(state, 'human-1', { type: 'DRAW' });
     expect(afterDraw).not.toBeNull();
@@ -1198,6 +1149,26 @@ describe('Earthly Hand survives claim resolution', () => {
     turnHistory: [],
     turnTimeLimit: 20,
   };
+
+  it('opens a win claim on the dealer’s first discard for a hand otherwise below 3 faan', () => {
+    const state = initializeGame({ ...defaultOptions, seed: 'test-earthly', minFaan: 3 });
+    const north = windTile(WindTile.NORTH, 1);
+    state.players[1].hand = [
+      dot(1), dot(2), dot(3), dot(4), dot(5), dot(6),
+      bam(1, 2), bam(2), bam(3), char(7, 2), char(8, 3), char(9), windTile(WindTile.NORTH, 2),
+    ];
+    state.players[1].flowers = [flowerTile('Plum', 1)];
+
+    const drawn = applyAction(state, 'human-1', { type: 'DRAW' })!;
+    const discarded = applyAction(drawn, 'human-1', { type: 'DISCARD', tile: north })!;
+    expect(discarded.claimablePlayers).toEqual(['ai_1']);
+
+    const finished = applyAction(discarded, 'ai_1', {
+      type: 'CLAIM', claimType: 'win', tilesFromHand: [],
+    })!;
+    expect(finished.winnerId).toBe('ai_1');
+    expect(buildWinScoringContext(finished)?.isEarthly).toBe(true);
+  });
 
   it('still scores as Earthly after the claimed tile leaves the pool', () => {
     const finished = applyAction(claimState, 'ai_2', {

@@ -86,7 +86,7 @@ describe('TileFlightLayer bounded DOM measurements', () => {
 
     render(<TileFlightLayer gameState={makeGameState(handTile, lastDiscard)} humanPlayerId="human" />);
 
-    expect(handRectSpy).toHaveBeenCalled();
+    expect(handRectSpy).toHaveBeenCalledTimes(1);
     expect(lastRectSpy).toHaveBeenCalled();
     expect(oldRectSpy).not.toHaveBeenCalled();
   });

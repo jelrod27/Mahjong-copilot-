@@ -5,17 +5,13 @@ import { ChevronDown, ChevronUp, Lock, Target } from 'lucide-react';
 import { FaanProjection } from '@/engine/faanProjection';
 
 interface FaanMeterProps {
-  projection: FaanProjection | null;
+  projection: FaanProjection;
   /** Minimum faan to legally win (HK default 3) */
   minFaan?: number;
-  /** Compact single-line mode (mobile) */
-  compact?: boolean;
 }
 
-export default function FaanMeter({ projection, minFaan = 3, compact = false }: FaanMeterProps) {
+export default function FaanMeter({ projection, minFaan = 3 }: FaanMeterProps) {
   const [expanded, setExpanded] = useState(false);
-
-  if (!projection) return null;
 
   const { lockedIn, inProgress, projectedMin, projectedMax, shanten, waits, bestCase } = projection;
   const isTenpai = shanten <= 0;
@@ -35,19 +31,18 @@ export default function FaanMeter({ projection, minFaan = 3, compact = false }: 
       ? 'text-info'
       : 'text-accent';
 
-  // Compact header — always visible
   const header = (
     <button
       type="button"
       onClick={() => setExpanded(v => !v)}
       className="w-full flex items-center justify-between gap-2 px-2 py-1 hover:bg-background/40 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-info/50 rounded-sm"
       aria-expanded={expanded}
-      aria-label={expanded ? 'Collapse faan meter' : 'Expand faan meter'}
     >
+      <span className="sr-only">{expanded ? 'Collapse' : 'Expand'}</span>{' '}
       <span className="flex items-center gap-1 font-display text-[8px] md:text-[10px] text-highlight tracking-widest uppercase">
         <Target size={12} className="text-highlight" aria-hidden />
         Faan
-      </span>
+      </span>{' '}
       <span className="flex items-center gap-2 font-sans text-xs">
         <span className="text-muted-foreground">{projectedMin}</span>
         <span className="text-muted-foreground">→</span>
@@ -60,17 +55,12 @@ export default function FaanMeter({ projection, minFaan = 3, compact = false }: 
     </button>
   );
 
-  if (compact && !expanded) {
-    return <div className="game-hud-surface" data-testid="faan-meter">{header}</div>;
-  }
-
   return (
     <div className="game-hud-surface" data-testid="faan-meter">
       {header}
 
       {expanded && (
         <div className="px-2 pb-2 space-y-2 border-t border-border/20 pt-2">
-          {/* Locked-in section */}
           {lockedIn.length > 0 && (
             <section>
               <header className="flex items-center gap-1 mb-1">
@@ -95,7 +85,6 @@ export default function FaanMeter({ projection, minFaan = 3, compact = false }: 
             </section>
           )}
 
-          {/* In-progress section */}
           {inProgress.length > 0 && (
             <section>
               <header className="flex items-center gap-1 mb-1">
@@ -135,7 +124,6 @@ export default function FaanMeter({ projection, minFaan = 3, compact = false }: 
             </section>
           )}
 
-          {/* Wait tiles when tenpai */}
           {isTenpai && waits.length > 0 && (
             <section className="pt-1 border-t border-border/20">
               <header className="flex items-center gap-1 mb-0.5">
@@ -155,15 +143,7 @@ export default function FaanMeter({ projection, minFaan = 3, compact = false }: 
             <span className="text-muted-foreground font-sans">
               {minFaan <= 0 ? 'Any scoring hand wins' : `Need ${minFaan}+ faan to win`}
             </span>
-            <span
-              className={`font-display ${
-                meetsMin
-                  ? 'text-success'
-                  : (!isTenpai && projectedMeetsMin)
-                    ? 'text-info'
-                    : 'text-accent'
-              }`}
-            >
+            <span className={`font-display ${maxColor}`}>
               {isTenpai
                 ? (meetsMin ? '✓ LEGAL' : '✗ SHORT')
                 : (projectedMeetsMin ? 'PROJECTED' : '✗ SHORT')}

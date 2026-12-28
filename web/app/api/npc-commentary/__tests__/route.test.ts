@@ -14,6 +14,14 @@ vi.mock('@/lib/gemini', () => ({
 import { POST } from '../route';
 import { resetRateLimits } from '@/lib/apiRateLimit';
 
+function meiWinRequest() {
+  return new Request('http://localhost/api/npc-commentary', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ npcId: 'mei', kind: 'winMatch', floorNumber: 1 }),
+  });
+}
+
 describe('POST /api/npc-commentary', () => {
   beforeEach(() => {
     mocks.isGeminiConfigured.mockReset();
@@ -41,12 +49,7 @@ describe('POST /api/npc-commentary', () => {
     mocks.isGeminiConfigured.mockReturnValue(true);
     mocks.generateGeminiJson.mockResolvedValue({ line: 123, gamLine: null });
 
-    const req = new Request('http://localhost/api/npc-commentary', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ npcId: 'mei', kind: 'winMatch', floorNumber: 1 }),
-    });
-    const res = await POST(req);
+    const res = await POST(meiWinRequest());
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.source).toBe('static');
@@ -56,12 +59,7 @@ describe('POST /api/npc-commentary', () => {
   it('returns static dialogue when Gemini is not configured', async () => {
     mocks.isGeminiConfigured.mockReturnValue(false);
 
-    const req = new Request('http://localhost/api/npc-commentary', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ npcId: 'mei', kind: 'winMatch', floorNumber: 1 }),
-    });
-    const res = await POST(req);
+    const res = await POST(meiWinRequest());
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.source).toBe('static');

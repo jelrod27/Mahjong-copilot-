@@ -280,12 +280,8 @@ const CLAIM_RESOLUTION: Record<'claim' | 'chow', string> = {
 /**
  * Selects a tile and discards it, using only Tab / Shift+Tab / Enter.
  *
- * The retry is not padding. `useGameController` debounces human actions on a
- * 200ms `Date.now()` window, and the *machine-driven* auto-draw that hands the
- * player their 14th tile goes through that same guard — so a discard confirmed
- * within 200ms of the tile arriving is rejected, and the board answers with a
- * shake and an "invalid" cue. A real player presses again; so does this. The
- * discard must still land, or the helper fails loudly.
+ * Human actions are debounced for 200ms. Retry keyboard confirmation
+ * if the first attempt was ignored, then verify the discard landed.
  */
 async function discardOneTileByKeyboard(page: Page, log: PlayLog): Promise<void> {
   const handBefore = await page.locator('[data-testid="human-hand-tile"]').count();

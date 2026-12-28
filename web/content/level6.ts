@@ -1,7 +1,7 @@
 // Level 6: Strategy & Gameplay
 // Learn tactical thinking and decision-making
 
-import {Lesson, QuizQuestion, Level} from './level1';
+import type { Level } from './level1';
 
 export const Level6: Level = {
   id: 6,
@@ -10,24 +10,23 @@ export const Level6: Level = {
   recommendedAction: "Strategy, defense, and reading the table — your final lap.",
   unlockRequirement: "Complete Level 5",
   lessons: [
-    // LESSON 1: Opening Strategy
     {
       id: "6-1",
-      title: "The Opening Hand",
-      subtitle: "What to keep, what to discard",
+      title: "How to Read Your Opening Hand",
+      subtitle: "Learn when to keep pairs or connected tiles and what to discard",
       content: [
         "Your first 13 tiles determine your strategy.",
         "",
         "TILE PRIORITY (General Rules):",
         "",
         "🟢 KEEP:",
-        "• Honor tiles (easy Pungs, worth points)",
-        "• Terminal tiles (1s and 9s — versatile)",
+        "• Pairs of dragons or scoring winds that could become valuable pungs",
+        "• Terminal tiles (1s and 9s) that already connect to neighbors",
         "• Connected sequences (4-5-6, 6-7-8)",
         "• Pairs (potential sets or your final pair)",
         "",
         "🔴 DISCARD:",
-        "• Isolated middle tiles (lone 4, 5, 6 with no neighbors)",
+        "• Isolated terminals or honors that do not fit your plan",
         "• Extra copies beyond what you need",
         "• Tiles that don't connect to anything",
         "",
@@ -42,36 +41,34 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-1-1",
-          type: "multiple-choice",
           question: "You have a lone 6-Bamboo with no other Bamboo tiles. What should you do?",
           options: ["Keep it — it's a lucky number", "Discard it — it's isolated", "Wait for 5 and 7", "Keep it for the pair"],
           correctAnswer: "Discard it — it's isolated",
-          explanation: "Isolated middle tiles (4,5,6,7) are worst early. You need BOTH 5 and 7 to make a Chow with 6. That's two specific tiles."
+          explanation: "A lone 6 still needs two tiles to make a chow. For example, you could use 4 and 5, 5 and 7, or 7 and 8. Prefer tiles that already connect."
         }
       ]
     },
 
-    // LESSON 2: Tile Efficiency
     {
       id: "6-2",
       title: "Tile Efficiency",
-      subtitle: "Which tiles help you win fastest",
+      subtitle: "Compare how many draws can improve a pair, a run or an isolated tile",
       content: [
         "Tile efficiency = how many tiles can complete your hand.",
         "",
         "EFFICIENT SHAPES (keep these):",
         "",
         "1. Pairs",
-        "• Need 2 more for Pung",
-        "• 2 tiles available × 3 suits/deck = many chances",
+        "• Add one more matching tile to make a pung",
+        "• At most two matching copies remain. Check discards and exposed sets.",
         "",
-        "2. Sequences (Chows)",
+        "2. Two-sided waits",
         "• 4-5 can become 3-4-5 OR 4-5-6",
         "• Two possible completions",
         "",
-        "3. Double-sided waits",
-        "• 4-5-6-7 can complete with 3 OR 8",
-        "• Maximum flexibility",
+        "3. Closed waits",
+        "• A 4 and 6 of the same suit need a 5 to make a chow",
+        "• At most four copies of that 5 remain",
         "",
         "INEFFICIENT SHAPES (avoid):",
         "",
@@ -87,8 +84,7 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-2-1",
-          type: "multiple-choice",
-          question: "Which is more efficient: 4-5 or 1-1?",
+          question: "Which shape has more ways to complete a set if no other copies are visible?",
           options: ["4-5 (two ways to complete)", "1-1 (one way, but easier)", "They're equal", "Depends on the suit"],
           correctAnswer: "4-5 (two ways to complete)",
           explanation: "4-5 can become 3-4-5 OR 4-5-6. 1-1 needs exactly one more 1. Two options beats one!"
@@ -96,11 +92,10 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 3: Reading the Board
     {
       id: "6-3",
       title: "Reading the Board",
-      subtitle: "What discards tell you",
+      subtitle: "Read discard patterns for clues about which suits opponents may be keeping",
       content: [
         "Every discard is information. Learn to read it.",
         "",
@@ -132,7 +127,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-3-1",
-          type: "multiple-choice",
           question: "An opponent discards three honor tiles early. What does this suggest?",
           options: ["They're building All Honors", "They're NOT building All Honors", "They have bad luck", "They don't know the rules"],
           correctAnswer: "They're NOT building All Honors",
@@ -141,13 +135,12 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 4: Defensive Play
     {
       id: "6-4",
       title: "Defensive Play",
-      subtitle: "Don't deal into their win",
+      subtitle: "How to weigh the risk of dealing into another player’s hand",
       content: [
-        "Sometimes you can't win. Don't lose instead.",
+        "Consider defense when you see several exposed sets.",
         "",
         "DEALING IN = THE WORST SEAT AT THE TABLE",
         "• You pay double the base — the other two each pay single",
@@ -164,23 +157,22 @@ export const Level6: Level = {
         "• Break up your hand if needed",
         "• Living to fight another round > winning this one",
         "",
-        "2. Safe tiles to discard:",
-        "• Honors already discarded (dead tiles)",
-        "• Terminals that have all been played",
-        "• Tiles from suits they've abandoned",
-        "• Your own discards (they didn't want them before)",
+        "2. How to compare risk:",
+        "• Count visible copies of honor tiles before discarding one.",
+        "• Terminals fit fewer chows than middle tiles.",
+        "• Consider which suits other players appear to be collecting.",
+        "• A previous discard is no guarantee of safety. Players can change their waits.",
         "",
         "3. Dangerous tiles:",
         "• Honors they haven't discarded",
         "• Tiles in suits they're collecting",
         "• 5s, 6s, 7s (middle tiles everyone wants)",
         "",
-        "When in doubt: discard what they discarded."
+        "Use the current board to choose a lower-risk discard."
       ],
       quiz: [
         {
           id: "q6-4-1",
-          type: "multiple-choice",
           question: "An opponent has 3 exposed melds and you have a potentially dangerous tile. What do you do?",
           options: ["Discard it — maybe they don't need it", "Keep it and hope for better", "Break your hand to discard a safer tile", "Expose your own meld to race them"],
           correctAnswer: "Break your hand to discard a safer tile",
@@ -189,13 +181,12 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 5: When to Push, When to Fold
     {
       id: "6-5",
       title: "Push or Fold?",
-      subtitle: "Risk management in mahjong",
+      subtitle: "How to decide whether to push for a win or switch to defense",
       content: [
-        "Every turn: Are you pushing for win, or folding to survive?",
+        "Compare your distance from a win with the risk of each discard.",
         "",
         "🟢 PUSH (go for win) when:",
         "• You're one tile from winning (tenpai)",
@@ -221,7 +212,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-5-1",
-          type: "multiple-choice",
           question: "You have a bad hand and an opponent has 3 exposed melds. What's the right play?",
           options: ["Push anyway — luck favors the bold", "Fold — break your hand and play safe", "Expose your own meld to scare them", "Discard the most dangerous tile"],
           correctAnswer: "Fold — break your hand and play safe",
@@ -230,11 +220,10 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 6: The End Game
     {
       id: "6-6",
-      title: "The End Game",
-      subtitle: "Final wall, final decisions",
+      title: "Choosing Discards Near the End of a Hand",
+      subtitle: "How to balance defensive play and winning chances when the wall runs low",
       content: [
         "When the wall runs low, everything changes.",
         "",
@@ -262,14 +251,13 @@ export const Level6: Level = {
         "END GAME DISCARDS:",
         "• Assume everyone is close to winning",
         "• Every discard is dangerous",
-        "• When in doubt: discard what was already discarded",
+        "• Check visible copies before repeating a previous discard",
         "",
         "Time pressure changes everything."
       ],
       quiz: [
         {
           id: "q6-6-1",
-          type: "multiple-choice",
           question: "Only 6 tiles left in the wall. You have a ready hand. Someone discards your winning tile. What do you do?",
           options: ["Don't claim it — wait for draw bonus", "Claim it and win immediately", "Pass and hope for self-draw", "Depends on hand value"],
           correctAnswer: "Claim it and win immediately",
@@ -278,11 +266,10 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 7: Common Beginner Mistakes
     {
       id: "6-7",
-      title: "Beginner Traps",
-      subtitle: "Don't fall for these",
+      title: "Common Mahjong Mistakes for Beginners",
+      subtitle: "Which tiles to keep and when to wait",
       content: [
         "Learn from others' mistakes.",
         "",
@@ -316,7 +303,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-7-1",
-          type: "multiple-choice",
           question: "You have 4 sets built but no pair. What's your status?",
           options: ["Ready to win", "One tile from winning", "Cannot win yet", "Have a limit hand"],
           correctAnswer: "Cannot win yet",
@@ -325,13 +311,12 @@ export const Level6: Level = {
       ]
     },
 
-    // LESSON 8: Putting It All Together
     {
       id: "6-8",
-      title: "You Are Ready!",
-      subtitle: "Time to play",
+      title: "Mahjong Strategy Quiz",
+      subtitle: "Practice balancing speed, defense and risk",
       content: [
-        "🎉 You've completed the Mahjong Learning App!",
+        "In Level 7 you can follow a complete hand, from the opening deal to the win.",
         "",
         "You now know:",
         "• All 144 tiles (Level 1)",
@@ -369,7 +354,6 @@ export const Level6: Level = {
       quiz: [
         {
           id: "q6-8-1",
-          type: "multiple-choice",
           question: "What's the most important skill in mahjong?",
           options: ["Memorizing all limit hands", "Tile efficiency and defensive awareness", "Winning every hand", "Never dealing in"],
           correctAnswer: "Tile efficiency and defensive awareness",
@@ -379,5 +363,3 @@ export const Level6: Level = {
     }
   ]
 };
-
-export default Level6;

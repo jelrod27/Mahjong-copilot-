@@ -1,6 +1,13 @@
 # Implementation Plans
 
-Four rounds are recorded here.
+## Harbour Arcade
+
+| Plan | Title | Status |
+|------|-------|--------|
+| 038 | [First discard to a shared room](038-harbour-arcade.md) | **DONE** |
+| 039 | [Search after the Harbour Arcade relaunch](039-search-relaunch.md) | **DONE** |
+| 040 | [Six high-impact regressions](040-high-impact-regressions.md) | **DONE** |
+| 041 | [Low-risk cleanup](041-low-risk-cleanup.md) | **DONE** |
 
 ## Solo polish — 2026-11-14
 

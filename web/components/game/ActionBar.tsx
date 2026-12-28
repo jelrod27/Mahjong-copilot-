@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Tile } from '@/models/Tile';
 import { TurnPhase } from '@/models/GameState';
 import { AvailableClaim } from '@/engine/types';
@@ -19,10 +19,10 @@ interface ActionBarProps {
   canDeclareWin: boolean;
   /** Set when a complete hand is below the table's faan minimum — explains why there's no Mahjong button. */
   winShortfall?: WinShortfall | null;
-  hasClaimOptions: boolean;
   claimOptions: AvailableClaim[];
   discardedTile?: Tile;
   selectedTileName?: string;
+  hintButton?: ReactNode;
   /** Returns true when the discard was accepted, false when rejected. */
   onDiscard: () => boolean;
   onKong: (tile?: Tile) => boolean;
@@ -35,7 +35,7 @@ interface ActionBarProps {
   onPass: () => boolean;
   turnPhase: TurnPhase;
   isHumanTurn: boolean;
-  /** True only once the claim rotation has actually reached the human — gates the claim/pass buttons. */
+  /** True while the human is eligible to respond to the simultaneous claim window. */
   canClaimNow?: boolean;
   claimTimer?: number;
   claimTimeout?: number;
@@ -47,7 +47,7 @@ interface ActionBarProps {
 type ShakeTarget = 'discard' | 'claim' | 'pass' | 'kong' | 'win' | null;
 const SHAKE_DURATION_MS = 550;
 
-function claimSummaryLabel(claimType: string): string {
+function claimSummaryLabel(claimType: AvailableClaim['claimType']): string {
   switch (claimType) {
     case 'win':
       return 'Win the hand';
@@ -57,29 +57,22 @@ function claimSummaryLabel(claimType: string): string {
       return 'Take as Pung (three of a kind)';
     case 'chow':
       return 'Take as Chow (sequence)';
-    default:
-      return 'Take this tile';
   }
 }
 
-function claimConsequence(claimType: string, tileName: string | undefined): string {
+function claimConsequence(claimType: AvailableClaim['claimType'], tileName: string | undefined): string {
   const tile = tileName ?? 'this tile';
   switch (claimType) {
     case 'win':
       return `${tile} completes a winning hand — declare Mahjong!`;
     case 'kong':
-      return `Forms an exposed Kong (four of a kind). Strong on dragons and your seat wind; you draw a replacement tile.`;
+      return `You reveal all four tiles, then draw a replacement.`;
     case 'pung':
-      return `Forms an exposed Pung (three of a kind). Reveals part of your hand, but locks in a useful set.`;
+      return `You reveal the three matching tiles, then discard one from your hand.`;
     case 'chow':
-      return `Forms an exposed Chow (sequence). Reveals part of your hand — only worth it if it speeds up your shape.`;
-    default:
-      return 'Take this tile.';
+      return `You reveal three consecutive numbers of the same suit, then discard one from your hand.`;
   }
 }
-
-const PASS_HINT =
-  'Keeping your hand concealed is often better — pass if the claim does not improve your shape.';
 
 export default function ActionBar({
   canDiscard,
@@ -87,10 +80,10 @@ export default function ActionBar({
   kongOptions = [],
   canDeclareWin,
   winShortfall,
-  hasClaimOptions,
   claimOptions,
   discardedTile,
   selectedTileName,
+  hintButton,
   onDiscard,
   onKong,
   onWin,
@@ -119,10 +112,7 @@ export default function ActionBar({
 
   const showKongPicker = pickingKong && isHumanDiscardTurn && kongOptions.length > 1;
 
-  // Rejected actions (debounce, or a claim rotation that hasn't reached the
-  // human yet) previously failed silently — no sound, no visual, nothing to
-  // tell "I was too early" from "the app is broken". Give every rejection a
-  // short "not now" cue plus a brief shake on the button that was pressed.
+  // Give transient feedback even for a debounced tap.
   const handleActionResult = (button: Exclude<ShakeTarget, null>, accepted: boolean) => {
     if (accepted) return;
     // 'invalid', not 'pass' — 'pass' is the cue a SUCCESSFUL pass plays, so
@@ -151,35 +141,33 @@ export default function ActionBar({
       );
     }
 
-    const discardAria = selectedTileName
-      ? `Discard ${selectedTileName}`
-      : 'Discard selected tile';
     return (
       <div className="space-y-3 py-1 md:space-y-0 md:py-1">
         {/* The phase pill on the table already carries this guidance on desktop */}
-        <p className="text-center font-sans text-xs text-muted-foreground md:hidden">
-          {selectedTileName ? (
-            <>
-              <span className="font-medium text-foreground">{selectedTileName}</span> is selected. Tap
-              discard to send it out, or pick another tile.
-            </>
-          ) : (
-            <>Select one tile from your hand, then confirm discard.</>
-          )}
-        </p>
+        {!hintButton && (
+          <p className="text-center font-sans text-xs text-muted-foreground md:hidden">
+            {selectedTileName ? (
+              <>
+                <span className="font-medium text-foreground">{selectedTileName}</span> is selected. Tap
+                discard to send it out, or pick another tile.
+              </>
+            ) : (
+              <>Select one tile from your hand, then confirm discard.</>
+            )}
+          </p>
+        )}
         <TurnTimer timeRemaining={turnTimer} totalTime={turnTimeout} />
         <div className="flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
             data-testid="discard-tile-button"
-            aria-label={discardAria}
             className={`ds-btn-accent min-h-[48px] min-w-[140px] flex-col gap-0.5 px-6 py-2.5 md:min-w-[180px] ${
               shakingButton === 'discard' ? 'animate-screen-shake' : ''
             }`}
             onClick={() => handleActionResult('discard', onDiscard())}
             disabled={!canDiscard}
           >
-            <span className="font-display text-sm font-bold tracking-wide">Discard</span>
+            <span className="font-display text-sm font-bold tracking-wide">Discard</span>{' '}
             {selectedTileName ? (
               <span className="max-w-[220px] truncate font-sans text-[11px] font-normal text-white/85">
                 {selectedTileName}
@@ -188,6 +176,7 @@ export default function ActionBar({
               <span className="font-sans text-[11px] font-normal text-white/70">Choose a tile first</span>
             )}
           </button>
+          {hintButton}
           {canDeclareKong && (
             <button
               type="button"
@@ -234,8 +223,8 @@ export default function ActionBar({
     );
   }
 
-  if (turnPhase === 'claim' && hasClaimOptions && claimOptions.length > 0) {
-    const timerPct = claimTimer > 0 ? (claimTimer / claimTimeout) * 100 : 0;
+  if (turnPhase === 'claim' && claimOptions.length > 0) {
+    const timerPct = claimTimeout > 0 ? (claimTimer / claimTimeout) * 100 : 0;
     const timerColor = timerPct > 50 ? 'bg-info' : timerPct > 20 ? 'bg-highlight' : 'bg-accent';
     const best = getBestClaimSubmission(claimOptions);
     const chowClaim = claimOptions.find((claim) => claim.claimType === 'chow');
@@ -256,41 +245,28 @@ export default function ActionBar({
         : bestClaimName
           ? `A ${bestClaimName} claim is available for ${spokenTileName}. Activate ${primaryLabel} to submit it, or Pass to decline.`
           : `A claim is available for ${spokenTileName}. Activate ${primaryLabel} to submit it, or Pass to decline.`;
-    const claimOpportunityAnnouncement = canClaimNow ? (
-      <p
-        className="sr-only"
-        data-testid="claim-opportunity-announcement"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
+    const claimCountdown = claimTimeout > 0 && (
+      <div
+        className="mx-1 h-1.5 overflow-hidden rounded-full bg-elevated"
+        role="progressbar"
+        aria-label="Claim response time remaining"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.max(0, Math.min(100, Math.round(timerPct)))}
+        aria-valuetext={`${Math.ceil(claimTimer / 1000)} seconds remaining`}
+        aria-live="off"
       >
-        {claimOpportunityText}
-      </p>
-    ) : null;
-    const claimCountdownProps = {
-      role: 'progressbar' as const,
-      'aria-label': 'Claim response time remaining',
-      'aria-valuemin': 0,
-      'aria-valuemax': 100,
-      'aria-valuenow': Math.max(0, Math.min(100, Math.round(timerPct))),
-      'aria-valuetext': `${Math.ceil(claimTimer / 1000)} seconds remaining`,
-      'aria-live': 'off' as const,
-    };
+        <div
+          className={`h-full rounded-full transition-all duration-100 ${timerColor}`}
+          style={{ width: `${timerPct}%` }}
+        />
+      </div>
+    );
 
     if (!canClaimNow) {
-      // The engine resolves claims in rotation order — an opponent ahead of
-      // the human in that rotation may still be deciding. Rendering live
-      // buttons here would be a lie: tapping them does nothing until the
-      // rotation actually reaches the human. An absent control is honest; a
-      // dead-looking one still invites the tap.
       return (
         <div className="space-y-3 py-1 md:space-y-4 md:py-2 md:px-1">
-          <div className="mx-1 h-1.5 overflow-hidden rounded-full bg-elevated" {...claimCountdownProps}>
-            <div
-              className={`h-full rounded-full transition-all duration-100 ${timerColor}`}
-              style={{ width: `${timerPct}%` }}
-            />
-          </div>
+          {claimCountdown}
           <p
             data-testid="claim-waiting-state"
             role="status"
@@ -303,15 +279,22 @@ export default function ActionBar({
       );
     }
 
+    const claimOpportunityAnnouncement = (
+      <p
+        className="sr-only"
+        data-testid="claim-opportunity-announcement"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {claimOpportunityText}
+      </p>
+    );
+
     if (bestIsChow && hasMultipleChows && discardedTile) {
       return (
         <div className="space-y-2 py-1 md:space-y-3 md:py-2 md:px-1">
-          <div className="mx-1 h-1 overflow-hidden rounded-full bg-elevated" {...claimCountdownProps}>
-            <div
-              className={`h-full rounded-full transition-all duration-100 ${timerColor}`}
-              style={{ width: `${timerPct}%` }}
-            />
-          </div>
+          {claimCountdown}
           {claimOpportunityAnnouncement}
           <ChowSelector
             options={chowClaim!.tilesFromHand}
@@ -325,12 +308,7 @@ export default function ActionBar({
 
     return (
       <div className="space-y-3 py-1 md:space-y-4 md:py-2 md:px-1">
-        <div className="mx-1 h-1.5 overflow-hidden rounded-full bg-elevated" {...claimCountdownProps}>
-          <div
-            className={`h-full rounded-full transition-all duration-100 ${timerColor}`}
-            style={{ width: `${timerPct}%` }}
-          />
-        </div>
+        {claimCountdown}
         {claimOpportunityAnnouncement}
         <div className="flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center">
           <button
@@ -362,9 +340,11 @@ export default function ActionBar({
               <span className="font-semibold text-info">{claimSummaryLabel(best.claimType)}.</span>{' '}
               {claimConsequence(best.claimType, discardedTile?.nameEnglish)}
             </p>
-            <p className="font-sans text-[10px] leading-relaxed text-muted-foreground md:text-xs" data-testid="claim-pass-hint">
-              <span className="font-semibold text-muted-foreground">Pass:</span> {PASS_HINT}
-            </p>
+            {best.claimType !== 'win' && (
+              <p className="font-sans text-xs leading-relaxed text-muted-foreground" data-testid="claim-pass-hint">
+                <span className="font-semibold text-muted-foreground">Pass</span> to leave the tile if it would not improve your hand.
+              </p>
+            )}
           </div>
         )}
       </div>

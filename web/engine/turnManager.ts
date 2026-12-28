@@ -12,7 +12,7 @@ import {
 } from '@/models/GameState';
 import { TileFactory } from '@/models/Tile';
 import { GameAction, ScoringContext, ScoringResult, WinMethod, DEFAULT_MIN_FAAN } from './types';
-import { createRng, shuffleInPlace, randomSeed } from './rng';
+import { wallRng, shuffleInPlace, randomSeed } from './rng';
 import { isWinningHand, canPlayerWin, isTenpai } from './winDetection';
 import { getAvailableClaims, resolveClaimRequests, isChow, isPung, isKong } from './claiming';
 import { meetsMinFaan, calculateScore } from './scoring';
@@ -168,6 +168,8 @@ export interface GameOptions {
   playerNames: string[];
   aiPlayers: { index: number; difficulty: 'easy' | 'medium' | 'hard'; personality?: AIPersonalityParams }[];
   humanPlayerId: string;
+  /** Online rooms keep stable seat identities as their occupants change. */
+  seatIds?: readonly [string, string, string, string];
   turnTimeLimit?: number;
   dealerIndex?: number;
   seatWinds?: WindTile[];
@@ -191,7 +193,7 @@ export interface GameOptions {
 export function initializeGame(options: GameOptions): GameState {
   const seed = options.seed ?? randomSeed();
   const tiles = TileFactory.getAllTiles();
-  shuffleInPlace(tiles, createRng(seed));
+  shuffleInPlace(tiles, wallRng(seed));
 
   const dealerIndex = options.dealerIndex ?? 0;
   const winds: WindTile[] = options.seatWinds ?? [WindTile.EAST, WindTile.SOUTH, WindTile.WEST, WindTile.NORTH];
@@ -199,7 +201,7 @@ export function initializeGame(options: GameOptions): GameState {
   const players: Player[] = options.playerNames.map((name, i) => {
     const aiConfig = options.aiPlayers.find(a => a.index === i);
     return {
-      id: i === 0 ? options.humanPlayerId : `ai_${i}`,
+      id: options.seatIds?.[i] ?? (i === 0 ? options.humanPlayerId : `ai_${i}`),
       name,
       isAI: !!aiConfig,
       aiDifficulty: aiConfig?.difficulty,
@@ -434,14 +436,6 @@ function handleDiscard(state: GameState, playerIndex: number, tile: Tile): GameS
     timestamp: new Date(),
   };
 
-  // Check if any other player can claim
-  const claims = getAllClaims(state, playerIndex, tile, newPlayers);
-
-  // Only players who actually hold a legal claim are prompted, and only they
-  // are waited for. Players with nothing to claim never enter the window.
-  // See docs/adr/0003-simultaneous-claim-window.md.
-  const claimableIds = claims.map(c => c.playerId);
-
   const newState: GameState = {
     ...state,
     players: newPlayers,
@@ -451,9 +445,7 @@ function handleDiscard(state: GameState, playerIndex: number, tile: Tile): GameS
     lastDiscardedBy: player.id,
     lastAction: PlayerAction.DISCARD,
     turnHistory: [...state.turnHistory, turn],
-    turnPhase: claims.length > 0 ? 'claim' : 'draw',
     pendingClaims: [],
-    claimablePlayers: claimableIds,
     passedPlayers: [],
     currentPlayerIndex: (playerIndex + 1) % state.players.length,
     // The kong-replacement window closes once the player discards
@@ -461,7 +453,16 @@ function handleDiscard(state: GameState, playerIndex: number, tile: Tile): GameS
     turnStartedAt: new Date(),
   };
 
-  return newState;
+  // Earthly Hand eligibility depends on who just discarded and the updated
+  // discard count. Prompt only seats with legal claims (ADR 0003).
+  const claimablePlayers = newPlayers
+    .filter((_, index) => getLegalClaims(newState, index).length > 0)
+    .map(p => p.id);
+  return {
+    ...newState,
+    turnPhase: claimablePlayers.length > 0 ? 'claim' : 'draw',
+    claimablePlayers,
+  };
 }
 
 function handleSelfDrawnWin(state: GameState, playerIndex: number): GameState | null {
@@ -629,7 +630,6 @@ function handleClaim(
   claimType: ClaimType,
   tilesFromHand: Tile[],
 ): GameState | null {
-  if (state.turnPhase !== 'claim') return null;
   if (!state.lastDiscardedTile) return null;
   if (!canActInClaimWindow(state, state.players[playerIndex].id)) return null;
 
@@ -790,13 +790,7 @@ function resolveAndApplyClaim(state: GameState, claims: ClaimRequest[]): GameSta
 
   // Kong: draw replacement tile
   if (winner.claimType === 'kong') {
-    return drawKongReplacementOrAbort(
-      {
-        ...newState,
-        currentPlayerIndex: winnerIndex,
-      },
-      winnerIndex
-    );
+    return drawKongReplacementOrAbort(newState, winnerIndex);
   }
 
   return newState;
@@ -832,9 +826,7 @@ function advanceClaimRound(
     ...opts.passedPlayers,
     ...opts.pendingClaims.map(c => c.playerId),
   ]);
-  const allActed =
-    state.claimablePlayers.length > 0 &&
-    state.claimablePlayers.every(id => actedPlayerIds.has(id));
+  const allActed = state.claimablePlayers.every(id => actedPlayerIds.has(id));
 
   if (!allActed) {
     return {
@@ -870,8 +862,6 @@ function advanceClaimRound(
 }
 
 function handlePass(state: GameState, playerIndex: number): GameState | null {
-  if (state.turnPhase !== 'claim') return null;
-
   const playerId = state.players[playerIndex].id;
   if (!canActInClaimWindow(state, playerId)) return null;
   return advanceClaimRound(state, {
@@ -1090,35 +1080,6 @@ export function buildWinScoringContext(state: GameState): ScoringContext | null 
 // ============================================
 // Helpers
 // ============================================
-
-function getAllClaims(
-  state: GameState,
-  discarderIndex: number,
-  discardedTile: Tile,
-  players: Player[],
-): { playerId: string; claims: ReturnType<typeof getAvailableClaims> }[] {
-  const results: { playerId: string; claims: ReturnType<typeof getAvailableClaims> }[] = [];
-
-  for (let i = 0; i < players.length; i++) {
-    if (i === discarderIndex) continue;
-    const claims = getAvailableClaims(discardedTile, players[i], i, discarderIndex, players.length)
-      .filter(c => {
-        // Win claims below the table's minimum faan are not legal claims —
-        // don't open a claim window for them.
-        if (c.claimType !== 'win') return true;
-        const ctx = buildScoringContext(state, players[i], discardedTile, {
-          isSelfDrawn: false,
-          discarderIndex,
-        });
-        return meetsMinFaan(players[i].hand, players[i].melds, ctx);
-      });
-    if (claims.length > 0) {
-      results.push({ playerId: players[i].id, claims });
-    }
-  }
-
-  return results;
-}
 
 function handleFlowers(state: GameState, playerIndex: number): GameState {
   const player = state.players[playerIndex];

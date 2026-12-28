@@ -133,4 +133,29 @@ describe('useMatchPersistence', () => {
     // The cancelled timer must never recreate the cleared save
     expect(mocks.saveGame).toHaveBeenCalledTimes(1);
   });
+
+  it('cancels a pending save if the slot becomes protected', () => {
+    const match = makeMatch();
+    const { rerender, unmount } = renderHook(
+      ({ enabled, game }) => useMatchPersistence(match, game, enabled ? 'solo' : null),
+      { initialProps: { enabled: true, game: makeGame() } },
+    );
+    rerender({ enabled: true, game: makeGame('hand-1', 66) });
+    rerender({ enabled: false, game: makeGame('hand-1', 65) });
+    unmount();
+    expect(mocks.saveGame).toHaveBeenCalledTimes(1);
+    expect(mocks.clearSavedGame).not.toHaveBeenCalled();
+  });
+
+  it('never flushes yesterday’s pending Daily Hand into today’s slot', () => {
+    vi.setSystemTime(new Date('2026-12-31T23:59:59.900Z'));
+    const game = { ...makeGame(), seed: 'daily-2026-12-31' };
+    const match = makeMatch();
+    const { rerender } = renderHook(
+      g => useMatchPersistence(match, g, 'daily'), { initialProps: game },
+    );
+    rerender({ ...game, wall: [] });
+    act(() => vi.advanceTimersByTime(MATCH_SAVE_DEBOUNCE_MS));
+    expect(mocks.saveGame).toHaveBeenCalledTimes(1);
+  });
 });

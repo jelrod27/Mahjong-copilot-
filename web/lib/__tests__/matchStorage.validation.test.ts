@@ -1,20 +1,19 @@
 /**
- * Validates that loadGame() rejects corrupted or hand-edited payloads and
- * clears storage on any violation, while accepting valid saves unchanged.
+ * Check that loadGame() recovers usable hands, clears irreparable saves
+ * and accepts valid saves unchanged.
  *
  * Structure: build a real baseline via initializeMatch + saveGame, then
  * tamper with the raw JSON per case before calling loadGame().
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { saveGame, loadGame } from '../matchStorage';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { saveGame, loadGame, canResume } from '../matchStorage';
 import { initializeMatch } from '@/engine/matchManager';
 import { applyAction, getLegalClaims, canActInClaimWindow } from '@/engine/turnManager';
 import { getAIDecision, getAIClaimDecision } from '@/engine/ai';
 import { validateSavedGamePayload } from '../savedGameValidator';
 import type { GameState } from '@/models/GameState';
 import type { GameAction } from '@/engine/types';
-import { matchStateToJson } from '@/models/MatchState';
 
 const KEY = 'mahjong_match_in_progress';
 
@@ -38,9 +37,6 @@ describe('matchStorage validation', () => {
   let basePayload: Record<string, unknown>;
 
   beforeEach(() => {
-    localStorage.clear();
-
-    // Build a real match with a deterministic seed and save it
     const match = initializeMatch({
       mode: 'quick',
       difficulty: 'easy',
@@ -53,16 +49,153 @@ describe('matchStorage validation', () => {
     basePayload = getPayload();
   });
 
-  afterEach(() => {
-    localStorage.clear();
-  });
-
-  // Case 1: valid baseline — loadGame returns non-null; storage is NOT cleared
   it('accepts a valid baseline save', () => {
     const result = loadGame();
     expect(result).not.toBeNull();
-    // Storage should still be present (not cleared)
     expect(getRaw()).not.toBeNull();
+  });
+
+  it('keeps a valid save when the browser temporarily denies reads', () => {
+    const before = getRaw();
+    const read = vi.spyOn(localStorage, 'getItem').mockImplementationOnce(() => {
+      throw new DOMException('Access denied', 'SecurityError');
+    });
+    try {
+      expect(canResume()).toBe(false);
+    } finally {
+      read.mockRestore();
+    }
+    expect(getRaw()).toBe(before);
+    expect(loadGame()?.game?.seed).toBe('validation-test');
+  });
+
+  it('recovers settled scores after a damaged recap without replaying the last hand', () => {
+    const match = basePayload.match as Record<string, unknown>;
+    Object.assign(match, {
+      phase: 'betweenHands', currentHand: null, handNumber: 2,
+      playerScores: [620, 460, 460, 460],
+    });
+    Object.assign(getGame(basePayload), { phase: 'finished', winningTile: { id: 'bad', suit: 'wind' } });
+    setPayload(basePayload);
+
+    expect(canResume()).toBe(true);
+    const saved = loadGame()!;
+    expect(saved.match?.playerScores).toEqual([620, 460, 460, 460]);
+    expect(saved.match?.phase).toBe('betweenHands');
+    expect(saved.game).toBeNull();
+  });
+
+  it('does not reopen an active hand when the match has already settled it', () => {
+    const match = basePayload.match as Record<string, unknown>;
+    match.phase = 'betweenHands';
+    setPayload(basePayload);
+
+    const saved = loadGame()!;
+    expect(saved.match?.phase).toBe('betweenHands');
+    expect(saved.game).toBeNull();
+  });
+
+  it.each([
+    { phase: 'paused' }, { phase: 'waiting' }, { phase: 'dealing' }, { turnPhase: 'endOfTurn' },
+  ])('falls back to a playable hand if the live state cannot advance (%j)', state => {
+    Object.assign(getGame(basePayload), state);
+    setPayload(basePayload);
+
+    expect(loadGame()?.game).toMatchObject({ phase: 'playing', turnPhase: 'draw' });
+  });
+
+  it('uses the backup if the live hand has lost the human seat', () => {
+    const players = getGame(basePayload).players as { id: string }[];
+    players[0].id = 'other';
+    setPayload(basePayload);
+
+    expect(loadGame()?.game?.players[0].id).toBe('player-0');
+  });
+
+  it.each(['AI', 'duplicate'])('rejects a hand with an ambiguous %s seat before mapping IDs', kind => {
+    const players = getGame(basePayload).players as { id: string; isAI: boolean }[];
+    if (kind === 'AI') players[0].isAI = true;
+    else players[1].id = players[0].id;
+    setPayload(basePayload);
+
+    const restored = loadGame()!.game!;
+    expect(restored.players[0].isAI).toBe(false);
+    expect(new Set(restored.players.map(p => p.id)).size).toBe(4);
+  });
+
+  it.each([{ currentDealerIndex: 42 }, { humanPlayerId: undefined }])(
+    'does not offer to deal a hand with damaged seat data (%j)', fields => {
+      Object.assign(basePayload.match as object, { phase: 'betweenHands', currentHand: null }, fields);
+      basePayload.game = null;
+      setPayload(basePayload);
+
+      expect(canResume()).toBe(false);
+    },
+  );
+
+  it.each(['turnHistory', 'pendingClaims'])('checks tile faces in %s before restoring a hand', field => {
+    const game = getGame(basePayload);
+    const tile = { id: 'bad', suit: 'bamboo' };
+    game[field] = field === 'turnHistory' ? [{ action: 'discard', tile }] : [{ claimType: 'pung', tiles: [tile] }];
+    expect(validateSavedGamePayload(basePayload)).toMatchObject({ ok: false });
+  });
+
+  it.each([
+    { claimablePlayers: 'player-0' },
+    { passedPlayers: [null] },
+    { drawResult: { reason: 'wallExhausted', tenpaiPlayerIds: [] } },
+  ])('falls back before translating malformed player lists (%j)', damage => {
+    Object.assign(getGame(basePayload), damage);
+    setPayload(basePayload);
+    const hand = loadGame()!.game!;
+    expect(hand.claimablePlayers).toEqual([]);
+    expect(hand.passedPlayers).toEqual([]);
+    expect(hand.drawResult).toBeUndefined();
+  });
+
+  it('recovers the latest draw rather than rewinding to the opening deal', () => {
+    const { match, game } = loadGame()!;
+    const drawn = applyAction(game!, game!.players[game!.currentPlayerIndex].id, { type: 'DRAW' })!;
+    expect(drawn.lastDrawnTile).toBeDefined();
+    saveGame(match, drawn);
+    const payload = getPayload();
+    getGame(payload).players = [];
+    setPayload(payload);
+
+    const recovered = loadGame()!.game!;
+    expect(recovered.turnPhase).toBe('discard');
+    expect(recovered.lastDrawnTile).toEqual(drawn.lastDrawnTile);
+    expect(recovered.wall).toEqual(drawn.wall);
+  });
+
+  it.each([
+    ['difficulty', 'expert'],
+    ['difficulty', undefined],
+    ['phase', 'paused'],
+  ])('rejects a match with invalid %s (%s) before resume', (field, value) => {
+    const match = basePayload.match as Record<string, unknown>;
+    match[field] = value;
+    setPayload(basePayload);
+
+    expect(canResume()).toBe(false);
+    expect(loadGame()).toBeNull();
+  });
+
+  it.each([
+    { suit: 'dot' }, { suit: 'character', number: 0 }, { suit: 'bamboo', number: 10 },
+    { suit: 'wind', wind: 'up' }, { suit: 'dragon', dragon: 'blue' },
+    { suit: 'flower', flower: 'Rose' }, { suit: 'season', season: 'May' },
+    { suit: 'wind', wind: 'east', number: 1 }, { suit: 'unknown', number: 3 },
+  ])('rejects a tile with an invalid $suit face in the only available hand', face => {
+    const match = basePayload.match as Record<string, unknown>;
+    match.currentHand = null;
+    const game = getGame(basePayload);
+    const players = game.players as { hand: unknown[] }[];
+    players[0].hand[0] = { id: 'damaged', ...face };
+    setPayload(basePayload);
+
+    expect(validateSavedGamePayload(basePayload)).toMatchObject({ ok: false });
+    expect(canResume()).toBe(false);
   });
 
   // A real match past the first draw: the drawn tile is in the player's hand and in
@@ -158,27 +291,30 @@ describe('matchStorage validation', () => {
     expect(steps).toBeGreaterThan(10);
   });
 
-  // Case 2: player hand inflated to 200 copies of one tile
+  // These cases must remain unrecoverable even with a second saved copy.
+  function storeCorruptHand(payload: Record<string, unknown>) {
+    (payload.match as Record<string, unknown>).currentHand = payload.game;
+    setPayload(payload);
+  }
+
   it('rejects a hand inflated to 200 copies of one tile', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
     const players = game['players'] as Record<string, unknown>[];
     const fakeTile = { id: 'bamboo_1_1', suit: 'bamboo', type: 'suit', number: 1, nameEnglish: 'One Bamboo', nameChinese: '一索', nameJapanese: '一索', assetPath: 'assets/tiles/bamboo_1.svg' };
     players[0]['hand'] = Array.from({ length: 200 }, () => ({ ...fakeTile }));
-    setPayload(payload);
+    storeCorruptHand(payload);
 
     expect(loadGame()).toBeNull();
     expect(getRaw()).toBeNull();
   });
 
-  // Case 3: five copies of the same tile kind split across wall and a hand
   it('rejects five copies of the same tile kind across wall and hand', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
     const fakeTile = { id: 'dot_5_1', suit: 'dot', type: 'suit', number: 5, nameEnglish: 'Five Dot', nameChinese: '五筒', nameJapanese: '五筒', assetPath: 'assets/tiles/dot_5.svg' };
     // Place 5 copies total: 3 in wall + 2 in player 0's hand
     const wall = (game['wall'] as Record<string, unknown>[]).slice(0, 3);
-    // Replace first 3 wall tiles with our target tile
     for (let i = 0; i < 3; i++) wall[i] = { ...fakeTile, id: `dot_5_${i + 1}` };
     game['wall'] = wall;
     const players = game['players'] as Record<string, unknown>[];
@@ -186,47 +322,43 @@ describe('matchStorage validation', () => {
     hand[0] = { ...fakeTile, id: 'dot_5_a' };
     hand[1] = { ...fakeTile, id: 'dot_5_b' };
     players[0]['hand'] = hand;
-    setPayload(payload);
+    storeCorruptHand(payload);
 
     expect(loadGame()).toBeNull();
     expect(getRaw()).toBeNull();
   });
 
-  // Case 4: players array with 3 entries
   it('rejects a players array with 3 entries', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
     const players = (game['players'] as unknown[]).slice(0, 3);
     game['players'] = players;
-    setPayload(payload);
+    storeCorruptHand(payload);
 
     expect(loadGame()).toBeNull();
     expect(getRaw()).toBeNull();
   });
 
-  // Case 5: currentPlayerIndex: 99
   it('rejects currentPlayerIndex of 99', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
     game['currentPlayerIndex'] = 99;
-    setPayload(payload);
+    storeCorruptHand(payload);
 
     expect(loadGame()).toBeNull();
     expect(getRaw()).toBeNull();
   });
 
-  // Case 6: phase: 'hacked'
   it('rejects an invalid game phase', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
     game['phase'] = 'hacked';
-    setPayload(payload);
+    storeCorruptHand(payload);
 
     expect(loadGame()).toBeNull();
     expect(getRaw()).toBeNull();
   });
 
-  // Case 7: turnHistory inflated to 5000 entries
   it('rejects turnHistory inflated to 5000 entries', () => {
     const payload = structuredClone(basePayload);
     const game = getGame(payload);
@@ -236,13 +368,12 @@ describe('matchStorage validation', () => {
       action: 'draw',
       timestamp: new Date().toISOString(),
     }));
-    setPayload(payload);
+    storeCorruptHand(payload);
 
     expect(loadGame()).toBeNull();
     expect(getRaw()).toBeNull();
   });
 
-  // Case 8: playerScores: ['a','b','c','d'] on the match
   it('rejects non-numeric playerScores on the match', () => {
     const payload = structuredClone(basePayload);
     const match = payload['match'] as Record<string, unknown>;
@@ -253,7 +384,6 @@ describe('matchStorage validation', () => {
     expect(getRaw()).toBeNull();
   });
 
-  // Case 9: non-object garbage
   it('rejects non-object garbage stored at the key', () => {
     localStorage.setItem(KEY, '"just a string"');
 

@@ -14,6 +14,20 @@ vi.mock('@/lib/gemini', () => ({
 import { POST } from '../route';
 import { resetRateLimits } from '@/lib/apiRateLimit';
 
+function scoringQuizRequest() {
+  return new Request('http://localhost/api/practice-explain', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      quizType: 'scoring-quiz',
+      prompt: 'Mixed hand with 1 dragon pung. Concealed. No flowers.',
+      selectedAnswer: '2 fan',
+      correctAnswer: '3 fan',
+      staticExplanation: 'Dragon Pung (1) + Concealed (1) + No Flowers (1) = 3 fan.',
+    }),
+  });
+}
+
 describe('POST /api/practice-explain', () => {
   beforeEach(() => {
     mocks.isGeminiConfigured.mockReset();
@@ -33,18 +47,7 @@ describe('POST /api/practice-explain', () => {
   it('returns deterministic offline tip when Gemini is not configured', async () => {
     mocks.isGeminiConfigured.mockReturnValue(false);
 
-    const req = new Request('http://localhost/api/practice-explain', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        quizType: 'scoring-quiz',
-        prompt: 'Mixed hand with 1 dragon pung. Concealed. No flowers.',
-        selectedAnswer: '2 fan',
-        correctAnswer: '3 fan',
-        staticExplanation: 'Dragon Pung (1) + Concealed (1) + No Flowers (1) = 3 fan.',
-      }),
-    });
-    const res = await POST(req);
+    const res = await POST(scoringQuizRequest());
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.source).toBe('offline');
@@ -60,18 +63,7 @@ describe('POST /api/practice-explain', () => {
       memoryHook: 'Always check flowers last — zero bonus tiles still awards +1 fan in HK rules.',
     });
 
-    const req = new Request('http://localhost/api/practice-explain', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        quizType: 'scoring-quiz',
-        prompt: 'Mixed hand with 1 dragon pung. Concealed. No flowers.',
-        selectedAnswer: '2 fan',
-        correctAnswer: '3 fan',
-        staticExplanation: 'Dragon Pung (1) + Concealed (1) + No Flowers (1) = 3 fan.',
-      }),
-    });
-    const res = await POST(req);
+    const res = await POST(scoringQuizRequest());
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.source).toBe('gemini');

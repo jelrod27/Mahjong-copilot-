@@ -10,9 +10,7 @@ interface MahjongTileProps {
   height?: number;
   showBack?: boolean;
   isSelected?: boolean;
-  isSuggested?: boolean;
   onPress?: () => void;
-  borderColor?: string;
 }
 
 const DEFAULT_PALETTE = TILE_PALETTES[DEFAULT_TILE_PALETTE];
@@ -65,7 +63,6 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
   height = 90,
   showBack = false,
   isSelected = false,
-  isSuggested = false,
   onPress,
 }) => {
   const suitColor = getSuitColor(tile.suit);
@@ -76,7 +73,6 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
   const containerClass = `
     relative inline-flex flex-col overflow-hidden rounded-sm
     ${isSelected ? 'scale-105 z-10' : 'hover:scale-102'}
-    ${isSuggested && !isSelected ? 'ring-2 ring-highlight animate-pulse-gold' : ''}
     transition-all duration-200 ease-out cursor-pointer group
   `;
 
@@ -106,13 +102,10 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
         background: `linear-gradient(145deg, ${tileFaceColor} 0%, ${tileFaceColor}dd 100%)`,
         boxShadow: isSelected
           ? `0 6px 0 0 ${tileSideColor}, 6px 6px 0 0 rgba(0,0,0,0.4), 0 0 15px rgba(245, 183, 49, 0.4)`
-          : isSuggested
-            ? `0 4px 0 0 ${tileSideColor}, 4px 4px 0 0 rgba(245, 183, 49, 0.4)`
-            : `0 4px 0 0 ${tileSideColor}, 4px 4px 0 0 rgba(0,0,0,0.3)`,
-        transform: isSelected ? 'translateY(-2px)' : 'none',
+          : `0 4px 0 0 ${tileSideColor}, 4px 4px 0 0 rgba(0,0,0,0.3)`,
+        transform: isSelected ? 'translateY(-2px)' : 'none'
       }}
     >
-      {/* Top highlighting edge */}
       <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ backgroundColor: tileEdgeColor }} />
 
       {/* Gloss overlay */}
@@ -122,7 +115,7 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
       <div className="w-full shrink-0" style={{ height: DEFAULT_PALETTE.stripeHeight, backgroundColor: suitColor }} />
 
       {/* Learner corner pip so study surfaces connect numeral/symbol directly with carved art */}
-      {symbol && (
+      {symbol && artSrc && (
         <span
           className="absolute left-1 top-1.5 z-10 font-sans font-bold leading-none select-none"
           style={{
@@ -163,18 +156,15 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
         )}
       </div>
 
-      {/* Selection border highlight */}
       {isSelected && (
         <div className="absolute inset-0 border-2 border-highlight/50 rounded-sm animate-pulse-gold pointer-events-none" />
-      )}
-      {/* Suggestion highlight when not selected */}
-      {isSuggested && !isSelected && (
-        <div className="absolute inset-0 border-2 border-info/40 rounded-sm pointer-events-none" />
       )}
     </div>
   );
 
-  const ariaLabel = isFaceDown ? 'Face-down tile' : `Mahjong tile: ${tile.nameEnglish}`;
+  // Keep the visible rank or honour in the control name, including when a
+  // compact tile supplies its parent SetBuilder button's accessible name.
+  const ariaLabel = isFaceDown ? 'Face-down tile' : [symbol, tile.nameEnglish].filter(Boolean).join(' ');
 
   if (onPress) {
     return (
@@ -185,7 +175,12 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
   }
 
   return (
-    <div role="img" aria-label={ariaLabel} className={containerClass}>
+    <div
+      role="img"
+      aria-label={!isFaceDown && width <= 50 && symbol ? symbol : ariaLabel}
+      aria-description={!isFaceDown && width <= 50 ? tile.nameEnglish : undefined}
+      className={containerClass}
+    >
       {content}
     </div>
   );
@@ -220,15 +215,6 @@ export const TileHand: React.FC<TileHandProps> = ({
       ))}
     </div>
   );
-};
-
-interface CompactTileProps {
-  tile: Tile;
-  size?: number;
-}
-
-export const CompactTile: React.FC<CompactTileProps> = ({ tile, size = 40 }) => {
-  return <MahjongTile tile={tile} width={size} height={size * 1.5} />;
 };
 
 export default MahjongTile;

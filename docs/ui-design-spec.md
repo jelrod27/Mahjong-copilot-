@@ -2,7 +2,7 @@
 
 **Date:** May 2026
 **Status:** Design Document — No Code Changes
-**Scope:** Full visual direction overhaul for Mahjong Copilot (HK Mahjong)
+**Scope:** Full visual direction overhaul for 16-Bit Mahjong (HK Mahjong)
 **Target Demographic:** Mahjong Soul–adjacent players who appreciate polished, atmospheric Asian game design
 
 ---
@@ -663,8 +663,9 @@ const notoSerifSC = Noto_Serif_SC({
 
 ### 11.3 Metadata
 
-**Current title:** "16 Bit Mahjong"
-**Proposed title:** "Mahjong Copilot" (or keep "16 Bit Mahjong" — brand decision separate from visual design)
+**Display name** — 16-Bit Mahjong
+
+**Repository and package name** — `16bitmahjong`
 
 ---
 
@@ -732,7 +733,6 @@ From research of Mahjong Soul screenshots, reviews, and UI breakdowns:
 | `text-retro-gold` | `text-gold` | Tailwind class |
 | `border-retro-border` | `border-border-wood` | Tailwind class |
 | `retro-glow` | `text-shimmer-gold` | CSS utility |
-| `16 Bit Mahjong` (brand) | `Mahjong Copilot` (TBD) | Brand name — separate decision |
 
 ---
 

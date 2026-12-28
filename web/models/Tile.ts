@@ -152,8 +152,7 @@ export class TileFactory {
     });
     
     // Flower tiles (1 copy each)
-    const flowers = ['Plum', 'Orchid', 'Chrysanthemum', 'Bamboo'];
-    flowers.forEach((flower, i) => {
+    FLOWER_NAMES.forEach((flower, i) => {
       tiles.push({
         id: `flower_${i + 1}`,
         suit: TileSuit.FLOWER,
@@ -167,8 +166,7 @@ export class TileFactory {
     });
     
     // Season tiles (1 copy each)
-    const seasons = ['Spring', 'Summer', 'Autumn', 'Winter'];
-    seasons.forEach((season, i) => {
+    SEASON_NAMES.forEach((season, i) => {
       tiles.push({
         id: `season_${i + 1}`,
         suit: TileSuit.SEASON,

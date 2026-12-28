@@ -1,10 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
-
-/** Wait for game board to be mounted and turn indicator visible. */
-async function expectGameBoardReady(page: Page) {
-  await expect(page.getByTestId('game-board-root')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId('game-phase-banner')).toBeVisible({ timeout: 60_000 });
-}
+import { test, expect } from '@playwright/test';
+import { expectGameBoardReady } from './helpers/gameBoard';
 
 test.describe('Quick Game flow', () => {
   test.describe.configure({ mode: 'serial' });

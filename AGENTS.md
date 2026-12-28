@@ -4,7 +4,7 @@ This file provides shared guidance for coding agents working in this repository.
 
 ## Project Overview
 
-16 Bit Mahjong — a Hong Kong Mahjong learning and solo play platform. Live at 16bitmahjong.co.
+16-Bit Mahjong — a Hong Kong Mahjong learning and solo play platform. Live at 16bitmahjong.co.
 
 **Active codebase:** `web/` only. Next.js 16 (App Router) + React 19 + TypeScript 6 + Redux Toolkit (settings/progress only) + Tailwind CSS v4 + Sentry. The root `package.json` is a proxy that forwards `dev`/`build`/`lint`/`typecheck`/`test` into `web/`.
 
@@ -135,7 +135,7 @@ An issue is **ready for an implementation agent** only when it has the right typ
 4. **Implement:** For a ready issue, create a feature branch, make the smallest change that satisfies its criteria, and run the relevant checks. Keep the issue updated if scope changes or a blocker appears. Open a PR that references the issue (`Fixes #<number>` when the PR fully resolves it); do not close issues manually before the work is merged.
 5. **Review result:** In the PR or issue, summarize the change or investigation outcome, tests/checks run, remaining risks, and any follow-up issues. Triage issues close with a classification, concise rationale, and links to any actionable follow-up issues. Inspection issues close with a findings summary and links to actionable bug/feature issues; do not bundle unrelated fixes into an inspection.
 
-For issue triage, list open work with `gh issue list --repo jelrod27/Mahjong-copilot- --state open`. Report candidate duplicates, missing information, dependencies, and whether each issue meets the `ready-for-agent` gate. Do not edit labels, assign issues, close issues, or post comments unless the maintainer asks you to manage GitHub issues.
+For issue triage, list open work with `gh issue list --repo jelrod27/16bitmahjong --state open`. Report candidate duplicates, missing information, dependencies, and whether each issue meets the `ready-for-agent` gate. Do not edit labels, assign issues, close issues, or post comments unless the maintainer asks you to manage GitHub issues.
 
 ## Branching
 

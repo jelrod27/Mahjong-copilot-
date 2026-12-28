@@ -166,6 +166,7 @@ beforeEach(() => {
 
 afterEach(() => {
   musicEngine.stop();
+  vi.useRealTimers();
   globalThis.setInterval = realSetInterval;
   // Assigned directly rather than via vi.stubGlobal, so restoreAllMocks does
   // not clear it — without this the fake leaks into every later test file.
@@ -264,21 +265,9 @@ describe('musicEngine with an ambient bed registered', () => {
   });
 });
 
-/**
- * The oscillator sequencer's own voices. These were previously unreachable
- * from the suite: every existing test drives `danger`, which is a drone, or
- * the sample path. The parlour track is the one that exercises pitched voices
- * and percussion, and it had no coverage at all.
- */
 describe('synthesis', () => {
   /** One scheduler tick. The window is 120ms wide, so step 0 lands inside it. */
   const tick = () => new Promise((r) => realSetTimeout(r, 60));
-
-  beforeEach(() => {
-    delete SAMPLE_ASSETS.parlour;
-    musicEngine.stop();
-  });
-  afterEach(() => musicEngine.stop());
 
   it('voices pitched channels with a pulse wave, not a stock waveform', async () => {
     musicEngine.play('parlour');
@@ -516,12 +505,7 @@ describe('gesture gating', () => {
     intervalCount = 0;
   };
 
-  beforeEach(() => {
-    delete SAMPLE_ASSETS.parlour;
-    musicEngine.stop();
-  });
   afterEach(() => {
-    musicEngine.stop();
     const ctx = FakeAudioContext.live;
     if (ctx) ctx.state = 'running';
   });
@@ -569,22 +553,36 @@ describe('gesture gating', () => {
   });
 });
 
-/**
- * Stateful paths. These had no coverage, which is how a crash at the rotation
- * boundary got as far as review: the scheduler captured its track before the
- * loop and kept reading it after the boundary replaced it.
- */
 describe('loop boundary', () => {
   const tick = () => new Promise((r) => realSetTimeout(r, 60));
 
-  beforeEach(() => {
-    delete SAMPLE_ASSETS.parlour;
-    musicEngine.stop();
-  });
   afterEach(() => {
-    musicEngine.stop();
+    musicEngine.setDrive(0);
     const ctx = FakeAudioContext.live;
     if (ctx) ctx.currentTime = 0;
+  });
+
+  it('schedules the same number of voices on every danger loop at full drive', () => {
+    vi.useFakeTimers();
+    musicEngine.setDrive(1);
+    musicEngine.play('danger');
+    const ctx = FakeAudioContext.live!;
+
+    // At full drive the 32-step motif lasts ~4.1s. Sample just before each
+    // boundary so the lookahead hasn't picked up the next opening notes.
+    const counts: number[] = [];
+    let elapsed = 0;
+    for (let pass = 0; pass < 4; pass++) {
+      const before = createdOscs.length + bufferSources.length;
+      while (elapsed < 4000 + pass * 4100) {
+        elapsed += 25;
+        ctx.currentTime = elapsed / 1000;
+        vi.advanceTimersByTime(25);
+      }
+      counts.push(createdOscs.length + bufferSources.length - before);
+    }
+    expect(counts[0]).toBeGreaterThan(0);
+    expect(counts).toEqual(Array(4).fill(counts[0]));
   });
 
   // A smoke test, and labelled as one: it drives 120 simulated seconds through
@@ -598,9 +596,6 @@ describe('loop boundary', () => {
     await tick();
 
     const ctx = FakeAudioContext.live!;
-    // Well past one 45-second pass, so the scheduler must roll over. Before
-    // the fix it kept indexing the previous pass's array and destructured
-    // undefined once the new one was shorter.
     for (let t = 0; t < 120; t += 5) {
       ctx.currentTime = t;
       await tick();
@@ -669,7 +664,6 @@ describe('intensity layers do not double-strike', () => {
 describe('a refused resume', () => {
   afterEach(() => {
     FakeAudioContext.gestureAllowed = true;
-    musicEngine.stop();
   });
 
   it('does not surface as an unhandled rejection', async () => {

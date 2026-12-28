@@ -10,12 +10,14 @@ const TURN_TIMER_TICK_MS = 100;
 
 interface UseHumanTurnTimersOptions {
   game: GameState | null;
+  paused: boolean;
+  untimed: boolean;
   gameRef: MutableRefObject<GameState | null>;
   humanIndex: number;
   humanId: string;
   selectedTileIdRef: MutableRefObject<string | undefined>;
   humanDiscardInFlightRef: MutableRefObject<boolean>;
-  doAction: (playerId: string, action: GameAction) => GameState | null;
+  doAction: (playerId: string, action: GameAction, opts?: { bypassDebounce?: boolean }) => GameState | null;
   clearSelectedTile: () => void;
 }
 
@@ -27,6 +29,8 @@ interface UseHumanTurnTimersOptions {
  */
 export function useHumanTurnTimers({
   game,
+  paused,
+  untimed,
   gameRef,
   humanIndex,
   humanId,
@@ -45,23 +49,24 @@ export function useHumanTurnTimers({
 
   // === Auto-draw for human ===
   useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) return;
+    if (paused || !game || game.phase !== GamePhase.PLAYING) return;
     if (game.currentPlayerIndex !== humanIndex) return;
     if (game.turnPhase !== 'draw') return;
 
     const timer = setTimeout(() => {
-      doAction(humanId, { type: 'DRAW' });
+      doAction(humanId, { type: 'DRAW' }, { bypassDebounce: true });
       soundManager.play('tileDraw');
     }, 300);
     return () => clearTimeout(timer);
-  }, [game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex, humanId, doAction]);
+  }, [paused, game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex, humanId, doAction]);
 
   // === Discard timeout — auto-discard if human takes too long ===
   useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) return;
+    if (paused || !game || game.phase !== GamePhase.PLAYING) return;
     if (game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) return;
 
     humanDiscardInFlightRef.current = false;
+    if (untimed) return;
 
     const timer = setTimeout(() => {
       if (humanDiscardInFlightRef.current) return;
@@ -90,17 +95,17 @@ export function useHumanTurnTimers({
       }
     }, (game.turnTimeLimit ?? 20) * 1000);
     return () => clearTimeout(timer);
-  }, [game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex, humanId, doAction, clearSelectedTile]);
+  }, [paused, untimed, game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex, humanId, doAction, clearSelectedTile]);
 
   // === Turn timer arm / disarm ===
   useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) {
+    if (paused || !game || game.phase !== GamePhase.PLAYING) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       updateTurnTimer(0);
       setTurnTimeout(0);
       return;
     }
-    if (game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
+    if (untimed || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
       updateTurnTimer(0);
       setTurnTimeout(0);
       return;
@@ -108,12 +113,12 @@ export function useHumanTurnTimers({
     const total = (game.turnTimeLimit ?? 20) * 1000;
     setTurnTimeout(total);
     updateTurnTimer(total);
-  }, [game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex]);
+  }, [paused, untimed, game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex]);
 
   // === Turn countdown tick ===
   useEffect(() => {
     if (turnTimer <= 0) return;
-    if (!game || game.phase !== GamePhase.PLAYING || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
+    if (paused || !game || game.phase !== GamePhase.PLAYING || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (turnTimer !== 0) updateTurnTimer(0);
       return;
@@ -132,7 +137,7 @@ export function useHumanTurnTimers({
       }
     }, TURN_TIMER_TICK_MS);
     return () => clearInterval(interval);
-  }, [turnTimer > 0, game?.phase, game?.turnPhase, game?.currentPlayerIndex, humanIndex]);
+  }, [paused, turnTimer > 0, game?.phase, game?.turnPhase, game?.currentPlayerIndex, humanIndex]);
 
   return { turnTimer, turnTimeout };
 }

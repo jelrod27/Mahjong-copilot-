@@ -35,3 +35,17 @@ describe('pageMetadata', () => {
       .toEqual({ index: false, follow: true });
   });
 });
+
+it('shares distinct, described cards without using private paths', () => {
+  const image = (path?: string) => {
+    const metadata = pageMetadata({ title: 'T', description: 'D', path });
+    expect(metadata.twitter?.images).toEqual(metadata.openGraph?.images);
+    expect(metadata.openGraph?.images).toMatchObject([
+      { width: 1200, height: 630, alt: expect.stringContaining('16-Bit Mahjong') },
+    ]);
+    return metadata.openGraph?.images;
+  };
+  expect(image('/multiplayer/lobby')).not.toEqual(image('/play'));
+  expect(image('/learn/1/1-2')).not.toEqual(image('/daily'));
+  expect(image()).toEqual(image('/'));
+});

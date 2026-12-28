@@ -254,7 +254,7 @@ export default function ThreeTable(props: ThreeTableProps) {
     mount.appendChild(renderer.domElement);
     Object.assign(renderer.domElement.style, { width: '100%', height: '100%', display: 'block' });
 
-    const camera = new THREE.PerspectiveCamera(isBoard ? 38 : isFull ? 42 : 38, 1, 0.1, 120);
+    const camera = new THREE.PerspectiveCamera(isFull ? 42 : 38, 1, 0.1, 120);
     if (isBoard) camera.position.set(0, 11.5, 13.2);
     else camera.position.set(0, isFull ? 6.0 : 7.6, isFull ? 8.6 : 6.4);
     const lookTarget = new THREE.Vector3(0, 0, isMax ? 2.4 : isBoard ? 1.4 : isFull ? 2.1 : 0.2);
@@ -289,7 +289,6 @@ export default function ThreeTable(props: ThreeTableProps) {
     let pmrem: THREE.PMREMGenerator | null = null;
     let envRT: THREE.WebGLRenderTarget | null = null;
     let composer: EffectComposer | null = null;
-    let composerTarget: THREE.WebGLRenderTarget | null = null;
     let bloomPass: UnrealBloomPass | null = null;
     let gtaoPass: GTAOPass | null = null;
     if (isMax) {
@@ -304,7 +303,7 @@ export default function ThreeTable(props: ThreeTableProps) {
       // scene went unantialiased the moment post-processing was switched on.
       // An explicitly multisampled target puts MSAA back.
       const drawSize = renderer.getDrawingBufferSize(new THREE.Vector2());
-      composerTarget = new THREE.WebGLRenderTarget(drawSize.width, drawSize.height, {
+      const composerTarget = new THREE.WebGLRenderTarget(drawSize.width, drawSize.height, {
         type: THREE.HalfFloatType,
         samples: 4,
       });
@@ -343,14 +342,6 @@ export default function ThreeTable(props: ThreeTableProps) {
     // --- Ground
     const boardDisposables: Array<{ dispose: () => void }> = [];
     if (isBoard) {
-      // A real table: felt top plus a wooden rim, so the 3D board stands on
-      // its own instead of borrowing the CSS felt.
-      //
-      // Both surfaces were flat-coloured boxes, which is why the table read as a
-      // slab. The detail now lives in the material — cloth nap, wood grain, and
-      // an edge falloff that darkens the board outward — rather than in bigger
-      // shapes, so the table gains character without becoming what the eye goes
-      // to first. See boardMaterials.ts.
       // NOT disposed on unmount: makeFeltTextures memoises its result at module
       // scope, so these outlive this scene and are handed to the next one.
       // Disposing them here would give the next mount a dead texture.
@@ -414,7 +405,6 @@ export default function ThreeTable(props: ThreeTableProps) {
       map: backTexture, roughness: 0.55, clearcoat: 0.25,
     });
 
-    const texCache = new Map<string, Promise<THREE.CanvasTexture>>();
     const matCache = new Map<string, THREE.MeshPhysicalMaterial>();
     const createdTextures: THREE.Texture[] = [backTexture];
 
@@ -426,12 +416,7 @@ export default function ThreeTable(props: ThreeTableProps) {
           color: 0xffffff, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.22,
         });
         matCache.set(k, mat);
-        let p = texCache.get(k);
-        if (!p) {
-          p = makeFaceTexture(tile, pal);
-          texCache.set(k, p);
-        }
-        p.then(tex => {
+        makeFaceTexture(tile, pal).then(tex => {
           if (disposed) { tex.dispose(); return; }
           createdTextures.push(tex);
           mat!.map = tex;
@@ -449,13 +434,6 @@ export default function ThreeTable(props: ThreeTableProps) {
     const tileGroup = new THREE.Group();
     scene.add(tileGroup);
 
-    // --- NPCs, in the scene rather than floating above it.
-    //
-    // Each character is a 2.5D rig — four rasterised slices of the portrait
-    // spaced along z — that turns to look at whoever is acting. The two halves
-    // are one feature: slices with nothing to turn them are an expensive flat
-    // plane, and a turning flat plane is a sliding sticker. See npcRig.ts.
-    //
     // `invalidate` is referenced through a closure rather than passed directly
     // because it is declared further down; calling it at construction time would
     // hit the temporal dead zone.
@@ -541,10 +519,7 @@ export default function ThreeTable(props: ThreeTableProps) {
      */
     function sweepBars() {
       for (const [id, bar] of bars) {
-        if (seenBars.has(id)) {
-          bar.visible = true;
-          continue;
-        }
+        if (seenBars.has(id)) continue;
         tileGroup.remove(bar);
         (bar.material as THREE.Material).dispose();
         bars.delete(id);
@@ -611,14 +586,15 @@ export default function ThreeTable(props: ThreeTableProps) {
         });
       });
 
-      if (p.mode === 'sea') {
+      function finishLayout() {
         for (const [id, mesh] of meshes) {
           if (!seen.has(id)) { tileGroup.remove(mesh); meshes.delete(id); }
         }
         sweepBars();
         invalidate();
-        return;
       }
+
+      if (p.mode === 'sea') return finishLayout();
 
       // --- Human hand: upright, facing the camera.
       const hand = players[humanIndex]?.hand ?? [];
@@ -629,7 +605,6 @@ export default function ThreeTable(props: ThreeTableProps) {
         const isSuggested = tile.id === p.suggestedTileId;
         const x = (n - (hand.length - 1) / 2) * TILE_W * 1.06;
         mesh.userData.tile = tile;
-        mesh.userData.init = true;
         mesh.rotation.set(-0.34, 0, 0);
         mesh.position.set(
           x,
@@ -651,19 +626,11 @@ export default function ThreeTable(props: ThreeTableProps) {
           }
           (bar.material as THREE.MeshBasicMaterial).color.setHex(TUTOR_HEX[advice]);
           bar.position.set(x, 0.03, handZ + 0.33);
-          bar.visible = true;
           seenBars.add(tile.id);
         }
       });
 
-      if (!boardMode) {
-        for (const [id, mesh] of meshes) {
-          if (!seen.has(id)) { tileGroup.remove(mesh); meshes.delete(id); }
-        }
-        sweepBars();
-        invalidate();
-        return;
-      }
+      if (!boardMode) return finishLayout();
 
       // --- Opponent hands: face-down, standing along their edge.
       players.forEach((player, i) => {
@@ -674,7 +641,6 @@ export default function ThreeTable(props: ThreeTableProps) {
           const lx = (n - (count - 1) / 2) * TILE_W * 1.06;
           const { x, z } = seatToWorld(lx, 7.6, seat);
           const mesh = acquire(`o:${player.id}:${n}`, null, pal, seen);
-          mesh.userData.init = true;
           mesh.rotation.set(-0.16, -seat * (Math.PI / 2), 0, 'YXZ');
           mesh.position.set(x, TILE_H / 2 - 0.1, z);
           mesh.userData.targetY = mesh.position.y;
@@ -685,13 +651,12 @@ export default function ThreeTable(props: ThreeTableProps) {
       if (p.npcSeats) {
         // Everything below works in seat space (0 = human, clockwise), because
         // that is what the gaze geometry and npcFocus both speak.
-        const bySeat: string[] = [];
-        players.forEach((pl, i) => { bySeat[seatOf(i)] = pl.id; });
-        const meldsOf = (id: string) => players.find(pl => pl.id === id)?.melds.length ?? 0;
+        const bySeat: typeof players = [];
+        players.forEach((player, i) => { bySeat[seatOf(i)] = player; });
 
         const snapshot: TableSnapshot = {
-          discards: bySeat.map(id => (game.playerDiscards?.[id] ?? []).length),
-          melds: bySeat.map(id => meldsOf(id)),
+          discards: bySeat.map(player => game.playerDiscards?.[player.id]?.length ?? 0),
+          melds: bySeat.map(player => player.melds.length),
           current: seatOf(game.currentPlayerIndex),
           finished: isGameFinished(game),
           winner: game.winnerId ? seatOf(players.findIndex(pl => pl.id === game.winnerId)) : null,
@@ -714,7 +679,7 @@ export default function ThreeTable(props: ThreeTableProps) {
           if (!npcId) return;
           seen.add(player.id);
           seatOfPlayer.set(player.id, seat);
-          npcRigs.ensure(player.id, npcId, seat, seatPosition(seat), camera);
+          npcRigs.ensure(player.id, npcId, seatPosition(seat), camera);
           if (!glanceDue.has(player.id)) scheduleGlance(player.id, now);
 
           // A reaction overrides the resting expression until it decays. Only
@@ -730,7 +695,7 @@ export default function ThreeTable(props: ThreeTableProps) {
           // Look at whoever just acted. A glance in flight owns the gaze until
           // it releases, so a head does not snap mid-glance.
           if ((glanceUntil.get(player.id) ?? 0) <= now) {
-            const target = gazeSeat(seat, tableEvent, snapshot.current);
+            const target = gazeSeat(tableEvent, snapshot.current);
             npcRigs.setGaze(player.id, target === seat ? null : seatPosition(target));
           }
           npcRigs.setLeaning(player.id, snapshot.current === seat);
@@ -746,7 +711,6 @@ export default function ThreeTable(props: ThreeTableProps) {
             const lx = -3.4 + mi * (TILE_W * 3.4) + ti * TILE_W * 1.04;
             const { x, z } = seatToWorld(lx, 5.95, seat);
             const mesh = acquire(`m:${player.id}:${mi}:${ti}`, tile, pal, seen);
-            mesh.userData.init = true;
             mesh.rotation.set(-Math.PI / 2, 0, -seat * (Math.PI / 2));
             mesh.position.set(x, 0, z);
             mesh.userData.targetY = 0;
@@ -764,7 +728,7 @@ export default function ThreeTable(props: ThreeTableProps) {
       // reflow as it is consumed; it just gets shorter.
       const remaining = game.wall.length;
       if (wallColumns === 0 && remaining > 0) wallColumns = Math.ceil(remaining / 8);
-      const perSide = wallColumns || 1; // 4 sides x 2 levels
+      const perSide = wallColumns; // 4 sides x 2 levels
       let placed = 0;
       for (let side = 0; side < 4 && placed < remaining; side++) {
         for (let n = 0; n < perSide && placed < remaining; n++) {
@@ -772,7 +736,6 @@ export default function ThreeTable(props: ThreeTableProps) {
             const lx = (n - (perSide - 1) / 2) * TILE_W * 1.06;
             const { x, z } = seatToWorld(lx, 6.75, side);
             const mesh = acquire(`w:${side}:${n}:${level}`, null, pal, seen);
-            mesh.userData.init = true;
             mesh.castShadow = false; // 100+ extra shadow casters for no visual gain
             mesh.rotation.set(-Math.PI / 2, 0, -side * (Math.PI / 2));
             mesh.position.set(x, level * TILE_D * 1.02, z);
@@ -782,11 +745,7 @@ export default function ThreeTable(props: ThreeTableProps) {
         }
       }
 
-      for (const [id, mesh] of meshes) {
-        if (!seen.has(id)) { tileGroup.remove(mesh); meshes.delete(id); }
-      }
-      sweepBars();
-      invalidate();
+      finishLayout();
     }
 
     layout(propsRef.current);
@@ -897,7 +856,7 @@ export default function ThreeTable(props: ThreeTableProps) {
       const k = 1 - Math.exp(-11 * dt);
       let animating = false;
       for (const mesh of meshes.values()) {
-        const target = (mesh.userData.targetY as number) ?? 0;
+        const target = mesh.userData.targetY as number;
         const delta = target - mesh.position.y;
         if (Math.abs(delta) > 0.0015) {
           mesh.position.y += delta * k;
@@ -908,11 +867,7 @@ export default function ThreeTable(props: ThreeTableProps) {
         }
       }
 
-      // NPC gaze, lean, reaction decay and idle glances.
-      //
-      // This is the one thing that costs idle frames. Everything else on this
-      // board settles and then goes quiet; characters that never move again read
-      // as frozen, so glances keep them alive at roughly a 6% duty cycle.
+      // NPC gaze, lean and reaction decay. Measure idle glances with proto-check.mjs.
       const rigIds = npcRigs.ids();
       if (rigIds.length) {
         const current = prevSnapshot?.current ?? 0;
@@ -923,7 +878,7 @@ export default function ThreeTable(props: ThreeTableProps) {
           if (seat === undefined) continue;
 
           const restGaze = () => {
-            const target = gazeSeat(seat, tableEvent, current);
+            const target = gazeSeat(tableEvent, current);
             npcRigs.setGaze(id, target === seat ? null : seatPosition(target));
           };
 
@@ -968,8 +923,6 @@ export default function ThreeTable(props: ThreeTableProps) {
         else renderer.render(scene, camera);
         w.__protoRenders = (w.__protoRenders ?? 0) + 1;
       }
-      // Wall-clock, so the effect of the dt clamp below is visible in the trace.
-      w.__protoElapsed = now;
     }
     raf = requestAnimationFrame(frame);
 
@@ -994,7 +947,6 @@ export default function ThreeTable(props: ThreeTableProps) {
         gtaoPass?.dispose();
         bloomPass?.dispose();
         composer?.dispose();
-        composerTarget?.dispose();
         envRT?.dispose();
         pmrem?.dispose();
         renderer.dispose();
@@ -1022,12 +974,7 @@ export default function ThreeTable(props: ThreeTableProps) {
       p.selectedTileId ?? '',
       p.suggestedTileId ?? '',
       p.game.wall.length,
-      // A self-drawn win changes ONLY these two: handleSelfDrawnWin returns the
-      // same hands, melds, discards and wall with phase and winnerId set. Without
-      // them in the signature the scene never relaid out, deriveTableEvent never
-      // saw `finished`, and the win reaction — triumphant winner, frustrated
-      // table — never fired at all. Win-by-discard worked only by accident,
-      // because that path happens to rewrite every player's hand.
+      // A self-drawn win can change only phase and winnerId, triggering the NPC reactions.
       p.game.phase,
       p.game.winnerId ?? '',
       p.game.players

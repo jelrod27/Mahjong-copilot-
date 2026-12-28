@@ -2,35 +2,28 @@ import { describe, it, expect } from 'vitest';
 import { initializeGame, applyAction, canActInClaimWindow } from '../turnManager';
 import { getAIDecision, getAIClaimDecision } from '../ai';
 import { getLegalClaims } from '../turnManager';
+import { initializeMatch } from '../matchManager';
 import { buildVisualReplay } from '../handReplay';
-import { GamePhase } from '@/models/GameState';
+import { getBestClaimSubmission } from '../claiming';
+import { redactFor } from '../redaction';
+import { GamePhase, gameStateFromJson, gameStateToJson } from '@/models/GameState';
 
 describe('buildVisualReplay', () => {
-  it('reconstructs turn-by-turn board frames matching the real engine progression', () => {
-    let state = initializeGame({
-      playerNames: ['You', 'Mei', 'Hana', 'Yuki'],
-      aiPlayers: [
-        { index: 1, difficulty: 'easy' },
-        { index: 2, difficulty: 'medium' },
-        { index: 3, difficulty: 'hard' },
-      ],
-      humanPlayerId: 'human-player',
-      seed: 'visual-replay-test-1',
-      minFaan: 1,
-    });
+  it('replays a complete discard win after a save round trip', () => {
+    let state = initializeMatch({
+      mode: 'full', difficulty: 'easy', playerNames: ['You', 'A', 'B', 'C'],
+      humanPlayerId: 'human-player', seed: 'replay-0', minFaan: 1,
+    }).currentHand!;
 
-    // Drive 40 legal engine transitions
-    for (let step = 0; step < 40 && state.phase === GamePhase.PLAYING; step++) {
+    for (let step = 0; step < 500 && state.phase === GamePhase.PLAYING; step++) {
       if (state.turnPhase === 'claim') {
         const actor = state.players.find(p => canActInClaimWindow(state, p.id));
-        if (!actor) break;
+        if (!actor) throw new Error('Expected a claimant');
         const idx = state.players.indexOf(actor);
         const claims = getLegalClaims(state, idx);
-        const decision = claims.length > 0 && actor.isAI
-          ? getAIClaimDecision(state, idx, claims)
-          : { action: { type: 'PASS' as const } };
+        const decision = getAIClaimDecision(state, idx, claims);
         const next = applyAction(state, actor.id, decision.action);
-        if (!next) break;
+        if (!next) throw new Error('Expected a legal action');
         state = next;
       } else {
         const idx = state.currentPlayerIndex;
@@ -39,12 +32,16 @@ describe('buildVisualReplay', () => {
           ? { type: 'DRAW' as const }
           : getAIDecision(state, idx).action;
         const next = applyAction(state, actor.id, action);
-        if (!next) break;
+        if (!next) throw new Error('Expected a legal action');
         state = next;
       }
     }
 
-    const replay = buildVisualReplay(state, 'human-player');
+    expect(state.phase).toBe(GamePhase.FINISHED);
+    expect(state.isSelfDrawn).toBe(false);
+    expect(state.actionLog?.at(-1)).toMatchObject({ type: 'CLAIM', claimType: 'win' });
+    const saved = JSON.stringify(gameStateToJson(state));
+    const replay = buildVisualReplay(gameStateFromJson(JSON.parse(saved)), 'human-player');
     expect(replay).not.toBeNull();
     expect(replay!.frames.length).toBeGreaterThan(3);
 
@@ -54,6 +51,8 @@ describe('buildVisualReplay', () => {
 
     // Final reconstructed frame matches the live human hand tile IDs
     const lastFrame = replay!.frames[replay!.frames.length - 1];
+    expect(lastFrame.actorId).toBe(state.winnerId);
+    expect(lastFrame.turningPoint?.kind).toBe('win');
     expect(lastFrame.viewerHand.map(t => t.id)).toEqual(state.players[0].hand.map(t => t.id));
     expect(lastFrame.viewerMelds.length).toBe(state.players[0].melds.length);
   });
@@ -108,5 +107,49 @@ describe('buildVisualReplay', () => {
     };
 
     expect(buildVisualReplay(corrupted, 'human-player')).toBeNull();
+  });
+
+  function competingClaims() {
+    const dealt = initializeGame({
+      playerNames: ['You', 'A', 'B', 'C'], aiPlayers: [], humanPlayerId: 'human-player',
+      seed: 'double-2',
+    });
+    const draw = applyAction(dealt, 'human-player', { type: 'DRAW' })!;
+    const discard = applyAction(draw, 'human-player', {
+      type: 'DISCARD', tile: draw.players[0].hand.find(t => t.id === 'character_6_1')!,
+    })!;
+    const pung = getBestClaimSubmission(getLegalClaims(discard, 3))!;
+    return applyAction(discard, 'ai_3', { type: 'CLAIM', ...pung })!;
+  }
+
+  it('attributes the resolved pung to its owner even when a lower-priority chow arrives last', () => {
+    const pending = competingClaims();
+    const chow = getBestClaimSubmission(getLegalClaims(pending, 1))!;
+    const resolved = applyAction(pending, 'ai_1', { type: 'CLAIM', ...chow })!;
+    const restored = gameStateFromJson(JSON.parse(JSON.stringify(gameStateToJson(resolved))));
+    const last = buildVisualReplay(restored, 'ai_3')!.frames.at(-1)!;
+    expect(last.actorId).toBe('ai_3');
+    expect(last.actionSummary).toContain('pung');
+    expect(last.viewerMelds).toEqual(resolved.players[3].melds);
+  });
+
+  it('hides pending claims in the action log from other seats', () => {
+    const pending = competingClaims();
+    expect(pending.actionLog?.at(-1)?.type).toBe('CLAIM');
+    expect(gameStateToJson(redactFor(pending, 1)).actionLog).toBeUndefined();
+  });
+
+  it('drops malformed replay data without losing a playable saved hand', () => {
+    const saved = gameStateToJson(competingClaims());
+    saved.actionLog.push({ type: 'CLAIM', playerId: 'ai_1', claimType: 'chow' });
+    const restored = gameStateFromJson(saved);
+    expect(buildVisualReplay(restored, 'human-player')).toBeNull();
+    expect(applyAction(restored, 'ai_1', { type: 'PASS' })!.actionLog).toBeUndefined();
+  });
+
+  it('rejects a legal but truncated log that ends before the actual final board', () => {
+    const pending = competingClaims();
+    const resolved = applyAction(pending, 'ai_1', { type: 'PASS' })!;
+    expect(buildVisualReplay({ ...resolved, actionLog: pending.actionLog }, 'ai_3')).toBeNull();
   });
 });

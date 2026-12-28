@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { GameState } from '@/models/GameState';
 import type { MatchState } from '@/models/MatchState';
+import { dailySeed } from '@/lib/dailyHand';
 import { saveGame, clearSavedGame, type MatchSaveSlot } from '@/lib/matchStorage';
 
 /** Coalesce rapid mid-hand AI/turn updates into at most one localStorage write per window. */
@@ -21,7 +22,7 @@ export const MATCH_SAVE_DEBOUNCE_MS = 600;
 export function useMatchPersistence(
   match: MatchState | null,
   game: GameState | null,
-  saveSlot: MatchSaveSlot,
+  saveSlot: MatchSaveSlot | null,
 ): void {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingRef = useRef<{
@@ -31,58 +32,41 @@ export function useMatchPersistence(
   } | null>(null);
   const lastImmediateKeyRef = useRef<string | null>(null);
 
-  const flushPending = () => {
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
+  const cancelPending = useCallback(() => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = null;
+    pendingRef.current = null;
+  }, []);
+
+  const flushPending = useCallback(() => {
     const pending = pendingRef.current;
-    if (pending) {
-      pendingRef.current = null;
-      saveGame(pending.match, pending.game, pending.slot);
-    }
-  };
+    cancelPending();
+    // UTC midnight can pass between scheduling the write and flushing it.
+    if (!pending || (pending.slot === 'daily' && pending.game?.seed !== dailySeed())) return;
+    saveGame(pending.match, pending.game, pending.slot);
+  }, [cancelPending]);
 
   useEffect(() => {
-    if (!match) return;
-
+    cancelPending();
+    if (!match || !saveSlot || (saveSlot === 'daily' && game?.seed !== dailySeed())) {
+      lastImmediateKeyRef.current = null;
+      return;
+    }
     if (match.phase === 'finished') {
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      pendingRef.current = null;
       lastImmediateKeyRef.current = null;
       clearSavedGame(saveSlot);
       return;
     }
 
-    // Immediate write on match/hand boundary or phase change so a reload right after deal or hand-end never loses state.
     const boundaryKey = `${saveSlot}:${match.handNumber}:${match.phase}:${game?.id ?? ''}`;
     if (lastImmediateKeyRef.current !== boundaryKey || match.phase === 'betweenHands') {
       lastImmediateKeyRef.current = boundaryKey;
-      if (timerRef.current !== null) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      pendingRef.current = null;
       saveGame(match, game, saveSlot);
       return;
     }
-
     pendingRef.current = { match, game, slot: saveSlot };
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-    }
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      const pending = pendingRef.current;
-      if (pending) {
-        pendingRef.current = null;
-        saveGame(pending.match, pending.game, pending.slot);
-      }
-    }, MATCH_SAVE_DEBOUNCE_MS);
-  }, [match, game, saveSlot]);
+    timerRef.current = setTimeout(flushPending, MATCH_SAVE_DEBOUNCE_MS);
+  }, [match, game, saveSlot, cancelPending, flushPending]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -97,5 +81,5 @@ export function useMatchPersistence(
       document.removeEventListener('visibilitychange', onVisibilityChange);
       flushPending();
     };
-  }, []);
+  }, [flushPending]);
 }

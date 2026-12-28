@@ -1,6 +1,6 @@
 import type { Lesson } from '@/content/level1';
 
-/** Google truncates around 155-160 characters; stay just inside it. */
+/** Keep the snippet concise even when the lesson starts with a long paragraph. */
 const MAX_DESCRIPTION = 155;
 
 /**
@@ -13,15 +13,15 @@ const MAX_DESCRIPTION = 155;
  * body text fills the remainder.
  */
 export function lessonMetaDescription(lesson: Lesson): string {
-  const parts = [lesson.subtitle, ...lesson.content]
-    // Skip layout blanks and the ALL-CAPS section headers — neither reads as
-    // a sentence in a search result.
-    .map(line => line.trim())
-    .filter(line => line.length > 0)
-    .filter(line => {
-      const letters = [...line].filter(c => /[a-z]/i.test(c));
-      return letters.length === 0 || !letters.every(c => c === c.toUpperCase());
-    });
+  // Stop at the first list, illustration or heading. The curriculum often
+  // splits sentences across display lines, so use only complete sentences.
+  const parts = [lesson.subtitle];
+  for (const line of lesson.content) {
+    const text = line.trim();
+    if (!text) continue;
+    if (!/^[A-Za-z]/.test(text) || !/[.?!]$/.test(text) || text === text.toUpperCase()) break;
+    parts.push(text);
+  }
 
   // The subtitle is a fragment, not a sentence ("The rule players get wrong
   // most often"), so joining on a bare space runs it into the body text.

@@ -1,17 +1,16 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { getLevelById } from '@/content';
 import useCompletedLessons from '@/hooks/useCompletedLessons';
+import { nextForCredit } from '../courseProgress';
 import { Meter } from '@/components/ui/meter';
 import { PageHeader } from '@/components/ui/page-header';
 
 
 export default function LevelPage() {
   const params = useParams();
-  const router = useRouter();
   const levelId = Number(params.levelId);
   const level = getLevelById(levelId);
 
@@ -42,14 +41,10 @@ export default function LevelPage() {
   const completedInLevel = level.lessons.filter(l => completedLessons.includes(l.id)).length;
   const progress = (completedInLevel / level.lessons.length) * 100;
 
-  const isLessonUnlocked = (index: number) => {
-    if (index === 0) return true;
-    return completedLessons.includes(level.lessons[index - 1].id);
-  };
+  const next = nextForCredit(completedLessons);
 
   return (
     <div className="min-h-screen">
-      {/* Header */}
       <PageHeader
         eyebrow={`LEVEL ${level.id}`}
         eyebrowTone="highlight"
@@ -57,16 +52,15 @@ export default function LevelPage() {
         description={level.description}
         descriptionSpacing
         leading={
-          <button
-            onClick={() => router.push('/learn')}
+          <Link
+            href="/learn"
             className="text-sm text-info font-sans mb-3 hover:ds-text-glow transition-all"
           >
             ‹ All Levels
-          </button>
+          </Link>
         }
       >
 
-        {/* Progress Bar */}
         <div className="mt-2">
           <Meter value={progress} size="md" tone="highlight" label="Level progress" />
           <p className="mt-2 text-sm text-foreground/80 font-sans">
@@ -75,16 +69,16 @@ export default function LevelPage() {
         </div>
       </PageHeader>
 
-      {/* Lessons List */}
       <div className="p-4">
         {level.lessons.map((lesson, index) => {
           const isCompleted = completedLessons.includes(lesson.id);
-          const isUnlocked = isLessonUnlocked(index);
+          const isUnlocked = isCompleted || lesson.id === next?.lesson.id;
 
-          return isUnlocked ? (
+          return (
             <Link
               key={lesson.id}
               href={`/learn/${levelId}/${lesson.id}`}
+              prefetch={false}
               className={`flex items-center ds-card p-4 mb-3 transition-colors ${
                 isCompleted ? 'border-success/50' : 'hover:border-info/50'
               }`}
@@ -96,23 +90,10 @@ export default function LevelPage() {
                 isUnlocked={isUnlocked}
               />
             </Link>
-          ) : (
-            <div
-              key={lesson.id}
-              className="flex items-center ds-card p-4 mb-3 opacity-50"
-            >
-              <LessonCard
-                index={index}
-                lesson={lesson}
-                isCompleted={false}
-                isUnlocked={false}
-              />
-            </div>
           );
         })}
       </div>
 
-      {/* Completion */}
       {completedInLevel === level.lessons.length && (
         <div className="mx-4 ds-card p-8 text-center mb-8 border-highlight">
           <p className="text-5xl mb-2">🎉</p>
@@ -167,7 +148,7 @@ function LessonCard({
         <p className={`text-[17px] font-sans mb-0.5 ${!isUnlocked ? 'text-muted-foreground' : 'text-foreground'}`}>
           {lesson.title}
         </p>
-        <p className={`text-sm font-sans mb-1.5 ${!isUnlocked ? 'text-muted-foreground/50' : 'text-muted-foreground'}`}>
+        <p className="text-sm font-sans mb-1.5 text-muted-foreground">
           {lesson.subtitle}
         </p>
         <div className="flex gap-2">
@@ -188,7 +169,7 @@ function LessonCard({
         {isUnlocked ? (
           <span className="text-3xl text-info font-light">›</span>
         ) : (
-          <span className="text-lg">🔒</span>
+          <span className="text-sm text-info">Read →</span>
         )}
       </div>
     </>

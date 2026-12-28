@@ -78,9 +78,14 @@ const ART_BY_TILE: Record<TileId, string> = {
   'flower_Bamboo': '42-bamboo',
 };
 
+export function tileSvgSrc(stem: string): string {
+  const version = process.env.TILE_ART_VERSION;
+  return `/tiles/hk/${stem}.svg` + (version ? `?v=${version}` : '');
+}
+
 /** Where the artwork for a tile is served from. */
 export function tileArtSrc(tile: Tile): string {
-  return `/tiles/hk/${ART_BY_TILE[tileKey(tile)]}.svg`;
+  return tileSvgSrc(ART_BY_TILE[tileKey(tile)]);
 }
 
 /** Every filename stem the map references. Used to check for orphaned files. */

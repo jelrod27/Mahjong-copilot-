@@ -4,7 +4,8 @@ import HandResultScreen from '../HandResultScreen';
 import { GameState, GamePhase, Player } from '@/models/GameState';
 import { MatchState } from '@/models/MatchState';
 import { ReviewInsight } from '@/engine/reviewAnalyzer';
-import { Tile, TileSuit, TileType, WindTile } from '@/models/Tile';
+import { WindTile } from '@/models/Tile';
+import { dot } from '@/engine/__tests__/testHelpers';
 
 // ─── Mocks ───────────────────────────────────────────────────────────────
 // The review analyzer is a pure engine function; stubbing it keeps this test
@@ -23,34 +24,13 @@ vi.mock('@/engine/reviewAnalyzer', async () => {
   };
 });
 
-// RetroTile renders a canvas-ish div with styling that doesn't matter here.
-vi.mock('../RetroTile', () => ({
-  default: ({ tile }: { tile: Tile }) => <div data-tile={tile.id} />,
-}));
-vi.mock('../ExposedMelds', () => ({
-  default: () => null,
-}));
-
 // ─── Helpers ─────────────────────────────────────────────────────────────
-function makeTile(id: string): Tile {
-  return {
-    id,
-    suit: TileSuit.DOT,
-    type: TileType.SUIT,
-    number: 5,
-    nameEnglish: 'Five Dot',
-    nameChinese: '五筒',
-    nameJapanese: '五筒',
-    assetPath: '',
-  };
-}
-
 function makePlayer(overrides: Partial<Player> = {}): Player {
   return {
     id: 'human-player',
     name: 'You',
     isAI: false,
-    hand: [makeTile('t1'), makeTile('t2')],
+    hand: [dot(5, 1), dot(5, 2)],
     melds: [],
     score: 0,
     seatWind: WindTile.EAST,
@@ -62,7 +42,7 @@ function makePlayer(overrides: Partial<Player> = {}): Player {
 
 function makeGameState(winnerId: string | undefined = 'human-player'): GameState {
   const human = makePlayer({ id: 'human-player' });
-  const opponent = makePlayer({ id: 'ai-1', name: 'Bot', isAI: true, isDealer: false });
+  const opponent = makePlayer({ id: 'ai-1', name: 'Bot', isAI: true, isDealer: false, hand: [dot(4, 1), dot(4, 2)] });
   return {
     id: 'g1',
     variant: 'Hong Kong Mahjong',
@@ -80,7 +60,7 @@ function makeGameState(winnerId: string | undefined = 'human-player'): GameState
     prevailingWind: WindTile.EAST,
     winnerId,
     isSelfDrawn: true,
-    winningTile: winnerId ? makeTile('win') : undefined,
+    winningTile: winnerId ? dot(5, 3) : undefined,
     finalScores: {},
     createdAt: new Date(),
     turnHistory: [],
@@ -162,7 +142,6 @@ describe('HandResultScreen review section', () => {
   });
 
   it('hides the review section when the analyzer returns no insights', () => {
-    mocks.insights = [];
 
     render(
       <HandResultScreen
@@ -175,6 +154,26 @@ describe('HandResultScreen review section', () => {
 
     expect(screen.queryByTestId('hand-review')).toBeNull();
     expect(screen.getByTestId('uncle-gam-post-hand-coach')).toBeInTheDocument();
+  });
+
+  it('ends a guided hand with its draw settlement, review and replay choices', () => {
+    const match = makeMatch('easy');
+    match.mode = 'single';
+    match.phase = 'finished';
+    match.handResults[0].winnerId = null;
+    render(
+      <HandResultScreen
+        gameState={{ ...makeGameState(), winnerId: undefined }}
+        match={match}
+        scoringResult={null}
+        onContinue={() => {}}
+      />,
+    );
+    expect(screen.getByText(/one tile away from winning receive points/i)).toBeInTheDocument();
+    expect(screen.queryByText(/scores stay put|next up/i)).toBeNull();
+    expect(screen.getByText('Another guided hand')).toBeInTheDocument();
+    expect(screen.getByText('Invite friends')).toHaveAttribute('href', '/multiplayer/lobby');
+    expect(screen.getByText('Play menu')).toHaveAttribute('href', '/play');
   });
 
   it('caps the rendered list at 5 insights', () => {

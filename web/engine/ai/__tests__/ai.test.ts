@@ -1,14 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { getAIDecision, getAIClaimDecision } from '../index';
-import { getMediumDiscard, getMediumClaimDecision } from '../mediumAI';
+import { getMediumDiscard } from '../mediumAI';
 import { getHardDiscard, getHardClaimDecision } from '../hardAI';
-import { getEasyDiscard } from '../easyAI';
 import { initializeGame } from '../../turnManager';
 import { applyAction } from '../../turnManager';
-import { getAvailableClaims } from '../../claiming';
 import { GamePhase, MeldInfo } from '@/models/GameState';
 import {
-  dot, bam, char, windTile, dragonTile, flowerTile, makePlayer, buildAllPungsHand,
+  dot, bam, char, windTile, dragonTile, flowerTile, makePlayer, buildAllPungsHand, buildFakeState,
 } from '../../__tests__/testHelpers';
 import { WindTile, DragonTile, TileSuit, TileType } from '@/models/Tile';
 
@@ -21,33 +19,11 @@ function createTestGame(difficulty: 'easy' | 'medium' | 'hard') {
       { index: 3, difficulty },
     ],
     humanPlayerId: 'human-1',
+    seed: 'human-to-ai',
   });
 }
 
 describe('Easy AI', () => {
-  it('returns a DISCARD action during discard phase', () => {
-    const game = createTestGame('easy');
-    // Draw for AI player 1
-    let state = applyAction(game, 'human-1', { type: 'DRAW' });
-    expect(state).not.toBeNull();
-    // Discard to advance to next player
-    const humanTile = state!.players[0].hand[0];
-    state = applyAction(state!, 'human-1', { type: 'DISCARD', tile: humanTile });
-    if (!state || state.turnPhase === 'claim') {
-      // Pass through claim phase
-      state = applyAction(state!, 'human-1', { type: 'PASS' });
-    }
-    if (!state) return;
-    // Now it should be AI's turn
-    if (state.players[state.currentPlayerIndex].isAI && state.turnPhase === 'draw') {
-      state = applyAction(state, state.players[state.currentPlayerIndex].id, { type: 'DRAW' });
-    }
-    if (!state || !state.players[state.currentPlayerIndex].isAI) return;
-
-    const decision = getAIDecision(state, state.currentPlayerIndex);
-    expect(['DISCARD', 'DECLARE_WIN', 'DECLARE_KONG']).toContain(decision.action.type);
-  });
-
   it('never claims chow', () => {
     const game = createTestGame('easy');
     const chowClaim = [
@@ -85,15 +61,8 @@ describe('Easy AI', () => {
       claimablePlayers: [], passedPlayers: [],
     };
 
-    // Run multiple times to account for jitter — isolated honor should be discarded most of the time
-    let northDiscardCount = 0;
-    for (let i = 0; i < 20; i++) {
-      const decision = getAIDecision(fakeState, 0);
-      if (decision.action.type === 'DISCARD' && decision.action.tile.wind === WindTile.NORTH) {
-        northDiscardCount++;
-      }
-    }
-    expect(northDiscardCount).toBeGreaterThan(10); // at least 50% of the time
+    const decision = getAIDecision(fakeState, 0);
+    expect(decision.action).toMatchObject({ type: 'DISCARD', tile: { wind: WindTile.NORTH } });
   });
 
   it('claims win when available', () => {
@@ -108,25 +77,6 @@ describe('Easy AI', () => {
 });
 
 describe('Medium AI', () => {
-  it('returns a DISCARD action with reasoning', () => {
-    const game = createTestGame('medium');
-    let state = applyAction(game, 'human-1', { type: 'DRAW' });
-    const humanTile = state!.players[0].hand[0];
-    state = applyAction(state!, 'human-1', { type: 'DISCARD', tile: humanTile });
-    if (!state || state.turnPhase === 'claim') {
-      state = applyAction(state!, 'human-1', { type: 'PASS' });
-    }
-    if (!state) return;
-    if (state.players[state.currentPlayerIndex].isAI && state.turnPhase === 'draw') {
-      state = applyAction(state, state.players[state.currentPlayerIndex].id, { type: 'DRAW' });
-    }
-    if (!state || !state.players[state.currentPlayerIndex].isAI) return;
-
-    const decision = getAIDecision(state, state.currentPlayerIndex);
-    expect(['DISCARD', 'DECLARE_WIN', 'DECLARE_KONG']).toContain(decision.action.type);
-    expect(decision.reasoning).toBeDefined();
-  });
-
   it('always claims win', () => {
     const game = createTestGame('medium');
     const winClaim = [
@@ -138,25 +88,6 @@ describe('Medium AI', () => {
 });
 
 describe('Hard AI', () => {
-  it('returns a DISCARD action with reasoning', () => {
-    const game = createTestGame('hard');
-    let state = applyAction(game, 'human-1', { type: 'DRAW' });
-    const humanTile = state!.players[0].hand[0];
-    state = applyAction(state!, 'human-1', { type: 'DISCARD', tile: humanTile });
-    if (!state || state.turnPhase === 'claim') {
-      state = applyAction(state!, 'human-1', { type: 'PASS' });
-    }
-    if (!state) return;
-    if (state.players[state.currentPlayerIndex].isAI && state.turnPhase === 'draw') {
-      state = applyAction(state, state.players[state.currentPlayerIndex].id, { type: 'DRAW' });
-    }
-    if (!state || !state.players[state.currentPlayerIndex].isAI) return;
-
-    const decision = getAIDecision(state, state.currentPlayerIndex);
-    expect(['DISCARD', 'DECLARE_WIN', 'DECLARE_KONG']).toContain(decision.action.type);
-    expect(decision.reasoning).toBeDefined();
-  });
-
   it('always claims win', () => {
     const game = createTestGame('hard');
     const winClaim = [
@@ -173,36 +104,22 @@ describe('Hard AI', () => {
   });
 });
 
-describe('AI Integration', () => {
-  it('all difficulty levels produce valid actions for a fresh game', () => {
-    for (const difficulty of ['easy', 'medium', 'hard'] as const) {
-      const game = createTestGame(difficulty);
-      // Simulate: human draws and discards, then AI plays
-      let state = applyAction(game, 'human-1', { type: 'DRAW' });
-      if (!state) continue;
-      const tile = state.players[0].hand[0];
-      state = applyAction(state, 'human-1', { type: 'DISCARD', tile });
-      if (!state) continue;
+it.each(['easy', 'medium', 'hard'] as const)('%s AI makes a legal move after a human discard', difficulty => {
+  const drawn = applyAction(createTestGame(difficulty), 'human-1', { type: 'DRAW' })!;
+  let state = applyAction(drawn, 'human-1', { type: 'DISCARD', tile: drawn.players[0].hand[0] })!;
+  for (const id of state.claimablePlayers) {
+    state = applyAction(state, id, { type: 'PASS' })!;
+  }
+  expect(state.currentPlayerIndex).toBe(1);
+  expect(state.players[1]).toMatchObject({ isAI: true, aiDifficulty: difficulty });
+  const ai = state.players[1].id;
+  const turn = applyAction(state, ai, { type: 'DRAW' })!;
+  expect(turn.turnPhase).toBe('discard');
 
-      // If in claim phase, pass
-      if (state.turnPhase === 'claim') {
-        state = applyAction(state, 'human-1', { type: 'PASS' });
-      }
-      if (!state) continue;
-
-      // AI should be able to make a decision
-      if (state.players[state.currentPlayerIndex].isAI) {
-        if (state.turnPhase === 'draw') {
-          state = applyAction(state, state.players[state.currentPlayerIndex].id, { type: 'DRAW' });
-        }
-        if (state && state.players[state.currentPlayerIndex].isAI && state.turnPhase === 'discard') {
-          const decision = getAIDecision(state, state.currentPlayerIndex);
-          expect(decision.action).toBeDefined();
-          expect(decision.action.type).not.toBe('PASS'); // AI shouldn't pass during discard
-        }
-      }
-    }
-  });
+  const decision = getAIDecision(turn, 1);
+  expect(['DISCARD', 'DECLARE_WIN', 'DECLARE_KONG']).toContain(decision.action.type);
+  expect(decision.reasoning).toBeTruthy();
+  expect(applyAction(turn, ai, decision.action)).not.toBeNull();
 });
 
 describe('Medium AI - bonus tile edge case', () => {
@@ -250,21 +167,6 @@ describe('Medium AI - bonus tile edge case', () => {
 });
 
 describe('AI Strategic Differentiation', () => {
-  function buildFakeState(player: any, opponents: any[] = [], discardPile: any[] = []) {
-    const players = [player, ...opponents];
-    return {
-      id: 'test', variant: 'Hong Kong Mahjong',
-      phase: GamePhase.PLAYING, turnPhase: 'discard' as const,
-      currentPlayerIndex: 0, players,
-      wall: Array(40).fill(dot(9, 4)), deadWall: [],
-      discardPile,
-      playerDiscards: Object.fromEntries(players.map((p: any) => [p.id, []])),
-      pendingClaims: [], prevailingWind: WindTile.EAST, finalScores: {},
-      createdAt: new Date(), turnHistory: [], turnTimeLimit: 20,
-      claimablePlayers: [], passedPlayers: [],
-    };
-  }
-
   it('Medium AI fan retention prefers discarding isolated honors over dragon pairs', () => {
     // Hand with dragon pair and isolated honor — both have similar shanten impact
     // but Medium AI should penalize discarding dragon pair due to fan bonus
@@ -289,33 +191,6 @@ describe('AI Strategic Differentiation', () => {
     if (decision.action.type === 'DISCARD') {
       expect(decision.action.tile.suit).not.toBe(TileSuit.DRAGON);
     }
-  });
-
-  it('Medium AI claims valuable pung (dragon) when available', () => {
-    // Medium AI should always claim win, and should claim dragon pungs when beneficial
-    const player = makePlayer({
-      id: 'ai_1', name: 'AI 1', isAI: true, aiDifficulty: 'medium',
-      hand: [
-        bam(1, 1), bam(2, 1), bam(3, 1),     // chow
-        dot(4, 1), dot(5, 1), dot(6, 1),       // chow
-        char(7, 1), char(8, 1), char(9, 1),    // chow
-        dragonTile(DragonTile.GREEN, 1), dragonTile(DragonTile.GREEN, 2), // pair → pung target
-        bam(5, 1),                               // filler
-      ],
-      seatWind: WindTile.EAST,
-    });
-
-    const state = buildFakeState(player);
-
-    // Win claim should always be taken
-    const winClaims = [{
-      playerId: 'ai_1',
-      claimType: 'win' as const,
-      tilesFromHand: [player.hand],
-      priority: 4,
-    }];
-    const winDecision = getMediumClaimDecision(state, 0, winClaims);
-    expect(winDecision.action.type).toBe('CLAIM');
   });
 
   it('Hard AI switches to defensive play when opponent has many melds', () => {

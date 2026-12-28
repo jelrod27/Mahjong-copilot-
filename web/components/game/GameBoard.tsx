@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useReducer } from 'react';
 import dynamic from 'next/dynamic';
 import { GameState, GamePhase } from '@/models/GameState';
 import { MatchState } from '@/models/MatchState';
@@ -78,7 +78,6 @@ interface GameBoardProps {
   kongOptions?: KongOption[];
   canDeclareWin?: boolean;
   winShortfall?: WinShortfall | null;
-  hasClaimOptions?: boolean;
   claimOptions?: AvailableClaim[];
   claimTimer?: number;
   claimTimeoutMs?: number;
@@ -92,8 +91,8 @@ export default function GameBoard({
   gameState, match, humanPlayerId, selectedTileId, suggestedTileId, tutorAdvice,
   tenpaiStatus, tileClassifications, heatOverlays, faanProjection,
   onTileSelect, onSortHand, onDiscard, onKong, onWin, onClaimBest, onSubmitChow, onPass,
-  canDeclareKong: canKongProp, kongOptions = [], canDeclareWin: canWinProp, winShortfall,
-  hasClaimOptions: hasClaimsProp, claimOptions = [], claimTimer,
+  canDeclareKong = false, kongOptions = [], canDeclareWin = false, winShortfall,
+  claimOptions = [], claimTimer,
   claimTimeoutMs = 10000, turnTimer, turnTimeoutMs = 0, npcSeatsOverride,
 }: GameBoardProps) {
   const humanIndex = gameState.players.findIndex(p => p.id === humanPlayerId);
@@ -105,20 +104,14 @@ export default function GameBoard({
   const [protoSeatAnchors, setProtoSeatAnchors] = useState<SeatAnchors>({});
 
   // Toast system — track last discard for event messages
-  const [toastNotification, setToastNotification] = useState<{ id: number; message: string | null }>({
-    id: 0,
-    message: null,
-  });
-  const toastEventIdRef = useRef(0);
-  const announceToast = useCallback((message: string) => {
-    const id = ++toastEventIdRef.current;
-    setToastNotification({ id, message });
-  }, []);
+  const [toastNotification, announceToast] = useReducer(
+    (prev: { id: number; message: string | null }, message: string) => ({ id: prev.id + 1, message }),
+    { id: 0, message: null },
+  );
   const prevDiscardRef = useRef<string | undefined>(undefined);
   const prevMeldCountsRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
-    // Track new discards
     const lastTileId = gameState.lastDiscardedTile?.id;
     if (lastTileId && lastTileId !== prevDiscardRef.current) {
       prevDiscardRef.current = lastTileId;
@@ -143,7 +136,6 @@ export default function GameBoard({
         break; // Only toast first new meld per render cycle
       }
     }
-    // Update the ref with current counts
     prevMeldCountsRef.current = Object.fromEntries(
       gameState.players.map(p => [p.id, p.melds.length])
     );
@@ -152,24 +144,10 @@ export default function GameBoard({
     gameState.lastDiscardedBy,
     gameState.players,
     humanPlayerId,
-    announceToast,
   ]);
-
-  // Map opponents to positions: right of human = right, across = top, left = left
-  const getOpponent = (offset: number) => {
-    const idx = (humanIndex + offset) % gameState.players.length;
-    return gameState.players[idx];
-  };
-
-  const rightPlayer = getOpponent(1);
-  const topPlayer = getOpponent(2);
-  const leftPlayer = getOpponent(3);
 
   const canDiscard = isHumanTurn && gameState.turnPhase === 'discard' && !!selectedTileId;
   const selectedTile = humanPlayer.hand.find(tile => tile.id === selectedTileId);
-  const canDeclareWin = canWinProp ?? false;
-  const canDeclareKong = canKongProp ?? false;
-  const hasClaimOptions = hasClaimsProp ?? false;
   // True while the human still owes an answer to an open claim window. The
   // window is simultaneous, so this is an eligibility question, not a turn
   // question — `currentPlayerIndex` names the seat that will draw if every
@@ -178,9 +156,8 @@ export default function GameBoard({
   // already props.
   const canHumanClaimNow =
     gameState.phase === GamePhase.PLAYING &&
-    gameState.turnPhase === 'claim' &&
     canActInClaimWindow(gameState, humanPlayerId);
-  const showClaimHighlight = hasClaimOptions && canHumanClaimNow;
+  const showClaimHighlight = claimOptions.length > 0 && canHumanClaimNow;
 
   const playerNames = useMemo(
     () => Object.fromEntries(gameState.players.map(p => [p.id, p.name])),
@@ -202,11 +179,23 @@ export default function GameBoard({
   const dangerMode = wallLow || opponentThreat;
   const roster = getRoster(rosterId);
   const felt = getTableFelt(feltId);
-  const NPC_BY_POSITION: Record<'left' | 'top' | 'right', NpcId> = npcSeatsOverride ?? {
-    left: roster.seats.left,
-    top: roster.seats.top,
-    right: roster.seats.right,
+  const npcSeats = npcSeatsOverride ?? roster.seats;
+  const seat = (position: 'left' | 'top' | 'right', offset: number) => {
+    const playerIndex = (humanIndex + offset) % gameState.players.length;
+    return { position, playerIndex, player: gameState.players[playerIndex], npcId: npcSeats[position] };
   };
+  const seats = [seat('left', 3), seat('top', 2), seat('right', 1)];
+  const [left, top, right] = seats;
+  const renderSeat = (opponent: typeof left, compact = false) => (
+    <OpponentSeat
+      key={opponent.position}
+      {...opponent}
+      isCurrentTurn={gameState.currentPlayerIndex === opponent.playerIndex}
+      gameState={gameState}
+      compact={compact}
+      score={compact ? undefined : match?.playerScores?.[opponent.playerIndex]}
+    />
+  );
 
   const currentActor = gameState.players[gameState.currentPlayerIndex];
   const phaseHeadline =
@@ -244,46 +233,16 @@ export default function GameBoard({
         <GameHUD
           wallCount={gameState.wall.length}
           prevailingWind={gameState.prevailingWind}
-          currentPlayerIndex={gameState.currentPlayerIndex}
-          players={gameState.players}
           turnPhase={gameState.turnPhase}
           handNumber={match?.handNumber}
           matchMode={match?.mode}
-          playerScores={match?.playerScores}
-          compact
         />
       </div>
 
       {/* Mobile: compact seat bar + collapsible coach drawer */}
       <div className="relative z-10 space-y-1 px-2 py-0.5 md:hidden" style={{ flex: '0 0 auto' }}>
         <div className="flex items-center justify-between gap-1 px-1" data-proto-mobile-seats /* PROTOTYPE */>
-          <OpponentSeat
-            player={leftPlayer}
-            position="left"
-            isCurrentTurn={gameState.currentPlayerIndex === gameState.players.indexOf(leftPlayer)}
-            npcId={NPC_BY_POSITION.left}
-            gameState={gameState}
-            playerIndex={gameState.players.indexOf(leftPlayer)}
-            compact
-          />
-          <OpponentSeat
-            player={topPlayer}
-            position="top"
-            isCurrentTurn={gameState.currentPlayerIndex === gameState.players.indexOf(topPlayer)}
-            npcId={NPC_BY_POSITION.top}
-            gameState={gameState}
-            playerIndex={gameState.players.indexOf(topPlayer)}
-            compact
-          />
-          <OpponentSeat
-            player={rightPlayer}
-            position="right"
-            isCurrentTurn={gameState.currentPlayerIndex === gameState.players.indexOf(rightPlayer)}
-            npcId={NPC_BY_POSITION.right}
-            gameState={gameState}
-            playerIndex={gameState.players.indexOf(rightPlayer)}
-            compact
-          />
+          {seats.map(opponent => renderSeat(opponent, true))}
         </div>
         <MobileCoachDrawer
           game={gameState}
@@ -316,35 +275,22 @@ export default function GameBoard({
             onSeatAnchors={protoVariant.three === 'max' ? setProtoSeatAnchors : undefined}
             tutorColors={tileClassifications}
             suggestedTileId={suggestedTileId}
-            npcSeats={protoVariant.three === 'max' ? {
-              [leftPlayer.id]: NPC_BY_POSITION.left,
-              [topPlayer.id]: NPC_BY_POSITION.top,
-              [rightPlayer.id]: NPC_BY_POSITION.right,
-            } : undefined}
+            npcSeats={protoVariant.three === 'max'
+              ? Object.fromEntries(seats.map(({ player, npcId }) => [player.id, npcId]))
+              : undefined}
           />
         )}
         {/* PROTOTYPE: seats follow their 3D position instead of the DOM rim,
             which is what stopped them clipping off the canvas edges. */}
         {protoVariant.three === 'max' && (
           <div className="proto-seat-layer">
-            {([
-              [leftPlayer, 'left'],
-              [topPlayer, 'top'],
-              [rightPlayer, 'right'],
-            ] as const).map(([player, position]) => {
+            {seats.map(opponent => {
+              const { player } = opponent;
               const at = protoSeatAnchors[player.id];
               if (!at) return null;
               return (
                 <div key={player.id} style={{ left: at.x, top: at.y }}>
-                  <OpponentSeat
-                    player={player}
-                    position={position}
-                    isCurrentTurn={gameState.currentPlayerIndex === gameState.players.indexOf(player)}
-                    npcId={NPC_BY_POSITION[position]}
-                    gameState={gameState}
-                    playerIndex={gameState.players.indexOf(player)}
-                    score={match?.playerScores?.[gameState.players.indexOf(player)]}
-                  />
+                  {renderSeat(opponent)}
                 </div>
               );
             })}
@@ -357,32 +303,16 @@ export default function GameBoard({
               mounted gave every NPC two opponent-seat test ids, two seat
               anchors and two copies of OpponentSeat's reaction effect. */}
           {protoVariant.three !== 'max' && (
-          <div className="hidden md:flex justify-center pt-2" style={{ flex: '0 0 auto' }} data-proto-rim-seat /* PROTOTYPE */>
-            <OpponentSeat
-              player={topPlayer}
-              position="top"
-              isCurrentTurn={gameState.currentPlayerIndex === gameState.players.indexOf(topPlayer)}
-              npcId={NPC_BY_POSITION.top}
-              gameState={gameState}
-              playerIndex={gameState.players.indexOf(topPlayer)}
-              score={match?.playerScores?.[gameState.players.indexOf(topPlayer)]}
-            />
+          <div className="hidden md:flex justify-center pt-2" style={{ flex: '0 0 auto' }}>
+            {renderSeat(top)}
           </div>
           )}
 
           <div className="flex min-h-0 flex-1 items-stretch gap-2 px-1 md:px-2">
             {/* Left rim seat */}
             {protoVariant.three !== 'max' && (
-            <div className="hidden md:flex w-44 shrink-0 flex-col items-start justify-center" data-proto-rim-seat /* PROTOTYPE */>
-              <OpponentSeat
-                player={leftPlayer}
-                position="left"
-                isCurrentTurn={gameState.currentPlayerIndex === gameState.players.indexOf(leftPlayer)}
-                npcId={NPC_BY_POSITION.left}
-                gameState={gameState}
-                playerIndex={gameState.players.indexOf(leftPlayer)}
-                score={match?.playerScores?.[gameState.players.indexOf(leftPlayer)]}
-              />
+            <div className="hidden md:flex w-44 shrink-0 flex-col items-start justify-center">
+              {renderSeat(left)}
             </div>
             )}
 
@@ -472,17 +402,7 @@ export default function GameBoard({
             {/* Right rim seat + coach rail */}
             <div className="hidden md:flex w-44 shrink-0 min-h-0 flex-col items-end justify-center gap-2">
               {protoVariant.three !== 'max' && (
-              <div data-proto-rim-seat /* PROTOTYPE */>
-              <OpponentSeat
-                player={rightPlayer}
-                position="right"
-                isCurrentTurn={gameState.currentPlayerIndex === gameState.players.indexOf(rightPlayer)}
-                npcId={NPC_BY_POSITION.right}
-                gameState={gameState}
-                playerIndex={gameState.players.indexOf(rightPlayer)}
-                score={match?.playerScores?.[gameState.players.indexOf(rightPlayer)]}
-              />
-              </div>
+                <div>{renderSeat(right)}</div>
               )}
               <div className="flex w-full min-h-0 flex-col gap-1 overflow-y-auto">
                 {faanProjection && <FaanMeter projection={faanProjection} minFaan={gameState.minFaan} />}
@@ -499,14 +419,12 @@ export default function GameBoard({
         style={{ flex: '0 0 auto' }}
       >
         <div className="game-dock touch-manipulation space-y-1.5 md:space-y-3">
-        {/* Action bar */}
         <ActionBar
           canDiscard={canDiscard}
           canDeclareKong={canDeclareKong}
           kongOptions={kongOptions}
           canDeclareWin={canDeclareWin}
           winShortfall={winShortfall}
-          hasClaimOptions={hasClaimOptions}
           claimOptions={claimOptions}
           discardedTile={gameState.lastDiscardedTile}
           selectedTileName={selectedTile?.nameEnglish}

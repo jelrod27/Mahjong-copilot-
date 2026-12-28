@@ -9,8 +9,6 @@ import { test, expect, type ConsoleMessage } from '@playwright/test';
  * path) will fail this test instead of degrading the offline experience silently.
  */
 
-test.describe.configure({ mode: 'serial' });
-
 const IGNORABLE_CONSOLE_NOISE = [
   /Download the React DevTools/i,
   /\[Fast Refresh\]/i,
@@ -63,8 +61,6 @@ test.describe('Beginner smoke — offline solo path', () => {
     await expect(page.getByTestId('game-board-root')).toBeVisible({ timeout: 60_000 });
     const tiles = page.locator('[data-testid="human-hand-tile"]');
     await expect(tiles.first()).toBeVisible({ timeout: 60_000 });
-    const initialTileCount = await tiles.count();
-    expect(initialTileCount).toBeGreaterThan(0);
 
     // 5 + 6. Selecting a tile enables the discard CTA
     const discardBtn = page.getByTestId('discard-tile-button');

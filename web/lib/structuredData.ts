@@ -1,6 +1,6 @@
 import { AllLevels } from '@/content';
 import type { Level, Lesson } from '@/content/level1';
-import { SITE_NAME, SITE_URL } from './siteMetadata';
+import { REPO_URL, SITE_NAME, SITE_URL } from './siteMetadata';
 
 /**
  * JSON-LD builders.
@@ -36,6 +36,8 @@ export function organizationJsonLd() {
     '@type': 'Organization',
     '@id': ORGANIZATION_ID,
     name: SITE_NAME,
+    logo: url('/apple-icon.png'),
+    sameAs: [REPO_URL],
     url: SITE_URL,
   };
 }
@@ -45,6 +47,7 @@ export function webSiteJsonLd() {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     '@id': WEBSITE_ID,
+    alternateName: '16 Bit Mahjong',
     name: SITE_NAME,
     url: SITE_URL,
     publisher: { '@id': ORGANIZATION_ID },

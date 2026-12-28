@@ -1,5 +1,5 @@
 import { Tile, WindTile } from '@/models/Tile';
-import { MeldInfo, TurnPhase, WinMethod } from '@/models/GameState';
+import { MeldInfo, TurnPhase, ClaimType, WinMethod } from '@/models/GameState';
 
 /** Action that can be submitted to the turn manager */
 export type GameAction =
@@ -9,9 +9,6 @@ export type GameAction =
   | { type: 'DECLARE_WIN' } // self-drawn win
   | { type: 'CLAIM'; claimType: ClaimType; tilesFromHand: Tile[] }
   | { type: 'PASS' };
-
-/** Result of evaluating available claims after a discard */
-export type ClaimType = 'chow' | 'pung' | 'kong' | 'win';
 
 export type TileColor = 'green' | 'orange' | 'red' | 'neutral';
 
@@ -42,8 +39,7 @@ export interface AIDecision {
   reasoning?: string; // for debugging
 }
 
-/** How the winning tile was obtained (canonical definition lives in models/GameState) */
-export type { WinMethod } from '@/models/GameState';
+export type { ClaimType, WinMethod };
 
 /** Scoring context passed to the scorer */
 export interface ScoringContext {

@@ -12,22 +12,14 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-accent text-white border-border/20 hover:bg-accent/90 hover:border-border/40 shadow-[4px_4px_0px_0px_rgba(0,0,0,0.3)]",
-        chip: "ds-btn-chip",
         outline:
           "border-border/30 bg-transparent text-foreground hover:bg-accent/10 hover:border-border/60",
-        secondary:
-          "bg-surface text-foreground border-border/10 hover:bg-surface/80",
         ghost:
           "text-muted-foreground hover:text-foreground hover:bg-elevated/50",
-        cyan: "bg-info/20 text-info border-info/30 hover:bg-info/30 hover:border-info/50",
-        gold: "bg-highlight/20 text-highlight border-highlight/30 hover:bg-highlight/30 hover:border-highlight/50",
       },
       size: {
         default: "h-9 px-4 gap-2",
-        xs: "h-7 px-2 text-xs gap-1",
-        sm: "h-8 px-3 text-sm gap-1.5",
         lg: "h-11 px-6 text-base gap-2",
-        icon: "size-9",
         "icon-sm": "size-8",
       },
     },
@@ -42,7 +34,7 @@ type ButtonProps = React.ComponentPropsWithoutRef<typeof ButtonPrimitive> &
   VariantProps<typeof buttonVariants>
 
 const Button = React.forwardRef<React.ElementRef<typeof ButtonPrimitive>, ButtonProps>(
-  ({ className, variant = "default", size = "default", ...props }, ref) => (
+  ({ className, variant, size, ...props }, ref) => (
     <ButtonPrimitive
       ref={ref}
       data-slot="button"
@@ -53,4 +45,4 @@ const Button = React.forwardRef<React.ElementRef<typeof ButtonPrimitive>, Button
 )
 Button.displayName = "Button"
 
-export { Button, buttonVariants }
+export { Button }

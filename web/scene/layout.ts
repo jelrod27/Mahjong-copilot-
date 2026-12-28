@@ -131,7 +131,6 @@ export function discardBlockNearEdge(): number {
 /** Seat-local x of each tile in a seat's exposed melds, laid out as one row. */
 export function meldRowLocalX(meldTileCounts: readonly number[]): number[][] {
   const totalTiles = meldTileCounts.reduce((sum, n) => sum + n, 0);
-  if (totalTiles === 0) return meldTileCounts.map(() => []);
 
   const runWidth =
     totalTiles * MELD_TILE_PITCH + (meldTileCounts.length - 1) * MELD_GAP;

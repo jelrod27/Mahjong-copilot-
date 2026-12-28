@@ -11,7 +11,7 @@ export default defineConfig({
     include: ['**/__tests__/**/*.test.{ts,tsx}'],
     coverage: {
       reporter: ['text', 'lcov'],
-      include: ['engine/**', 'scene/**', 'presentation/**', 'models/**', 'store/reducers/**', 'components/**'],
+      include: ['engine/**', 'online/**', 'app/api/rooms/**', 'scene/**', 'presentation/**', 'models/**', 'store/reducers/**', 'components/**'],
       exclude: [
         // Spread first: setting `exclude` REPLACES vitest's defaults, and losing
         // them would start counting the test files themselves — which are ~100%

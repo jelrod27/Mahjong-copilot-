@@ -81,6 +81,28 @@ export type ActionLogEntry =
   | { playerId: string; type: 'DECLARE_WIN' }
   | { playerId: string; type: 'PASS' };
 
+// Replay is optional. A damaged log must not prevent a valid match from resuming.
+function isActionLog(value: unknown): value is ActionLogEntry[] {
+  return Array.isArray(value) && value.length <= 2000 && value.every(entry => {
+    if (!entry || typeof entry.playerId !== 'string') return false;
+    switch (entry.type) {
+      case 'DRAW':
+      case 'PASS':
+      case 'DECLARE_WIN':
+        return true;
+      case 'DISCARD':
+      case 'DECLARE_KONG':
+        return typeof entry.tileId === 'string';
+      case 'CLAIM':
+        return ['chow', 'pung', 'kong', 'win'].includes(entry.claimType) &&
+          Array.isArray(entry.tileIds) && entry.tileIds.length <= (entry.claimType === 'win' ? 13 : 3) &&
+          entry.tileIds.every((id: unknown) => typeof id === 'string');
+      default:
+        return false;
+    }
+  });
+}
+
 export interface GameState {
   id: string;
   /** Deterministic seed for this hand: drives the shuffle and AI noise. */
@@ -144,16 +166,8 @@ export interface FourKongDrawResult {
   scoreChanges: number[];
 }
 
-export const getCurrentPlayer = (gameState: GameState): Player => {
-  return gameState.players[gameState.currentPlayerIndex];
-};
-
 export const isGameFinished = (gameState: GameState): boolean => {
   return gameState.phase === GamePhase.FINISHED;
-};
-
-export const getRemainingTiles = (gameState: GameState): number => {
-  return gameState.wall.length;
 };
 
 export const gameStateToJson = (gameState: GameState): Record<string, any> => {
@@ -173,13 +187,10 @@ export const gameStateToJson = (gameState: GameState): Record<string, any> => {
       ...c,
       tiles: c.tiles.map(t => tileToJson(t)),
     })),
-    claimablePlayers: gameState.claimablePlayers,
-    passedPlayers: gameState.passedPlayers,
     createdAt: gameState.createdAt.toISOString(),
     finishedAt: gameState.finishedAt ? gameState.finishedAt.toISOString() : undefined,
     turnStartedAt: gameState.turnStartedAt ? gameState.turnStartedAt.toISOString() : undefined,
     turnHistory: gameState.turnHistory.map(t => gameTurnToJson(t)),
-    ...(gameState.actionLog ? { actionLog: gameState.actionLog } : {}),
   };
 };
 
@@ -222,7 +233,7 @@ export const gameStateFromJson = (json: Record<string, any>): GameState => {
     createdAt: new Date(json.createdAt as string),
     finishedAt: json.finishedAt ? new Date(json.finishedAt as string) : undefined,
     turnHistory: (json.turnHistory as any[])?.map((t: any) => gameTurnFromJson(t)) ?? [],
-    ...(Array.isArray(json.actionLog) ? { actionLog: json.actionLog as ActionLogEntry[] } : {}),
+    ...(isActionLog(json.actionLog) ? { actionLog: json.actionLog } : {}),
     turnTimeLimit: (json.turnTimeLimit as number) ?? 20,
     turnStartedAt: json.turnStartedAt ? new Date(json.turnStartedAt as string) : undefined,
     minFaan: json.minFaan as number | undefined,

@@ -1,24 +1,25 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_SC, Noto_Serif_SC } from "next/font/google";
-import { Analytics } from "@vercel/analytics/react";
+import SiteAnalytics from "@/components/SiteAnalytics";
 import "./globals.css";
 import StoreProvider from "@/store/provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { OG_IMAGE, SITE_NAME, SITE_URL, TITLE_SUFFIX } from "@/lib/siteMetadata";
+import { shareImage } from "@/lib/shareCards";
+import { SITE_NAME, SITE_URL, TITLE_SUFFIX } from "@/lib/siteMetadata";
 import { JsonLd } from "@/components/JsonLd";
 import { organizationJsonLd, webSiteJsonLd } from "@/lib/structuredData";
 
 const notoSans = Noto_Sans_SC({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "variable",
   variable: "--font-noto-sans",
   display: "swap",
 });
 
 const notoSerif = Noto_Serif_SC({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: "variable",
   variable: "--font-noto-serif",
   display: "swap",
 });
@@ -34,19 +35,19 @@ export const metadata: Metadata = {
     template: `%s${TITLE_SUFFIX}`,
   },
   description:
-    'Learn Hong Kong Mahjong from scratch — tiles, sets, scoring, and how a hand actually runs — then play a full game solo against AI. Free, no account, works offline.',
+    'Learn Hong Kong Mahjong with a guided hand. Play solo offline or invite friends to a room. Free, no account required.',
   applicationName: SITE_NAME,
-  alternates: { canonical: '/' },
+  ...(process.env.VERCEL_ENV === 'preview' ? { robots: { index: false, follow: true } } : {}),
   openGraph: {
     // Defaults, so a route that never sets its own openGraph still renders a
     // complete social card rather than a title-less one.
     title: `${SITE_NAME} — Learn and Play Hong Kong Mahjong`,
     description:
-      'Learn Hong Kong Mahjong from scratch — tiles, sets, scoring, and how a hand actually runs — then play a full game solo against AI.',
+      'Learn Hong Kong Mahjong with a guided hand. Play solo offline or invite friends to a room.',
     siteName: SITE_NAME,
     type: 'website',
     locale: 'en_US',
-    images: [OG_IMAGE],
+    images: [shareImage()],
   },
 };
 
@@ -70,7 +71,7 @@ export default function RootLayout({
         <StoreProvider>
           <TooltipProvider>
             {children}
-            <Analytics />
+            <SiteAnalytics />
           </TooltipProvider>
         </StoreProvider>
       </body>

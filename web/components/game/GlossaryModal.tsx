@@ -15,9 +15,6 @@ interface GlossaryModalProps {
  * Compact modal that shows a glossary entry without leaving the active game.
  * Built on @base-ui/react/dialog (the same primitive backing the Sheet
  * component) so focus trap and Escape-to-close come for free.
- *
- * REF-02 acceptance: opens over the game, preserves game state on close,
- * keyboard accessible, links to the full Reference page.
  */
 export default function GlossaryModal({ term, open, onOpenChange }: GlossaryModalProps) {
   const entry = findGlossaryEntry(term);

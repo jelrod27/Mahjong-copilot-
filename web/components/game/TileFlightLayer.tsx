@@ -112,7 +112,7 @@ function FlightClone({ flight, onDone }: { flight: Flight; onDone: (key: string)
     const finish = () => {
       if (destEl) destEl.style.visibility = '';
       if (flight.playSound) {
-        soundManager.play(flight.kind === 'claim' ? 'claim' : 'tilePlace');
+        soundManager.play('tilePlace');
       }
       onDone(flight.key);
     };
@@ -234,20 +234,15 @@ export default function TileFlightLayer({
     // the human player's concealed hand (<=14) plus the latest discard (1).
     // Older discard-pool tiles cannot move again, so skipping them avoids O(N) layout thrash.
     const rects = new Map<string, FlightRect>();
-    const candidateIds = new Set<string>();
     const humanPlayer = gameState.players.find(p => p.id === humanPlayerId);
-    if (humanPlayer) {
-      for (const tile of humanPlayer.hand) {
-        candidateIds.add(tile.id);
-      }
-    }
-    if (lastTile) {
-      candidateIds.add(lastTile.id);
-    }
-    for (const id of candidateIds) {
-      const el = queryVisible(`[data-flight-tile="${id}"]`);
-      if (el) rects.set(id, el.getBoundingClientRect());
-    }
+    const candidateIds = new Set(humanPlayer?.hand.map(tile => tile.id));
+    if (lastTile) candidateIds.add(lastTile.id);
+    document.querySelectorAll('[data-flight-tile]').forEach(el => {
+      const id = el.getAttribute('data-flight-tile');
+      if (!id || !candidateIds.has(id) || rects.has(id)) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) rects.set(id, rect);
+    });
     rectCache.current = rects;
 
     if (newFlights.length > 0) {

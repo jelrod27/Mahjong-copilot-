@@ -27,3 +27,26 @@ test.describe('Sidebar responsive behavior', () => {
     });
   }
 });
+
+test('Learn uses the desktop sidebar and allows toggling when cookies are blocked', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'cookie', {
+      get() { throw new DOMException('Cookie reads blocked', 'SecurityError'); },
+      set() { throw new DOMException('Cookie writes blocked', 'SecurityError'); },
+    });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/learn', { waitUntil: 'networkidle' });
+  expect(errors).toEqual([]);
+  const sidebar = page.locator('[data-slot="sidebar"]');
+  await expect(sidebar).toHaveAttribute('data-state', 'expanded');
+  await page.keyboard.press('Control+b');
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
+  await sidebar.getByRole('link', { name: 'Settings' }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
+  expect(errors).toEqual([]);
+});

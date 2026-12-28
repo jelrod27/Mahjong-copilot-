@@ -7,27 +7,20 @@
  * concealed pungs, all kongs, big/small dragons and winds, heavenly/earthly),
  * seven pairs, win-method bonuses, flowers, payment math, and the min-faan gate.
  *
- * Cases that duplicate scoring.test.ts or engineCorrectness.test.ts are
- * deliberately omitted; this file targets the boundaries and stacking those
- * two files do not pin.
- *
  * Run: npx vitest run engine/__tests__/faanPatterns.test.ts
  */
 
 import { describe, it, expect } from 'vitest';
 import { calculateScore, calculatePayment, meetsMinFaan } from '../scoring';
 import {
-  dot, bam, char, windTile, dragonTile, flowerTile,
+  dot, bam, char, windTile, dragonTile, flowerTile, seasonTile,
+  buildPureOneSuit, buildBigThreeDragons, buildSmallThreeDragons,
+  buildSmallFourWinds, buildSevenPairs, buildThirteenOrphans,
 } from './testHelpers';
-import { WindTile, DragonTile, Tile, TileSuit, TileType } from '@/models/Tile';
+import { WindTile, DragonTile, Tile } from '@/models/Tile';
 import { MeldInfo } from '@/models/GameState';
 import { ScoringContext } from '../types';
 
-/**
- * Limit-hand payout produced by the current engine: BASE (8) * 2^LIMIT_FAN (10)
- * = 8192. The scoring.ts implementation caps limit hands at 8 * 2^10 = 8192;
- * these tests pin that engine output.
- */
 const LIMIT_POINTS = 8 * Math.pow(2, 10); // 8192
 
 /** Default scoring context: East seat, East round, discard win, no flowers. */
@@ -43,12 +36,6 @@ function ctx(overrides: Partial<ScoringContext> = {}): ScoringContext {
   };
 }
 
-/** Sum of awarded faan, treating the chicken fallback as 0. */
-function faanOf(result: { fans: { name: string; fan: number }[]; totalFan: number }): number {
-  if (result.fans.length === 1 && result.fans[0].name === 'Chicken Hand') return 0;
-  return result.totalFan;
-}
-
 function names(result: { fans: { name: string }[] }): string[] {
   return result.fans.map(f => f.name);
 }
@@ -58,17 +45,7 @@ function names(result: { fans: { name: string }[] }): string[] {
 // ============================================================
 
 describe('chicken / minimal hand', () => {
-  // NOTE ON REACHABILITY: a literal 0-faan chicken is not reachable through the
-  // normal fan path of calculateScore. Every valid winning hand picks up at
-  // least one flower-axis faan: No Flowers (1) when flowers is empty, or
-  // Flower Tiles (>=1) when flowers are held. The 0-faan / 8-point branch only
-  // fires through the no-decomposition fallback, which a valid 14-tile win
-  // never hits. So the true scoring floor for a winning hand is 1+ faan.
-  //
-  // This block therefore pins the *minimal reachable* win: a mixed-suit all-chow
-  // hand with no flowers scores All Chows (1) + No Flowers (1) = 2 faan, and is
-  // correctly rejected by the 3-faan gate while passing at minFaan 0.
-  function minimalHand(): { hand: Tile[]; win: Tile } {
+  function twoFaanHand(): { hand: Tile[]; win: Tile } {
     const hand = [
       dot(1, 1), dot(2, 1), dot(3, 1),
       dot(4, 1), dot(5, 1), dot(6, 1),
@@ -79,8 +56,8 @@ describe('chicken / minimal hand', () => {
     return { hand, win: windTile(WindTile.NORTH, 2) };
   }
 
-  it('the minimal reachable win is 2 faan (All Chows + No Flowers), not 0', () => {
-    const { hand, win } = minimalHand();
+  it('scores All Chows and No Flowers for 2 faan', () => {
+    const { hand, win } = twoFaanHand();
     const result = calculateScore(hand, [], ctx({
       winningTile: win,
       seatWind: WindTile.SOUTH,
@@ -91,16 +68,15 @@ describe('chicken / minimal hand', () => {
     expect(result.totalFan).toBe(2);
   });
 
-  it('the 0-faan / 8-point fallback fires only when no decomposition exists', () => {
-    // An empty concealed hand with no melds has no decomposition, so the
-    // fallback chicken branch is the only thing that can fire.
+  it('falls back to a 0-faan chicken hand when no decomposition exists', () => {
     const result = calculateScore([], [], ctx({ winningTile: dot(5, 1) }));
-    expect(faanOf(result)).toBe(0);
+    expect(names(result)).toEqual(['Chicken Hand']);
+    expect(result.totalFan).toBe(0);
     expect(result.totalPoints).toBe(8);
   });
 
-  it('a 2-faan minimal hand is rejected by minFaan 3 but accepted at minFaan 0', () => {
-    const { hand, win } = minimalHand();
+  it('a 2-faan hand is rejected by minFaan 3 but accepted at minFaan 0', () => {
+    const { hand, win } = twoFaanHand();
     const common = { winningTile: win, seatWind: WindTile.SOUTH, prevailingWind: WindTile.WEST, flowers: [] };
     expect(meetsMinFaan(hand, [], ctx({ ...common, minFaan: 3 }))).toBe(false);
     expect(meetsMinFaan(hand, [], ctx({ ...common, minFaan: 0 }))).toBe(true);
@@ -111,23 +87,22 @@ describe('chicken / minimal hand', () => {
 // 2. Common hand / All Chows
 // ============================================================
 
-describe('all chows (common hand)', () => {
-  // 4 chows + non-honor, non-terminal pair. Mixed suits so no one-suit fan.
-  function commonHand(): { hand: Tile[]; win: Tile } {
-    const hand = [
-      dot(1, 1), dot(2, 1), dot(3, 1),
-      dot(4, 1), dot(5, 1), dot(6, 1),
-      bam(1, 1), bam(2, 1), bam(3, 1),
-      char(4, 1), char(5, 1), char(6, 1),
-      dot(8, 1),
-    ];
-    return { hand, win: dot(8, 2) };
-  }
+// 4 chows + non-honor, non-terminal pair. Mixed suits so no one-suit fan.
+function commonHand(): { hand: Tile[]; win: Tile } {
+  const hand = [
+    dot(1, 1), dot(2, 1), dot(3, 1),
+    dot(4, 1), dot(5, 1), dot(6, 1),
+    bam(1, 1), bam(2, 1), bam(3, 1),
+    char(4, 1), char(5, 1), char(6, 1),
+    dot(8, 1),
+  ];
+  return { hand, win: dot(8, 2) };
+}
 
+describe('all chows (common hand)', () => {
   it('awards All Chows with a flower held to suppress No Flowers', () => {
     const { hand, win } = commonHand();
-    // West seat (#3) with Plum (#1) avoids any seat-flower match, so the chow
-    // hand earns All Chows (1) plus the flower-count faan and nothing else.
+    // Plum scores nothing for West and removes the No Flowers bonus.
     const result = calculateScore(hand, [], ctx({
       winningTile: win,
       seatWind: WindTile.WEST,
@@ -135,7 +110,7 @@ describe('all chows (common hand)', () => {
       flowers: [flowerTile('Plum', 1)],
     }));
     expect(names(result)).toContain('All Chows');
-    expect(faanOf(result)).toBeGreaterThanOrEqual(1);
+    expect(result.totalFan).toBe(1);
   });
 
   it('a hand with one pung is NOT all chows', () => {
@@ -152,7 +127,8 @@ describe('all chows (common hand)', () => {
       prevailingWind: WindTile.WEST,
       flowers: [flowerTile('Plum', 1)],
     }));
-    expect(names(result)).not.toContain('All Chows');
+    expect(names(result)).toEqual(['Chicken Hand']);
+    expect(result.totalFan).toBe(0);
   });
 });
 
@@ -207,13 +183,7 @@ describe('all pungs', () => {
 
 describe('one-suit families', () => {
   it('pure one suit does not also award mixed one suit', () => {
-    const hand = [
-      dot(1, 1), dot(2, 1), dot(3, 1),
-      dot(4, 1), dot(5, 1), dot(6, 1),
-      dot(7, 1), dot(8, 1), dot(9, 1),
-      dot(1, 2), dot(2, 2), dot(3, 2),
-      dot(5, 2),
-    ];
+    const hand = buildPureOneSuit().slice(0, 13);
     const result = calculateScore(hand, [], ctx({
       winningTile: dot(5, 3),
       flowers: [flowerTile('Plum', 1)],
@@ -269,13 +239,7 @@ describe('dragon pungs', () => {
 
   it('small three dragons totals 5 faan (two dragon pungs + the set bonus)', () => {
     // 2 dragon pungs + dragon pair + 1 chow + 1 pung. Mixed suits, no wind fan.
-    const hand = [
-      dragonTile(DragonTile.RED, 1), dragonTile(DragonTile.RED, 2), dragonTile(DragonTile.RED, 3),
-      dragonTile(DragonTile.GREEN, 1), dragonTile(DragonTile.GREEN, 2), dragonTile(DragonTile.GREEN, 3),
-      dot(1, 1), dot(2, 1), dot(3, 1),
-      bam(5, 1), bam(5, 2), bam(5, 3),
-      dragonTile(DragonTile.WHITE, 1),
-    ];
+    const hand = buildSmallThreeDragons().slice(0, 13);
     const result = calculateScore(hand, [], ctx({
       winningTile: dragonTile(DragonTile.WHITE, 2),
       seatWind: WindTile.SOUTH,
@@ -288,17 +252,11 @@ describe('dragon pungs', () => {
     const setFan = result.fans.find(f => f.name === 'Small Three Dragons')?.fan ?? 0;
     expect(dragonFan).toBe(2);
     expect(setFan).toBe(3);
-    expect(dragonFan + setFan).toBe(5);
+    expect(result.totalFan).toBe(5);
   });
 
   it('big three dragons is a 10-faan limit hand (limit payout)', () => {
-    const hand = [
-      dragonTile(DragonTile.RED, 1), dragonTile(DragonTile.RED, 2), dragonTile(DragonTile.RED, 3),
-      dragonTile(DragonTile.GREEN, 1), dragonTile(DragonTile.GREEN, 2), dragonTile(DragonTile.GREEN, 3),
-      dragonTile(DragonTile.WHITE, 1), dragonTile(DragonTile.WHITE, 2), dragonTile(DragonTile.WHITE, 3),
-      dot(1, 1), dot(2, 1), dot(3, 1),
-      bam(5, 1),
-    ];
+    const hand = buildBigThreeDragons().slice(0, 13);
     const result = calculateScore(hand, [], ctx({
       winningTile: bam(5, 2),
       flowers: [flowerTile('Plum', 1)],
@@ -354,13 +312,7 @@ describe('wind pungs', () => {
   });
 
   it('small four winds is a limit hand (limit payout)', () => {
-    const hand = [
-      windTile(WindTile.EAST, 1), windTile(WindTile.EAST, 2), windTile(WindTile.EAST, 3),
-      windTile(WindTile.SOUTH, 1), windTile(WindTile.SOUTH, 2), windTile(WindTile.SOUTH, 3),
-      windTile(WindTile.WEST, 1), windTile(WindTile.WEST, 2), windTile(WindTile.WEST, 3),
-      dot(1, 1), dot(2, 1), dot(3, 1),
-      windTile(WindTile.NORTH, 1),
-    ];
+    const hand = buildSmallFourWinds().slice(0, 13);
     const result = calculateScore(hand, [], ctx({
       winningTile: windTile(WindTile.NORTH, 2),
       seatWind: WindTile.WEST,
@@ -396,18 +348,7 @@ describe('wind pungs', () => {
 
 describe('thirteen orphans', () => {
   // 13 distinct terminals/honors, won on a duplicate of one of them.
-  const thirteenDistinct: Tile[] = [
-    dot(1, 1), dot(9, 1),
-    bam(1, 1), bam(9, 1),
-    char(1, 1), char(9, 1),
-    windTile(WindTile.EAST, 1),
-    windTile(WindTile.SOUTH, 1),
-    windTile(WindTile.WEST, 1),
-    windTile(WindTile.NORTH, 1),
-    dragonTile(DragonTile.RED, 1),
-    dragonTile(DragonTile.GREEN, 1),
-    dragonTile(DragonTile.WHITE, 1),
-  ];
+  const thirteenDistinct = buildThirteenOrphans().slice(0, 13);
 
   it('the 13-wait version (won on any duplicate) scores 13 faan at limit payout', () => {
     const result = calculateScore(thirteenDistinct, [], ctx({ winningTile: dragonTile(DragonTile.WHITE, 2) }));
@@ -441,23 +382,13 @@ describe('thirteen orphans', () => {
 
 describe('seven pairs', () => {
   it('awards exactly 4 faan for seven distinct pairs', () => {
-    const hand = [
-      dot(1, 1), dot(1, 2),
-      dot(3, 1), dot(3, 2),
-      dot(5, 1), dot(5, 2),
-      dot(7, 1), dot(7, 2),
-      bam(2, 1), bam(2, 2),
-      bam(4, 1), bam(4, 2),
-      bam(6, 1),
-    ];
+    const hand = buildSevenPairs().slice(0, 13);
     const result = calculateScore(hand, [], ctx({ winningTile: bam(6, 2) }));
     const sevenPairs = result.fans.find(f => f.name === 'Seven Pairs');
     expect(sevenPairs?.fan).toBe(4);
   });
 
   it('a four-of-a-kind does not count as two pairs toward seven pairs', () => {
-    // Six pairs + one four-of-a-kind = 13 distinct kinds collapse to 6 keys,
-    // so isSevenPairs (which requires 7 distinct keys) must reject it.
     const hand = [
       dot(1, 1), dot(1, 2), dot(1, 3),
       dot(3, 1), dot(3, 2),
@@ -641,13 +572,7 @@ describe('all kongs', () => {
 
 describe('self-draw and concealed stacking', () => {
   it('a concealed self-draw pure-one-suit totals 9 faan (7 + 1 + 1)', () => {
-    const hand = [
-      dot(1, 1), dot(2, 1), dot(3, 1),
-      dot(4, 1), dot(5, 1), dot(6, 1),
-      dot(7, 1), dot(8, 1), dot(9, 1),
-      dot(1, 2), dot(2, 2), dot(3, 2),
-      dot(5, 2),
-    ];
+    const hand = buildPureOneSuit().slice(0, 13);
     const result = calculateScore(hand, [], ctx({
       winningTile: dot(5, 3),
       isConcealed: true,
@@ -669,9 +594,7 @@ describe('self-draw and concealed stacking', () => {
 // ============================================================
 
 describe('win-method bonuses', () => {
-  // A known 3-faan base hand: claimed pung of dots + pure one suit is
-  // overkill, so use a plain All Pungs base and read the delta. Simpler:
-  // measure the same hand with and without the win method.
+  // Compare the same hand with and without the win method.
   function basePungHand(): { hand: Tile[]; win: Tile } {
     const hand = [
       dot(1, 1), dot(1, 2), dot(1, 3),
@@ -715,13 +638,7 @@ describe('heavenly precedence', () => {
   it('heavenly hand overrides whatever else the tiles would score', () => {
     // Tiles that would otherwise be Big Three Dragons (also a limit), but with
     // isHeavenly set the result must be named Heavenly Hand, not the tile-based limit.
-    const hand = [
-      dragonTile(DragonTile.RED, 1), dragonTile(DragonTile.RED, 2), dragonTile(DragonTile.RED, 3),
-      dragonTile(DragonTile.GREEN, 1), dragonTile(DragonTile.GREEN, 2), dragonTile(DragonTile.GREEN, 3),
-      dragonTile(DragonTile.WHITE, 1), dragonTile(DragonTile.WHITE, 2), dragonTile(DragonTile.WHITE, 3),
-      dot(1, 1), dot(2, 1), dot(3, 1),
-      bam(5, 1),
-    ];
+    const hand = buildBigThreeDragons().slice(0, 13);
     const result = calculateScore(hand, [], ctx({
       winningTile: bam(5, 2),
       isSelfDrawn: true,
@@ -739,19 +656,8 @@ describe('heavenly precedence', () => {
 // ============================================================
 
 describe('flowers', () => {
-  function plainChowHand(): { hand: Tile[]; win: Tile } {
-    const hand = [
-      dot(1, 1), dot(2, 1), dot(3, 1),
-      dot(4, 1), dot(5, 1), dot(6, 1),
-      bam(1, 1), bam(2, 1), bam(3, 1),
-      char(4, 1), char(5, 1), char(6, 1),
-      dot(8, 1),
-    ];
-    return { hand, win: dot(8, 2) };
-  }
-
   it('zero flowers awards the No Flowers faan', () => {
-    const { hand, win } = plainChowHand();
+    const { hand, win } = commonHand();
     const result = calculateScore(hand, [], ctx({
       winningTile: win,
       seatWind: WindTile.SOUTH,
@@ -766,7 +672,7 @@ describe('flowers', () => {
     // complete set, or as the No Flowers bonus when none are held. Holding two
     // bonus tiles that match neither the seat nor a full set yields zero flower
     // faan, but still removes the No Flowers bonus.
-    const { hand, win } = plainChowHand();
+    const { hand, win } = commonHand();
     const result = calculateScore(hand, [], ctx({
       winningTile: win,
       seatWind: WindTile.WEST, // seat #3; held bonuses are #1 and #2
@@ -780,7 +686,7 @@ describe('flowers', () => {
   });
 
   it('a seat-matching flower adds a Seat Flower faan (East seat + Plum)', () => {
-    const { hand, win } = plainChowHand();
+    const { hand, win } = commonHand();
     const result = calculateScore(hand, [], ctx({
       winningTile: win,
       seatWind: WindTile.EAST,
@@ -792,7 +698,7 @@ describe('flowers', () => {
   });
 
   it('a seat-matching season also adds a Seat Flower faan (East seat + Spring)', () => {
-    const { hand, win } = plainChowHand();
+    const { hand, win } = commonHand();
     const result = calculateScore(hand, [], ctx({
       winningTile: win,
       seatWind: WindTile.EAST,
@@ -803,7 +709,7 @@ describe('flowers', () => {
   });
 
   it('a complete set of all four flowers is worth 2 faan', () => {
-    const { hand, win } = plainChowHand();
+    const { hand, win } = commonHand();
     const result = calculateScore(hand, [], ctx({
       winningTile: win,
       seatWind: WindTile.WEST,
@@ -895,17 +801,3 @@ describe('meetsMinFaan boundary', () => {
     }))).toBe(false);
   });
 });
-
-// ---- local helper: season tile (testHelpers only exposes flowerTile) ----
-function seasonTile(name: string, index: number): Tile {
-  return {
-    id: `season_${index}`,
-    suit: TileSuit.SEASON,
-    type: TileType.BONUS,
-    season: name,
-    nameEnglish: `${name} Season`,
-    nameChinese: '',
-    nameJapanese: '',
-    assetPath: '',
-  };
-}

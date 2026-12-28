@@ -80,19 +80,11 @@ export function getRecommendedQuiz(
   if (unplayed.length > 0) return unplayed[0];
 
   // Tier 2: rank by (mastery rank ascending, lastPlayedAt ascending).
-  const masteryRank: Record<MasteryLevel, number> = {
-    new: 0,
-    'needs-work': 1,
-    improving: 2,
-    mastered: 3,
-  };
-
   const ranked = [...modes].sort((a, b) => {
     const aMastery = deriveMastery(stats.quizzes?.[a]);
     const bMastery = deriveMastery(stats.quizzes?.[b]);
-    if (masteryRank[aMastery] !== masteryRank[bMastery]) {
-      return masteryRank[aMastery] - masteryRank[bMastery];
-    }
+    const rankDiff = MASTERY_LEVELS.indexOf(aMastery) - MASTERY_LEVELS.indexOf(bMastery);
+    if (rankDiff) return rankDiff;
     const aLast = stats.quizzes?.[a]?.lastPlayedAt ?? '';
     const bLast = stats.quizzes?.[b]?.lastPlayedAt ?? '';
     // Older (smaller ISO string) comes first — we want least recently played.

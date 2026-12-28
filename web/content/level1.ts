@@ -8,11 +8,7 @@ export interface Lesson {
   content: string[];
   tiles?: string[]; // tile IDs to display
   quiz?: QuizQuestion[];
-  interactiveType?: 'set-builder' | 'tile-recognition' | null;
-  interactiveData?: {
-    targetSetType?: 'pung' | 'chow' | 'kong' | 'pair';
-    availableTileIds?: string[];
-  };
+  interactiveType?: 'set-builder' | 'hand-builder';
   /** 2-3 short bullets surfaced in the post-lesson completion modal. */
   keyTakeaways?: string[];
   /** Lesson id of the next recommended lesson. Surfaced in the completion modal. */
@@ -21,7 +17,6 @@ export interface Lesson {
 
 export interface QuizQuestion {
   id: string;
-  type: 'identify' | 'match' | 'multiple-choice';
   question: string;
   tileId?: string;
   options: string[];
@@ -45,11 +40,10 @@ export const Level1: Level = {
   description: "Learn to identify all 144 tiles in a mahjong set",
   recommendedAction: "Start here if you are new to Mahjong.",
   lessons: [
-    // LESSON 1: Introduction
     {
       id: "1-1",
       title: "Welcome to Mahjong",
-      subtitle: "What you're getting into",
+      subtitle: "A beginner’s guide to the 144 tiles in a Hong Kong Mahjong set",
       content: [
         "Mahjong is a tile-based game that originated in China during the Qing dynasty.",
         "A standard set has 144 tiles, but don't panic — they follow simple patterns.",
@@ -82,7 +76,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-2-1",
-          type: "identify",
           question: "How many dots are on this tile?",
           tileId: "dot-5",
           options: ["3", "4", "5", "6"],
@@ -91,7 +84,6 @@ export const Level1: Level = {
         },
         {
           id: "q1-2-2",
-          type: "multiple-choice",
           question: "How many copies of each Dot tile exist in a standard set?",
           options: ["2", "3", "4", "5"],
           correctAnswer: "4",
@@ -123,7 +115,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-3-1",
-          type: "identify",
           question: "What does the 1 Bamboo tile typically show?",
           tileId: "bamboo-1",
           options: ["One bamboo stick", "A bird", "A flower", "The number 1"],
@@ -157,7 +148,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-4-1",
-          type: "identify",
           question: "Which number is this Character tile?",
           tileId: "character-3",
           options: ["1", "2", "3", "4"],
@@ -166,7 +156,6 @@ export const Level1: Level = {
         },
         {
           id: "q1-4-2",
-          type: "multiple-choice",
           question: "What does the 萬 character mean?",
           options: ["Hundred", "Thousand", "Ten thousand", "Million"],
           correctAnswer: "Ten thousand",
@@ -181,7 +170,6 @@ export const Level1: Level = {
       nextLessonId: "1-5",
     },
 
-    // LESSON 5: Wind Tiles
     {
       id: "1-5",
       title: "Wind Tiles (風牌)",
@@ -199,7 +187,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-5-1",
-          type: "identify",
           question: "Which wind is this?",
           tileId: "wind-east",
           options: ["East", "South", "West", "North"],
@@ -215,7 +202,6 @@ export const Level1: Level = {
       nextLessonId: "1-6",
     },
 
-    // LESSON 6: Dragon Tiles
     {
       id: "1-6",
       title: "Dragon Tiles (三元牌)",
@@ -232,7 +218,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-6-1",
-          type: "identify",
           question: "A blank or plain framed tile is which dragon?",
           tileId: "dragon-white",
           options: ["Red Dragon", "Green Dragon", "White Dragon", "Not a dragon"],
@@ -248,34 +233,32 @@ export const Level1: Level = {
       nextLessonId: "1-7",
     },
 
-    // LESSON 7: Bonus Tiles (Flowers & Seasons)
     {
       id: "1-7",
       title: "Bonus Tiles (花牌)",
-      subtitle: "Flowers and Seasons — optional but fun",
+      subtitle: "When flowers and seasons earn bonus faan",
       content: [
         "Many sets include 8 Bonus tiles: 4 Flowers and 4 Seasons.",
         "🌸 Flowers: Plum, Orchid, Chrysanthemum, Bamboo",
         "🍂 Seasons: Spring, Summer, Autumn, Winter",
         "These are optional in some variants (Japanese Riichi doesn't use them).",
         "When drawn, you usually set them aside and draw a replacement.",
-        "They give bonus points at the end — free points!",
+        "A tile matching your seat earns one faan. All four flowers or all four seasons score two faan for that set, including the seat tile.",
         "Only 1 copy of each exists (8 total)."
       ],
       tiles: ["flower-1", "flower-2", "flower-3", "flower-4", "season-1", "season-2", "season-3", "season-4"],
       keyTakeaways: [
         "Bonus tiles are 4 Flowers and 4 Seasons — only one copy of each, 8 total.",
         "When you draw one, set it aside and draw a replacement tile from the wall.",
-        "Bonus tiles add free scoring points and never count toward your 13-tile hand.",
+        "Bonus tiles stay outside your hand. Collect none and you earn one faan.",
       ],
       nextLessonId: "1-8",
     },
 
-    // LESSON 8: Summary & Practice
     {
       id: "1-8",
-      title: "Level 1 Complete!",
-      subtitle: "Let's make sure it stuck",
+      title: "Mahjong Tile Identification Quiz",
+      subtitle: "Can you tell suits, honors, flowers and seasons apart in a 144-tile mahjong set?",
       content: [
         "🎉 You now know all 144 tiles!",
         "",
@@ -292,7 +275,6 @@ export const Level1: Level = {
       quiz: [
         {
           id: "q1-8-1",
-          type: "multiple-choice",
           question: "How many tiles are in a standard mahjong set?",
           options: ["108", "126", "136", "144"],
           correctAnswer: "144",
@@ -300,7 +282,6 @@ export const Level1: Level = {
         },
         {
           id: "q1-8-2",
-          type: "multiple-choice",
           question: "Which suit tile shows a bird instead of its number?",
           options: ["1 Dot", "1 Bamboo", "1 Character", "East Wind"],
           correctAnswer: "1 Bamboo",
@@ -308,7 +289,6 @@ export const Level1: Level = {
         },
         {
           id: "q1-8-3",
-          type: "multiple-choice",
           question: "What does a blank or frame-only tile represent?",
           options: ["Missing tile", "White Dragon", "Wild card", "Joker"],
           correctAnswer: "White Dragon",
@@ -323,5 +303,3 @@ export const Level1: Level = {
     }
   ]
 };
-
-export default Level1;

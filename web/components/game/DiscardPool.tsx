@@ -112,6 +112,31 @@ function DiscardPool({
 }: DiscardPoolProps) {
   const { newTileIds, ghostTiles } = useDiscardAnimation(discards, playerDiscards);
 
+  const renderTiles = (tiles: Tile[], ghosts: GhostTileEntry[]) => (
+    <>
+      {tiles.map(tile => (
+        <TileWrapper
+          key={tile.id}
+          tile={tile}
+          isLast={tile.id === lastDiscardedTile?.id}
+          claimHighlight={claimHighlight ?? false}
+          isNew={newTileIds.has(tile.id)}
+          isGhost={false}
+        />
+      ))}
+      {ghosts.map(entry => (
+        <TileWrapper
+          key={`ghost-${entry.tile.id}`}
+          tile={entry.tile}
+          isLast={false}
+          claimHighlight={false}
+          isNew={false}
+          isGhost={true}
+        />
+      ))}
+    </>
+  );
+
   // If per-player discards are provided, show sectioned view
   if (playerDiscards && playerNames) {
     const ghostOwners = new Set(ghostTiles.map(g => g.playerId).filter(Boolean));
@@ -127,29 +152,7 @@ function DiscardPool({
                 {playerNames[playerId] ?? playerId}
               </div>
               <div className="flex flex-wrap gap-px">
-                {playerDiscards[playerId].map(tile => (
-                  <TileWrapper
-                    key={tile.id}
-                    tile={tile}
-                    isLast={tile.id === lastDiscardedTile?.id}
-                    claimHighlight={claimHighlight ?? false}
-                    isNew={newTileIds.has(tile.id)}
-                    isGhost={false}
-                  />
-                ))}
-                {/* Ghost tiles for departure animation — scoped to the player who discarded them */}
-                {ghostTiles
-                  .filter(entry => entry.playerId === playerId)
-                  .map(entry => (
-                    <TileWrapper
-                      key={`ghost-${entry.tile.id}`}
-                      tile={entry.tile}
-                      isLast={false}
-                      claimHighlight={false}
-                      isNew={false}
-                      isGhost={true}
-                    />
-                  ))}
+                {renderTiles(playerDiscards[playerId], ghostTiles.filter(entry => entry.playerId === playerId))}
               </div>
             </div>
           ))}
@@ -167,26 +170,7 @@ function DiscardPool({
   return (
     <div className="ds-panel p-1 md:p-2">
       <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-px min-h-[80px] md:min-h-[120px]">
-        {discards.map((tile) => (
-          <TileWrapper
-            key={tile.id}
-            tile={tile}
-            isLast={tile.id === lastDiscardedTile?.id}
-            claimHighlight={claimHighlight ?? false}
-            isNew={newTileIds.has(tile.id)}
-            isGhost={false}
-          />
-        ))}
-        {ghostTiles.map(entry => (
-          <TileWrapper
-            key={`ghost-${entry.tile.id}`}
-            tile={entry.tile}
-            isLast={false}
-            claimHighlight={false}
-            isNew={false}
-            isGhost={true}
-          />
-        ))}
+        {renderTiles(discards, ghostTiles)}
       </div>
       {discards.length === 0 && (
         <div className="flex items-center justify-center h-[80px] md:h-[120px] text-muted-foreground font-sans text-xs md:text-sm">

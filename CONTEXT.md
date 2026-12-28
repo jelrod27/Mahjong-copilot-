@@ -1,4 +1,4 @@
-# 16 Bit Mahjong
+# 16-Bit Mahjong
 
 A Hong Kong Mahjong learning and solo play platform, extending to private-room
 online play. This glossary fixes the vocabulary shared by the engine, the
@@ -31,7 +31,7 @@ everyone else. Say Hand, Round, or Match.
 ### Online play
 
 **Room**:
-The private container that players join by code or link. A room outlives the
+A place players join by private invite or casual matching. A room outlives the
 matches played inside it, so the same group can play again without re-sharing
 the code.
 _Avoid_: Table, Lobby, Game room
@@ -52,9 +52,16 @@ player disconnects. A seat's occupant may change mid-match; the seat does not.
 _Avoid_: Controller, Owner, Driver
 
 **Host**:
-The player who created a room. Chooses the room's settings — match mode, faan
-minimum, whether assists are on.
+The guest who can deal the next hand and, in private rooms, start a Cup,
+lock the room or remove a guest. Hosting can transfer on disconnect.
 _Avoid_: Owner, Admin, Creator
+
+**Club Cup**:
+Four hands in a private room. Each seat deals once and keeps its points
+across changes of occupant. The highest total wins, including ties.
+
+**Online hand**:
+One server-managed deal with one to four guests and NPCs in all other seats.
 
 **Online match**:
 A match whose four seats were all occupied by players at the deal. Stays an

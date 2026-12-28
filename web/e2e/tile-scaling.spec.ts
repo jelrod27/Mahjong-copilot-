@@ -31,23 +31,11 @@ async function loadGameWithViewport(page: Page, viewport: { width: number; heigh
 
 test.describe('Tile scaling across viewports', () => {
   test('human-hand tile width scales with viewport, holds its floor on mobile, and never overflows', async ({ page }) => {
-    const widths: Record<ViewportName, number> = {
-      iphoneSE: 0,
-      iphoneXR: 0,
-      ipad: 0,
-      laptop720: 0,
-      laptop600: 0,
-      desktop: 0,
-    };
-
-    const lastTileRights: Record<ViewportName, number> = {
-      iphoneSE: 0,
-      iphoneXR: 0,
-      ipad: 0,
-      laptop720: 0,
-      laptop600: 0,
-      desktop: 0,
-    };
+    const measurements = () => Object.fromEntries(
+      Object.keys(VIEWPORTS).map(name => [name, 0]),
+    ) as Record<ViewportName, number>;
+    const widths = measurements();
+    const lastTileRights = measurements();
 
     for (const [name, viewport] of Object.entries(VIEWPORTS) as [ViewportName, { width: number; height: number }][]) {
       const { firstTile, lastTile } = await loadGameWithViewport(page, viewport);

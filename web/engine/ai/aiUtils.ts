@@ -17,13 +17,10 @@ export function countVisibleTiles(gameState: GameState, playerIndex: number): Ma
     counts.set(key, (counts.get(key) || 0) + 1);
   };
 
-  // Own hand
   for (const t of gameState.players[playerIndex].hand) inc(t);
 
-  // All discards
   for (const t of gameState.discardPile) inc(t);
 
-  // All exposed melds (all players)
   for (const player of gameState.players) {
     for (const meld of player.melds) {
       if (!meld.isConcealed) {
@@ -42,7 +39,6 @@ export function countVisibleTiles(gameState: GameState, playerIndex: number): Ma
     }
   }
 
-  // Flowers (all players)
   for (const player of gameState.players) {
     for (const t of player.flowers) inc(t);
   }
@@ -50,10 +46,6 @@ export function countVisibleTiles(gameState: GameState, playerIndex: number): Ma
   return counts;
 }
 
-/**
- * Check if a tile is "safe" — all 4 copies are visible, or it was recently
- * discarded by the target player (they won't win off their own discard).
- */
 /**
  * `visible` is optional so a caller evaluating many candidate tiles against one
  * unchanged state can build the map once and pass it in. Both this and
@@ -94,7 +86,6 @@ export function tileDangerScore(
   const key = tileKey(tile);
   const visibleCount = visible.get(key) || 0;
 
-  // Safe tiles have 0 danger
   if (visibleCount >= 4) return 0;
 
   let danger = 0;
@@ -102,7 +93,6 @@ export function tileDangerScore(
   // Fewer copies visible = more dangerous (opponents might be collecting)
   danger += (4 - visibleCount) * 2;
 
-  // Check each opponent's discard pattern
   for (let i = 0; i < gameState.players.length; i++) {
     if (i === playerIndex) continue;
     const opponent = gameState.players[i];
@@ -114,7 +104,6 @@ export function tileDangerScore(
       const totalDiscards = opponentDiscards.length;
 
       if (totalDiscards > 3 && suitDiscards === 0) {
-        // Opponent hasn't discarded any of this suit — suspicious
         danger += 3;
       }
     }
@@ -130,10 +119,6 @@ export function tileDangerScore(
   return danger;
 }
 
-/**
- * Categorize a tile for discard priority.
- * Lower = safer to discard (in general).
- */
 /**
  * Detect if an opponent appears dangerous (likely close to winning).
  * Checks exposed meld count, discard pattern, and late-game state.

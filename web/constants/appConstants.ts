@@ -1,13 +1,4 @@
 export class AppConstants {
-  // App Info
-  static readonly APP_NAME = 'Mahjong Learning App';
-  static readonly APP_VERSION = '1.0.0';
-
-  // Tile Constants
-  static readonly TOTAL_TILES = 144;
-  static readonly TILES_PER_SUIT = 36; // 9 tiles × 4 copies
-  static readonly HONOR_TILES = 28; // 7 types × 4 copies
-  static readonly FLOWER_SEASON_TILES = 8; // 4 flowers + 4 seasons
 
   // Mahjong Variants
   static readonly VARIANTS = [
@@ -46,13 +37,6 @@ export class AppConstants {
   static readonly MUSIC_ENABLED_KEY = 'music_enabled';
   /** Stored 0-100 so it round-trips through setInt. */
   static readonly MUSIC_VOLUME_KEY = 'music_volume';
-  /**
-   * Music level for a fresh install and for "reset to defaults". Shared so
-   * those two cannot drift: a reset that restores a different value than a new
-   * install is the kind of difference nobody notices until it is reported as
-   * "reset does not work".
-   */
+  /** Shared by fresh installs and reset to defaults. */
   static readonly DEFAULT_MUSIC_VOLUME = 70;
-  static readonly OFFLINE_PROGRESS_KEY = 'offline_progress';
 }
-

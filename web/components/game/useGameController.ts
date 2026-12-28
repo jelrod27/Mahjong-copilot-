@@ -10,7 +10,6 @@ import { Tile, tilesMatch } from '@/models/Tile';
 import { applyAction, buildWinScoringContext, getLegalClaims, canDeclareSelfDrawnWin, scoreSelfDrawnHand, canActInClaimWindow } from '@/engine/turnManager';
 import { advanceMatch, startNextHand } from '@/engine/matchManager';
 import { getBestClaimSubmission } from '@/engine/claiming';
-import { canPlayerWin } from '@/engine/winDetection';
 import { calculateScore, calculatePayment, LIMIT_FAN } from '@/engine/scoring';
 import { AvailableClaim, ScoringResult, DEFAULT_MIN_FAAN } from '@/engine/types';
 import type { TileHeatOverlay } from '@/engine/shantenHeat';
@@ -18,7 +17,7 @@ import type { DisplayMode, GameSpeed } from '@/store/actions/settingsActions';
 import type { FaanProjection } from '@/engine/faanProjection';
 import soundManager from '@/lib/soundManager';
 import type { TileVoiceLanguage } from '@/lib/tileVoice';
-import { loadGame, clearSavedGame, type MatchSaveSlot } from '@/lib/matchStorage';
+import { loadGame, type MatchSaveSlot } from '@/lib/matchStorage';
 import { useMatchPersistence } from './useMatchPersistence';
 import { useLearningAids } from './useLearningAids';
 import { useTileVoiceCallouts } from './useTileVoiceCallouts';
@@ -28,7 +27,7 @@ import { NpcRosterMode } from '@/lib/rosterRotation';
 import { RosterId } from '@/lib/cosmetics';
 import * as Sentry from '@sentry/nextjs';
 import { startAiTurn } from './aiTurnRunner';
-import { launchDailyMatch, launchParlourMatch, launchStandardMatch } from './matchLaunch';
+import { launchDailyMatch, launchParlourMatch, launchStandardMatch, restoreSoloSeats } from './matchLaunch';
 import type { KongOption } from './KongSelector';
 
 const HUMAN_ID = 'human-player';
@@ -80,9 +79,10 @@ const CLAIM_TIMEOUT_STANDARD = 10000;
 const CLAIM_TIMEOUT_TRAINING = 20000;
 const DEBOUNCE_MS = 200;
 
-export type TablePreset = 'standard' | 'training';
+export type TablePreset = 'standard' | 'training' | 'guided' | 'practice';
 
 function claimTimeoutForPreset(preset: TablePreset): number {
+  if (preset === 'guided') return 0;
   return preset === 'training' ? CLAIM_TIMEOUT_TRAINING : CLAIM_TIMEOUT_STANDARD;
 }
 
@@ -100,6 +100,7 @@ export interface TenpaiStatus {
 export interface GameController {
   game: GameState | null;
   match: MatchState | null;
+  storageBlocked: boolean;
   selectedTileId: string | undefined;
   suggestedTileId: string | undefined;
   tutorAdvice: TutorAdvice | null;
@@ -117,7 +118,6 @@ export interface GameController {
   scoringResult: ScoringResult | null;
   faanProjection: FaanProjection | null;
   claimTimeoutMs: number;
-  tablePreset: TablePreset;
   selectTile: (tile: Tile) => void;
   /** Returns true when the discard was accepted, false when the engine/debounce rejected it. */
   discardSelected: () => boolean;
@@ -129,8 +129,6 @@ export interface GameController {
   kongOptions: KongOption[];
   /** Returns true when the win was accepted, false when rejected. */
   declareWin: () => boolean;
-  /** Returns true when the claim was accepted, false when the engine rejected it. */
-  submitClaim: (claimType: ClaimType, tilesFromHand: Tile[]) => boolean;
   /** Submit a specific chow combination (from ChowSelector). Returns true when accepted. */
   submitChow: (tilesFromHand: Tile[]) => boolean;
   /** Recomputes best claim from live game state (avoids stale tile refs), then submits. Returns true when accepted. */
@@ -139,10 +137,6 @@ export interface GameController {
   pass: () => boolean;
   startNewGame: (difficulty: 'easy' | 'medium' | 'hard', mode?: GameMode) => void;
   continueToNextHand: () => void;
-  /** Resume an in-progress match from localStorage. */
-  resumeGame: () => boolean;
-  /** Clear any saved match and reset to a fresh game. */
-  clearSavedGame: () => void;
   canDeclareKong: boolean;
   canDeclareWin: boolean;
   /**
@@ -210,14 +204,14 @@ export default function useGameController(
   fixedNpcRoster: RosterId = 'default',
   onMatchRosterResolved?: (rosterId: RosterId) => void,
   parlourFloor?: number,
-  dailyMode: boolean = false,
+  dailyMode: boolean | { date: string; replay: boolean } = false,
   displayMode: DisplayMode = 'tutor',
   gameSpeed: GameSpeed = 'normal',
   onMatchFinished?: (match: MatchState, finalHandId: string) => void,
+  paused = false,
 ): GameController {
   const claimTimeoutMs = claimTimeoutForPreset(tablePreset);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>(initialDifficulty);
-  const [mode, setMode] = useState<GameMode>(initialMode);
   const [game, setGame] = useState<GameState | null>(null);
   const [match, setMatch] = useState<MatchState | null>(null);
   const [selectedTileId, setSelectedTileId] = useState<string | undefined>();
@@ -295,9 +289,8 @@ export default function useGameController(
 
   const startNewGame = useCallback((newDifficulty: 'easy' | 'medium' | 'hard', newMode?: GameMode) => {
     if (dailyMode) {
-      const launched = launchDailyMatch();
+      const launched = launchDailyMatch(typeof dailyMode === 'object' ? dailyMode.date : undefined);
       setDifficulty(launched.difficulty);
-      setMode(launched.mode);
       setMatch(launched.match);
       setGame(launched.match.currentHand);
       resetHandState();
@@ -308,7 +301,6 @@ export default function useGameController(
       const launched = launchParlourMatch(parlourFloor);
       if (launched) {
         setDifficulty(launched.difficulty);
-        setMode(launched.mode);
         setMatch(launched.match);
         setGame(launched.match.currentHand);
         resetHandState();
@@ -326,18 +318,26 @@ export default function useGameController(
     });
     if (launched.resolvedRoster) onMatchRosterResolved?.(launched.resolvedRoster);
     setDifficulty(launched.difficulty);
-    setMode(launched.mode);
     setMatch(launched.match);
     setGame(launched.match.currentHand);
     resetHandState();
   }, [initialMode, resetHandState, initialMinFaan, npcRosterMode, fixedNpcRoster, onMatchRosterResolved, parlourFloor, dailyMode]);
 
-  const saveSlot: MatchSaveSlot = parlourFloor ? `parlour-${parlourFloor}` : dailyMode ? 'daily' : 'solo';
+  // Play with Hints keeps standard timers but shares the guided hand's save policy.
+  const disposable = tablePreset === 'guided' || tablePreset === 'practice' ||
+    (typeof dailyMode === 'object' && dailyMode.replay);
+  const saveSlot: MatchSaveSlot | null = disposable ? null
+    : parlourFloor ? `parlour-${parlourFloor}` : dailyMode ? 'daily' : 'solo';
+  const [storageBlocked, setStorageBlocked] = useState(false);
   const readActiveSave = useCallback(() => {
-    const saved = loadGame(saveSlot);
+    if (!saveSlot) return null;
+    const saved = loadGame(saveSlot, () => setStorageBlocked(true));
     if (!saved?.match || saved.match.phase === 'finished') return null;
-    if (dailyMode && saved.game?.seed !== dailySeed()) return null;
-    return { ...saved, match: saved.match };
+    if (dailyMode) {
+      const date = typeof dailyMode === 'object' ? new Date(dailyMode.date) : undefined;
+      if (saved.game?.seed !== dailySeed(date)) return null;
+    }
+    return restoreSoloSeats(saved.match, saved.game);
   }, [saveSlot, dailyMode]);
 
   // GameEntry remounts this controller when the requested table changes.
@@ -348,41 +348,24 @@ export default function useGameController(
     initialized.current = true;
     const saved = readActiveSave();
     if (saved) {
+      // Scores are already settled between hands. If the recap is missing,
+      // continue the match instead of waiting forever for a board to render.
+      const resumed = saved.match.phase === 'betweenHands' && !saved.game
+        ? startNextHand({ ...saved.match, humanPlayerId: HUMAN_ID })
+        : saved.match;
       // Restores a match from localStorage on mount. The saved blob is not
       // reachable during render and this deliberately runs once.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setMatch(saved.match);
-      setGame(saved.game ?? saved.match.currentHand ?? null);
+      setMatch(resumed);
+      setGame(saved.game ?? resumed.currentHand);
       setDifficulty(saved.match.difficulty);
-      setMode(saved.match.mode);
     } else {
       startNewGame(initialDifficulty, initialMode);
     }
   }, [initialDifficulty, initialMode, startNewGame, readActiveSave]);
 
-  /** Try to resume a saved match from localStorage. Returns true on success. */
-  const resumeGame = useCallback((): boolean => {
-    const saved = readActiveSave();
-    if (!saved) return false;
-
-    setMatch(saved.match);
-    setGame(saved.game ?? saved.match.currentHand ?? null);
-
-    // Carry over difficulty/mode from the saved match
-    setDifficulty(saved.match.difficulty);
-    setMode(saved.match.mode);
-
-    return true;
-  }, [readActiveSave]);
-
-  /** Clear any saved match and reset to a fresh game. */
-  const clearSavedGameAndReset = useCallback(() => {
-    clearSavedGame(saveSlot);
-    startNewGame(initialDifficulty, initialMode);
-  }, [initialDifficulty, initialMode, startNewGame, saveSlot]);
-
   // Neither saving nor finishing this table may change another table's save.
-  useMatchPersistence(match, game, saveSlot);
+  useMatchPersistence(match, game, storageBlocked ? null : saveSlot);
 
   const continueToNextHand = useCallback(() => {
     const currentMatch = matchRef.current;
@@ -396,16 +379,13 @@ export default function useGameController(
 
   const { draw: effectiveDrawDelay, discard: effectiveDiscardDelay } =
     resolveAiDelays(difficulty, gameSpeed);
-  const isHumanTurn = game?.currentPlayerIndex === humanIndex;
   const isGameOver = game?.phase === GamePhase.FINISHED;
   const isMatchOver = match?.phase === 'finished';
 
   // Apply an action and update state (with rapid-click debouncing for human).
-  // `bypassDebounce` is for the claim countdown's forced auto-pass retry — a
-  // timer expiry is not a human double-tap, so it must not be swallowed by
-  // the same guard that protects against one.
+  // Machine-driven draws and forced passes must neither use up the player's
+  // first tap nor be rejected by a previous one.
   const doAction = useCallback((playerId: string, action: any, opts?: { bypassDebounce?: boolean }): GameState | null => {
-    // Debounce human actions
     if (playerId === HUMAN_ID) {
       const now = Date.now();
       if (!opts?.bypassDebounce) {
@@ -502,17 +482,6 @@ export default function useGameController(
     return !!next;
   }, [doAction]);
 
-  const submitClaim = useCallback((claimType: ClaimType, tilesFromHand: Tile[]): boolean => {
-    const next = doAction(HUMAN_ID, { type: 'CLAIM', claimType, tilesFromHand });
-    if (next) {
-      updateClaimOptions([]);
-      updateClaimTimer(0);
-      clearAdvice();
-      soundManager.play(claimType === 'win' ? 'win' : 'claim');
-    }
-    return !!next;
-  }, [doAction, updateClaimTimer, updateClaimOptions, clearAdvice]);
-
   const claimBest = useCallback((): boolean => {
     const current = gameRef.current;
     if (!current || current.phase !== GamePhase.PLAYING || current.turnPhase !== 'claim') return false;
@@ -587,8 +556,6 @@ export default function useGameController(
   const winShortfall: WinShortfall | null = (() => {
     if (!game || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) return null;
     if (canDeclareWin) return null;
-    const player = game.players[humanIndex];
-    if (!canPlayerWin(player.hand, player.melds)) return null;
     const result = scoreSelfDrawnHand(game, humanIndex);
     if (!result) return null;
     return { currentFaan: result.totalFan, minFaan: game.minFaan ?? DEFAULT_MIN_FAAN };
@@ -598,6 +565,8 @@ export default function useGameController(
   const { turnTimer, turnTimeout } = useHumanTurnTimers({
     game,
     gameRef,
+    paused,
+    untimed: tablePreset === 'guided',
     humanIndex,
     humanId: HUMAN_ID,
     selectedTileIdRef,
@@ -608,7 +577,7 @@ export default function useGameController(
 
   // === AI turn processing — single in-flight chain (no draw/discard race) ===
   useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) {
+    if (paused || !game || game.phase !== GamePhase.PLAYING) {
       aiCancelRef.current?.();
       aiCancelRef.current = null;
       processingRef.current = false;
@@ -623,13 +592,8 @@ export default function useGameController(
       setAiEpoch(n => n + 1);
     };
 
-    // Claim windows are simultaneous, so `currentPlayerIndex` names the seat
-    // that will draw if every claim is declined — never a claimant. Pick AI
-    // claimants off the engine's eligibility predicate instead. One seat per
-    // pass: each chain bumps aiEpoch when it finishes, which re-runs this
-    // effect for the next eligible seat. Serialising them here is invisible
-    // (each takes ~150ms) and keeps the one-in-flight-token invariant that
-    // aiTurnRunner is built around.
+    // Claims are simultaneous. currentPlayerIndex names the next draw seat,
+    // so schedule one eligible AI at a time as the claim state changes.
     if (game.turnPhase === 'claim') {
       if (aiBusyRef.current || processingRef.current) return;
       // The discarder check is NOT redundant with eligibility: startAiTurn
@@ -645,8 +609,7 @@ export default function useGameController(
       aiCancelRef.current = startAiTurn(game, {
         seatIndex: claimSeat,
         delays: { draw: effectiveDrawDelay, discard: effectiveDiscardDelay },
-        claimDelayMs: 150,
-        apply: (playerId, action) => doAction(playerId, action),
+        apply: doAction,
         getGame: () => gameRef.current,
         // Release WITHOUT bumping aiEpoch. A claim window advances on
         // passedPlayers / pendingClaims, both already dependencies, so the next
@@ -684,16 +647,15 @@ export default function useGameController(
     // follow-ups after DRAW. Cancel only when leaving AI play (branches above).
     aiCancelRef.current = startAiTurn(game, {
       delays: { draw: effectiveDrawDelay, discard: effectiveDiscardDelay },
-      claimDelayMs: 150,
-      apply: (playerId, action) => doAction(playerId, action),
+      apply: doAction,
       getGame: () => gameRef.current,
       onComplete: releaseAiChain,
     });
-  }, [game?.currentPlayerIndex, game?.turnPhase, game?.phase, game?.passedPlayers?.length, game?.pendingClaims?.length, doAction, effectiveDrawDelay, effectiveDiscardDelay, aiEpoch]);
+  }, [paused, game?.currentPlayerIndex, game?.turnPhase, game?.phase, game?.passedPlayers?.length, game?.pendingClaims?.length, doAction, effectiveDrawDelay, effectiveDiscardDelay, aiEpoch]);
 
   // === Claim detection: show options immediately when claim phase starts (don't wait for currentPlayerIndex) ===
   useEffect(() => {
-    if (!game || game.phase !== GamePhase.PLAYING) return;
+    if (paused || !game || game.phase !== GamePhase.PLAYING) return;
     if (game.turnPhase !== 'claim') {
       // Claim options are armed from a phase transition and cleared here when it
       // ends, so the window closes on the same edge that opened it.
@@ -731,7 +693,7 @@ export default function useGameController(
     if (claims.length > 0) {
       updateClaimOptions(claims);
       // Only start timer if not already running
-      if (claimTimerRef.current <= 0) updateClaimTimer(claimTimeoutMs);
+      if (claimTimeoutMs && claimTimerRef.current <= 0) updateClaimTimer(claimTimeoutMs);
       soundManager.play('turnAlert');
     } else if (canActInClaimWindow(game, HUMAN_ID)) {
       // The human is admitted to the window but holds nothing to claim, so
@@ -749,6 +711,7 @@ export default function useGameController(
       }
     }
   }, [
+    paused,
     game?.turnPhase,
     game?.lastDiscardedTile?.id,
     game?.lastDiscardedBy,
@@ -768,11 +731,8 @@ export default function useGameController(
     // Bug #8: stop ticking as soon as the hand ends (robbing-the-kong win, wall
     // exhaustion, etc.) or the claim opportunity is gone — otherwise the
     // interval keeps calling pass() against a FINISHED state.
-    if (claimOptions.length === 0) return;
-    if (!game || game.phase !== GamePhase.PLAYING || game.turnPhase !== 'claim') {
-      // Reset timer synchronously so lingering UI also clears.
-      // Bug #8 guard: stops the claim countdown the moment the hand ends, which
-      // is a transition rather than a value.
+    if (!claimTimeoutMs || claimOptions.length === 0) return;
+    if (paused || !game || game.phase !== GamePhase.PLAYING || game.turnPhase !== 'claim') {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (claimTimer !== 0) updateClaimTimer(0);
       return;
@@ -804,17 +764,12 @@ export default function useGameController(
       const next = Math.max(0, prev - 100);
       updateClaimTimer(next);
       if (next === 0) {
-        // Time's up — retry every tick until it takes. This is intentionally
-        // NOT one-shot (unlike a "the countdown just crossed zero" sound
-        // would be): a single rejected forcePass() must not wedge the hand
-        // forever, which is exactly the bug this replaces. The guard above —
-        // turnPhase leaving 'claim', the rotation moving off our seat, or
-        // claimOptionsRef going empty — is what stops the retries.
+        // Retry while eligible so a rejected forcePass() cannot stall the hand.
         forcePass();
       }
     }, 100);
     return () => clearInterval(interval);
-  }, [claimOptions.length > 0 && game?.turnPhase === 'claim', game?.phase, humanIndex, forcePass]);
+  }, [paused, claimTimeoutMs, claimOptions.length > 0 && game?.turnPhase === 'claim', game?.phase, humanIndex, forcePass]);
 
   // === Scoring on hand over ===
   useEffect(() => {
@@ -864,7 +819,6 @@ export default function useGameController(
 
     setScoringResult(result);
 
-    // Advance the match
     const advancedMatch = advanceMatch(currentMatch, game, result);
     matchRef.current = advancedMatch;
     if (advancedMatch.phase === 'finished' && onMatchFinished) {
@@ -886,15 +840,14 @@ export default function useGameController(
   }
 
   return {
-    game, match, selectedTileId, suggestedTileId, tutorAdvice, tenpaiStatus,
+    game, match, storageBlocked, selectedTileId, suggestedTileId, tutorAdvice, tenpaiStatus,
     tileClassifications, heatOverlays, claimOptions, claimTimer, turnTimer, turnTimeout, isGameOver, isMatchOver,
     scoringResult: match?.phase === 'betweenHands'
       ? match.handResults.at(-1)?.scoringResult ?? null
       : scoringResult,
-    faanProjection, claimTimeoutMs, tablePreset,
+    faanProjection, claimTimeoutMs,
     selectTile, discardSelected, sortHand, declareKong, declareWin,
-    submitClaim, submitChow, claimBest, pass, startNewGame, continueToNextHand,
-    resumeGame, clearSavedGame: clearSavedGameAndReset,
+    submitChow, claimBest, pass, startNewGame, continueToNextHand,
     canDeclareKong, kongOptions, canDeclareWin, winShortfall,
   };
 }

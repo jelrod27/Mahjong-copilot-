@@ -1,9 +1,9 @@
 'use client';
 
-import { Tile, TileType } from '@/models/Tile';
+import { TileType } from '@/models/Tile';
 import { GameState } from '@/models/GameState';
 import { calculateShanten } from '@/engine/winDetection';
-import { isSafeTile } from '@/engine/ai/aiUtils';
+import { countVisibleTiles, isSafeTile } from '@/engine/ai/aiUtils';
 import { Sparkles } from 'lucide-react';
 
 interface HintOverlayProps {
@@ -13,26 +13,19 @@ interface HintOverlayProps {
   onToggle: () => void;
 }
 
-export interface HintData {
-  shantenCount: number;
-  safeTileIds: Set<string>;
-  suggestedDiscardId: string | undefined;
-}
-
-export function computeHints(game: GameState, humanPlayerIndex: number): HintData {
+function computeHints(game: GameState, humanPlayerIndex: number) {
   const player = game.players[humanPlayerIndex];
   const hand = player.hand.filter(t => t.type !== TileType.BONUS);
 
   const shantenCount = calculateShanten(hand, player.melds);
 
+  const visible = countVisibleTiles(game, humanPlayerIndex);
   const safeTileIds = new Set<string>();
   for (const tile of hand) {
-    if (isSafeTile(tile, game, humanPlayerIndex)) {
-      safeTileIds.add(tile.id);
-    }
+    if (isSafeTile(tile, game, humanPlayerIndex, visible)) safeTileIds.add(tile.id);
   }
 
-  return { shantenCount, safeTileIds, suggestedDiscardId: undefined };
+  return { shantenCount, safeTileIds };
 }
 
 const chip =

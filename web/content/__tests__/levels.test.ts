@@ -7,9 +7,6 @@ describe('Content Levels', () => {
   });
 
   it('should number levels sequentially from 1 with no gaps', () => {
-    // Derived rather than hardcoded: this previously asserted exactly
-    // [1..6] and broke when Level 7 was added, which told us nothing
-    // useful. What matters is that ids are gapless and start at 1.
     const ids = AllLevels.map(l => l.id);
     expect(ids).toEqual(AllLevels.map((_, i) => i + 1));
   });
@@ -73,7 +70,6 @@ describe('Content Levels', () => {
     it('every level has a non-empty recommendedAction', () => {
       for (const level of AllLevels) {
         expect(level.recommendedAction, `level ${level.id} missing recommendedAction`).toBeTruthy();
-        expect(level.recommendedAction!.length).toBeGreaterThan(0);
       }
     });
   });

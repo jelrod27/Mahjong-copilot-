@@ -29,7 +29,6 @@ vi.mock('@/lib/soundManager', () => ({
 
 const applyActionMock = vi.fn();
 vi.mock('@/engine/turnManager', () => ({
-  initializeGame: vi.fn(),
   applyAction: (...args: unknown[]) => applyActionMock(...args),
   buildWinScoringContext: vi.fn(() => null),
   // Delegate to the claiming mock so tests arm claims in one place
@@ -61,12 +60,10 @@ vi.mock('@/engine/matchManager', () => ({
 
 const getAvailableClaimsMock = vi.fn(() => [] as unknown[]);
 vi.mock('@/engine/claiming', () => ({
-  getAvailableClaims: (...args: unknown[]) => getAvailableClaimsMock(...args),
   getBestClaimSubmission: vi.fn(() => null),
 }));
 
 vi.mock('@/engine/winDetection', () => ({
-  isWinningHand: vi.fn(() => false),
   canPlayerWin: vi.fn(() => false),
   calculateShanten: vi.fn(() => 8),
 }));
@@ -178,19 +175,60 @@ const passesByHuman = () =>
 
 // ---- Tests ----------------------------------------------------------------
 
+beforeEach(() => {
+  vi.useFakeTimers();
+  applyActionMock.mockReset();
+  advanceMatchMock.mockClear();
+  initializeMatchMock.mockReset();
+  getAvailableClaimsMock.mockReset();
+  getAvailableClaimsMock.mockReturnValue([]);
+});
+
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+});
+
 describe('useGameController timer race / leak fixes', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    applyActionMock.mockReset();
-    advanceMatchMock.mockClear();
-    initializeMatchMock.mockReset();
-    getAvailableClaimsMock.mockReset();
-    getAvailableClaimsMock.mockReturnValue([]);
+  it('starts the full clock only when a welcome dialog has closed', () => {
+    const game = makeGame();
+    initializeMatchMock.mockReturnValue(makeMatch(game));
+    applyActionMock.mockReturnValue(game);
+    const { result, rerender } = renderHook((paused: boolean) => useGameController(
+      'easy', 'quick', true, true, undefined, 'off', 'standard', 'auto', 'default',
+      undefined, undefined, false, 'tutor', 'normal', undefined, paused,
+    ), { initialProps: true });
+
+    act(() => { vi.advanceTimersByTime(30_000); });
+    expect(result.current.turnTimer).toBe(0);
+    expect(applyActionMock).not.toHaveBeenCalled();
+    rerender(false);
+    expect(result.current.turnTimer).toBe(20_000);
+    act(() => { vi.advanceTimersByTime(20_000); });
+    expect(discardsByHuman()).toHaveLength(1);
   });
 
-  afterEach(() => {
-    vi.clearAllTimers();
-    vi.useRealTimers();
+  it('does not pass a guided claim even after a minute of reading', () => {
+    const game = makeGame({
+      turnPhase: 'claim',
+      currentPlayerIndex: 1,
+      lastDiscardedBy: 'ai1',
+      lastDiscardedTile: makeTile('d1'),
+      claimablePlayers: [HUMAN_ID],
+    });
+    initializeMatchMock.mockReturnValue(makeMatch(game));
+    getAvailableClaimsMock.mockReturnValue([
+      { claimType: 'pung', tilesFromHand: [game.players[0].hand], priority: 2 },
+    ]);
+    applyActionMock.mockReturnValue({ ...game, turnPhase: 'draw' });
+
+    const { result } = renderHook(() => useGameController('easy', 'single', true, false, 0, 'off', 'guided'));
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(result.current.claimOptions).toHaveLength(1);
+    expect(result.current.claimTimer).toBe(0);
+    expect(passesByHuman()).toHaveLength(0);
+    act(() => { expect(result.current.pass()).toBe(true); });
+    expect(passesByHuman()).toHaveLength(1);
   });
 
   it('Bug #7: two rapid discardSelected() calls only produce one applyAction', () => {
@@ -291,11 +329,6 @@ describe('useGameController timer race / leak fixes', () => {
       (state: GameState, playerId: string, action: { type: string }) => {
         if (playerId !== HUMAN_ID || action.type !== 'PASS') return state;
         humanPassAttempts += 1;
-        // The first PASS is rejected (e.g. a race with another resolution).
-        // Every attempt after succeeds and leaves the claim phase. Stay on
-        // the human's own seat (turnPhase 'discard', currentPlayerIndex the
-        // human) so this doesn't incidentally wake the AI-turn effect for
-        // seats we aren't testing here.
         // Reject the first TWO attempts. The manual tap below consumes #1,
         // so the countdown's forced pass at the zero tick is #2 and is ALSO
         // rejected — meaning only a genuine RETRY on a later tick reaches #3
@@ -402,11 +435,7 @@ describe('useGameController timer race / leak fixes', () => {
   });
 
   it('Plan 013: does not spin when the human is not an eligible claimant', () => {
-    // The engine's handlePass rejects whenever currentPlayerIndex is not this
-    // player. If the countdown expires while the rotation is still at an AI
-    // seat, retrying can NEVER succeed — and a 10Hz retry also refreshes the
-    // human debounce window every tick, silently swallowing every tap the
-    // player makes. Bounded retries are the fix; this pins it.
+    // forcePass bypasses debounce but still requires eligibility, regardless of seat order.
     const claimGame = makeGame({
       turnPhase: 'claim',
       currentPlayerIndex: 1,
@@ -424,7 +453,6 @@ describe('useGameController timer race / leak fixes', () => {
       (state: GameState, playerId: string, action: { type: string }) => {
         if (playerId !== HUMAN_ID || action.type !== 'PASS') return state;
         humanPassAttempts += 1;
-        // Mirror the real engine: a PASS off our rotation turn is rejected.
         return null;
       },
     );
@@ -435,7 +463,6 @@ describe('useGameController timer race / leak fixes', () => {
     act(() => { vi.advanceTimersByTime(10_500); });
     act(() => { vi.advanceTimersByTime(30_000); });
 
-    // Unbounded retry produced ~300 attempts here before the rotation guard.
     expect(humanPassAttempts).toBeLessThan(5);
   });
 
@@ -487,20 +514,6 @@ describe('useGameController timer race / leak fixes', () => {
 });
 
 describe('useGameController auto-discard respects player selection (Plan 012)', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    applyActionMock.mockReset();
-    advanceMatchMock.mockClear();
-    initializeMatchMock.mockReset();
-    getAvailableClaimsMock.mockReset();
-    getAvailableClaimsMock.mockReturnValue([]);
-  });
-
-  afterEach(() => {
-    vi.clearAllTimers();
-    vi.useRealTimers();
-  });
-
   it('auto-discard discards the selected tile', () => {
     // hand = [t1, t2]; lastDrawnTile defaults to t1 (hand[0]). Select t2 —
     // the tile that is NOT lastDrawnTile — so this only passes if the

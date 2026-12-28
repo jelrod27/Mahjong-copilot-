@@ -1,14 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   PARLOUR_FLOORS, getFloor, floorSupportCast, getParlourProgress,
   recordFloorWin, recordFloorAttempt, isFloorUnlocked,
 } from '../parlour';
 
 const KEY = '16bit-mahjong-parlour';
-
-beforeEach(() => {
-  window.localStorage.removeItem(KEY);
-});
 
 describe('floor definitions', () => {
   it('defines nine floors in ascending order with unique rivals', () => {

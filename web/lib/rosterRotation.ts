@@ -34,7 +34,7 @@ function writeMatchCounter(value: number): void {
   try {
     localStorage.setItem(AppConstants.MATCH_ROSTER_COUNTER_KEY, String(Math.max(0, value)));
   } catch {
-    // Best-effort — rotation still works in-memory for this session.
+    // A blocked write leaves the previous roster counter in place.
   }
 }
 

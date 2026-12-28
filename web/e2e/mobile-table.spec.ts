@@ -17,12 +17,13 @@ async function checkTable(page: Page) {
   const boxes = await tiles.evaluateAll(buttons => buttons.map(button => {
     const { x, y, width, height } = button.getBoundingClientRect();
     return {
-      top: y,
+      top: y, width, height,
       visible: x >= 0 && y >= 0 && x + width <= innerWidth && y + height <= innerHeight,
       tappable: button.contains(document.elementFromPoint(x + width / 2, y + height / 2)),
     };
   }));
-  if (page.viewportSize()!.width < 500) {
+  expect(boxes.every(b => b.width >= 44 && b.height >= 44), JSON.stringify(boxes)).toBe(true);
+  if (page.viewportSize()!.width < 700) {
     expect(boxes.filter(b => b.top === boxes[0].top)).toHaveLength(7);
     expect(boxes.filter(b => b.top === boxes[7].top)).toHaveLength(7);
   }
@@ -36,7 +37,7 @@ test('solo keeps all tiles and the discard pool available through rotation', asy
   await page.goto('/play/game?difficulty=easy');
   await expect(page.getByTestId('discard-tile-button')).toBeVisible();
   await hideDevTools(page);
-  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [480, 832], [568, 320], [844, 390], [1280, 600], [768, 1024]]) {
+  for (const [width, height] of [[320, 568], [375, 667], [390, 844], [480, 832], [500, 659], [568, 320], [640, 360], [700, 400], [844, 390], [1280, 600], [768, 1024]]) {
     await page.setViewportSize({ width, height });
     await checkTable(page);
   }
@@ -107,6 +108,28 @@ test('practice keeps the full rack visible, waits for input and exits to practic
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: /Leave.*practice/i }).tap();
   await expect(page.getByRole('button', { name: /Play with Hints/ })).toBeVisible();
+});
+
+test('the same coaching answer survives closing and reopening the drawer', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/api/coach', route => {
+    requests++;
+    return route.fulfill({ json: {
+      source: 'offline', headline: 'Watch the discards',
+      explanation: 'Look for the matching tiles.', nextTip: 'Keep a pair.',
+    } });
+  });
+  await page.goto('/play/game/practice');
+  const tools = page.getByRole('button', { name: /Coach tools/ });
+  await tools.tap();
+  await page.getByRole('button', { name: /Ask Uncle Gam why/ }).tap();
+  const answer = page.getByText('Look for the matching tiles.');
+  await expect(answer).toBeVisible();
+  await tools.tap();
+  await expect(answer).toBeHidden();
+  await tools.tap();
+  await expect(answer).toBeVisible();
+  expect(requests).toBe(1);
 });
 
 test('the solo discard clock follows Settings when starting and resuming', async ({ page }) => {

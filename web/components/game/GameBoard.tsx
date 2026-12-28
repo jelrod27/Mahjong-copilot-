@@ -13,6 +13,7 @@ import { useAppSelector } from '@/store/hooks';
 import { getRoster, getTableFelt } from '@/lib/cosmetics';
 import { NpcId } from '@/content/npcs';
 import DiscardPool from './DiscardPool';
+import { discardLabel } from './discardLabel';
 import GameHUD, { type PracticeControls } from './GameHUD';
 import PracticeHints from './PracticeHints';
 import ActionBar from './ActionBar';
@@ -123,7 +124,8 @@ export default function GameBoard({
         // Announces a transition, not a derived value: this fires on the edge
         // where a discard first appears, tracked through the refs above. No
         // render-time expression reproduces "this just changed".
-        announceToast({ message: `${discarder.name} discarded ${gameState.lastDiscardedTile?.nameEnglish}`, discard: true });
+        const action = gameState.isRobKongOpportunity ? 'added to a Kong with' : 'discarded';
+        announceToast({ message: `${discarder.name} ${action} ${gameState.lastDiscardedTile?.nameEnglish}`, discard: true });
       }
     }
 
@@ -145,6 +147,7 @@ export default function GameBoard({
   }, [
     gameState.lastDiscardedTile,
     gameState.lastDiscardedBy,
+    gameState.isRobKongOpportunity,
     gameState.players,
     humanPlayerId,
   ]);
@@ -235,11 +238,7 @@ export default function GameBoard({
     />
   );
   const suggested = humanPlayer.hand.find(tile => tile.id === suggestedTileId);
-  const latest = gameState.discardPile.at(-1);
-  const owner = latest && gameState.players.find(player =>
-    gameState.playerDiscards[player.id]?.at(-1)?.id === latest.id,
-  );
-  const lastDiscard = latest && owner ? `${owner.name} · ${latest.nameEnglish}` : undefined;
+  const lastDiscard = discardLabel(gameState);
 
   return (
     <div
@@ -573,8 +572,8 @@ export default function GameBoard({
           </div>
         )}
 
-        {/* Player hand — wraps to two rows on narrow portrait screens (PlayerHand.tsx) */}
-        <div className="w-full max-w-full">
+        {/* Player hand — wraps to two rows on narrow screens (PlayerHand.tsx) */}
+        <div className="game-rack w-full max-w-full">
           <PlayerHand
             tiles={humanPlayer.hand}
             selectedTileId={selectedTileId}

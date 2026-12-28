@@ -59,7 +59,7 @@ function PlayerHand({
   return (
     <div
       ref={containerRef}
-      className="game-hand-row flex flex-wrap sm:flex-nowrap items-end justify-center gap-px gap-y-1 px-1 sm:min-w-min sm:gap-0.5"
+      className="game-hand-row flex flex-wrap min-[700px]:flex-nowrap items-end justify-center gap-px gap-y-1 px-1 min-[700px]:min-w-min min-[700px]:gap-0.5"
     >
       {tiles.map((tile) => {
         const isLastDrawn = tile.id === lastDrawnTileId;
@@ -69,7 +69,7 @@ function PlayerHand({
         return (
           <div
             key={tile.id}
-            className={`shrink-0 ${isLastDrawn ? 'ml-1 sm:ml-3' : ''}`}
+            className={`shrink-0 ${isLastDrawn ? 'ml-1 min-[700px]:ml-3' : ''}`}
             data-testid="human-hand-tile"
             data-flight-tile={tile.id}
           >

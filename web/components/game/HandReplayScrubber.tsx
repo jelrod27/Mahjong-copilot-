@@ -154,7 +154,12 @@ export default function HandReplayScrubber({
               className="rounded-lg border border-border/30 bg-surface/40 p-2.5 space-y-2"
               data-testid="replay-visual-board"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                className="flex flex-wrap items-center justify-between gap-2"
+              >
                 <span className="font-display text-[9px] uppercase tracking-wider text-muted-foreground">
                   Your hand at turn {activeFrame.turnNumber}
                 </span>

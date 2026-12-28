@@ -74,9 +74,15 @@ describe('KongSelector and ActionBar multi-kong flow', () => {
     expect(onKong).not.toHaveBeenCalled();
     expect(screen.getByTestId('kong-selector')).toBeInTheDocument();
 
+    expect(screen.getByRole('button', { name: /concealed kong/i })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: /^Kong$/i })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: /^Kong$/i }));
+
     // Picking the second kong passes its exact tile
     fireEvent.click(screen.getByRole('button', { name: /add-to-pung kong/i }));
     expect(onKong).toHaveBeenCalledWith(KONG_OPT_2.tile);
+    expect(screen.getByRole('button', { name: /^Kong$/i })).toHaveFocus();
   });
 
   it('resets kong picker when the human discard turn ends so it does not auto-reopen later', () => {

@@ -37,8 +37,13 @@ describe('HandReplayScrubber visual replay', () => {
     expect(screen.getByTestId('replay-shanten-badge')).toBeInTheDocument();
     expect(screen.getByText(/Your hand at turn 1/i)).toBeInTheDocument();
 
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(/turn 1.*shanten.*Wall/i);
+    expect(status.querySelector('[data-testid^="tile-"]')).toBeNull();
+
     // Jump back to opening deal (turn 0)
     fireEvent.click(screen.getByRole('button', { name: /jump to first turn/i }));
+    expect(status).toHaveTextContent(/turn 0.*shanten.*Wall/i);
     expect(screen.getByText(/Your hand at turn 0/i)).toBeInTheDocument();
   });
 });

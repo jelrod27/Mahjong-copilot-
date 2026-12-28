@@ -1,5 +1,6 @@
 'use client';
 
+import { useLayoutEffect, useRef } from 'react';
 import { Tile } from '@/models/Tile';
 import RetroTile from './RetroTile';
 
@@ -22,6 +23,11 @@ interface KongSelectorProps {
  * (e.g. two concealed four-of-a-kinds, or a concealed kong plus an add-to-pung).
  */
 export default function KongSelector({ options, onSelect, onCancel }: KongSelectorProps) {
+  const firstChoice = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    firstChoice.current?.focus();
+  }, []);
+
   return (
     <div className="space-y-1.5 md:space-y-2 py-1 md:py-2 px-1 md:px-2" data-testid="kong-selector">
       <div className="text-center mb-1">
@@ -33,8 +39,9 @@ export default function KongSelector({ options, onSelect, onCancel }: KongSelect
         </p>
       </div>
       <div className="flex flex-col items-center gap-1.5 md:gap-2">
-        {options.map((option) => (
+        {options.map((option, index) => (
           <button
+            ref={index === 0 ? firstChoice : undefined}
             key={`${option.kind}-${option.tile.id}`}
             type="button"
             aria-label={`Declare ${option.kind === 'concealed' ? 'concealed' : 'add-to-pung'} kong of ${option.tile.nameEnglish}`}

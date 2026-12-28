@@ -15,6 +15,7 @@
  */
 
 import { useState, useRef, useCallback, useLayoutEffect } from 'react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { GameState } from '@/models/GameState';
 import { Tile } from '@/models/Tile';
 import RetroTile from './RetroTile';
@@ -34,11 +35,6 @@ interface Flight {
   to: FlightRect;
   kind: 'discard' | 'claim';
   playSound: boolean;
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' &&
-    !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
 /**
@@ -152,8 +148,8 @@ export default function TileFlightLayer({
   const prevMeldCounts = useRef<Record<string, number> | null>(null);
   const flightSeq = useRef(0);
 
+  const reduce = useMediaQuery('(prefers-reduced-motion: reduce)');
   useLayoutEffect(() => {
-    const reduce = prefersReducedMotion();
     const lastTile = gameState.lastDiscardedTile;
     const meldCounts = Object.fromEntries(
       gameState.players.map(p => [p.id, p.melds.length]),
@@ -251,7 +247,7 @@ export default function TileFlightLayer({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFlights(prev => [...prev, ...newFlights]);
     }
-  }, [gameState, humanPlayerId]);
+  }, [gameState, humanPlayerId, reduce]);
 
   const removeFlight = useCallback((key: string) => {
     setFlights(prev => prev.filter(f => f.key !== key));

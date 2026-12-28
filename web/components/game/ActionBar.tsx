@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Tile } from '@/models/Tile';
 import { TurnPhase } from '@/models/GameState';
 import { AvailableClaim } from '@/engine/types';
@@ -112,6 +112,19 @@ export default function ActionBar({
 
   const showKongPicker = pickingKong && isHumanDiscardTurn && kongOptions.length > 1;
 
+  const pickerWasOpen = useRef(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const kongButtonRef = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    if (pickerWasOpen.current && !showKongPicker && isHumanDiscardTurn) {
+      const actions = actionsRef.current;
+      // The chosen Kong may have consumed the last option, leaving Discard disabled.
+      (kongButtonRef.current ?? actions?.querySelector<HTMLButtonElement>('button:enabled') ?? actions)?.focus();
+    }
+    pickerWasOpen.current = showKongPicker;
+  }, [showKongPicker, isHumanDiscardTurn]);
+
   // Give transient feedback even for a debounced tap.
   const handleActionResult = (button: Exclude<ShakeTarget, null>, accepted: boolean) => {
     if (accepted) return;
@@ -157,7 +170,7 @@ export default function ActionBar({
           </p>
         )}
         <TurnTimer timeRemaining={turnTimer} totalTime={turnTimeout} />
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div ref={actionsRef} tabIndex={-1} className="flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
             data-testid="discard-tile-button"
@@ -179,6 +192,7 @@ export default function ActionBar({
           {hintButton}
           {canDeclareKong && (
             <button
+              ref={kongButtonRef}
               type="button"
               className={`ds-btn-highlight min-h-[48px] px-5 py-2.5 font-display text-sm font-semibold ${
                 shakingButton === 'kong' ? 'animate-screen-shake' : ''

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render } from '@testing-library/react';
 import TileFlightLayer from '../TileFlightLayer';
 import { GamePhase, type GameState } from '@/models/GameState';
 import { TileSuit, TileType, WindTile, type Tile } from '@/models/Tile';
@@ -59,8 +59,33 @@ function makeGameState(handTile: Tile, lastDiscardedTile: Tile): GameState {
 }
 
 describe('TileFlightLayer bounded DOM measurements', () => {
+  let media: EventTarget & { matches: boolean };
   beforeEach(() => {
+    media = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal('matchMedia', () => media);
     document.body.innerHTML = '';
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('primes hand and discard positions when reduced motion ends without a game update', () => {
+    media.matches = true;
+    const measure = vi.fn(() => new DOMRect(0, 0, 30, 40));
+    for (const id of ['hand_1', 'last_discard']) {
+      const tile = document.createElement('div');
+      tile.dataset.flightTile = id;
+      tile.getBoundingClientRect = measure;
+      document.body.append(tile);
+    }
+    const game = makeGameState(makeTile('hand_1'), makeTile('last_discard'));
+    render(<TileFlightLayer gameState={game} humanPlayerId="human" />);
+    expect(measure).not.toHaveBeenCalled();
+    act(() => {
+      media.matches = false;
+      media.dispatchEvent(new Event('change'));
+    });
+    expect(measure).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('.tile-flight-layer')).toBeNull();
   });
 
   it('measures only human hand tiles and lastDiscardedTile, skipping older discard pool tiles', () => {

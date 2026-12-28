@@ -146,19 +146,25 @@ export function buildVisualReplay(
     .map((p, index) => (p.isAI ? { index, difficulty: p.aiDifficulty ?? 'medium', personality: p.aiPersonality } : null))
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
-  let state = initializeGame({
-    playerNames: finishedState.players.map(p => p.name),
-    aiPlayers,
-    seatIds: [first.id, second.id, third.id, fourth.id],
-    humanPlayerId: first.id,
-    variant: finishedState.variant,
-    dealerIndex,
-    seatWinds: finishedState.players.map(p => p.seatWind),
-    prevailingWind: finishedState.prevailingWind,
-    turnTimeLimit: finishedState.turnTimeLimit,
-    minFaan: finishedState.minFaan,
-    seed: finishedState.seed,
-  });
+  let state: GameState;
+  try {
+    state = initializeGame({
+      playerNames: finishedState.players.map(p => p.name),
+      aiPlayers,
+      seatIds: [first.id, second.id, third.id, fourth.id],
+      humanPlayerId: first.id,
+      variant: finishedState.variant,
+      dealerIndex,
+      seatWinds: finishedState.players.map(p => p.seatWind),
+      prevailingWind: finishedState.prevailingWind,
+      turnTimeLimit: finishedState.turnTimeLimit,
+      minFaan: finishedState.minFaan,
+      seed: finishedState.seed,
+    });
+  } catch {
+    // A damaged room seed may encode an out-of-range shuffle index.
+    return null;
+  }
 
   // Replaying does not need to build another copy of the log at every step.
   state = { ...state, actionLog: undefined };

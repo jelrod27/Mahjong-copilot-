@@ -139,6 +139,11 @@ describe('buildVisualReplay', () => {
     expect(gameStateToJson(redactFor(pending, 1)).actionLog).toBeUndefined();
   });
 
+  it('falls back to the timeline for an invalid saved wall replay', () => {
+    const saved = { ...competingClaims(), seed: 'room-v1:' + 'ff'.repeat(143) };
+    expect(buildVisualReplay(saved, 'human-player')).toBeNull();
+  });
+
   it('drops malformed replay data without losing a playable saved hand', () => {
     const saved = gameStateToJson(competingClaims());
     saved.actionLog.push({ type: 'CLAIM', playerId: 'ai_1', claimType: 'chow' });

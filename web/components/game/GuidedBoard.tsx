@@ -106,6 +106,7 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
             canDiscard={!!selected}
             selectedTileName={selected?.nameEnglish}
             canDeclareKong={controller.canDeclareKong}
+            kongOptions={controller.kongOptions}
             canDeclareWin={controller.canDeclareWin}
             claimOptions={controller.claimOptions}
             discardedTile={game.lastDiscardedTile}

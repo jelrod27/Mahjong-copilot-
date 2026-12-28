@@ -32,6 +32,14 @@ describe('SetBuilder', () => {
     expect(screen.getByText('Available Tiles')).toBeInTheDocument();
   });
 
+  it('keeps the visible rank and suit available to assistive technology', () => {
+    render(<SetBuilder availableTiles={testTiles} />);
+    const tile = screen.getAllByRole('button', { name: '1' })[0];
+    expect(tile).toHaveAccessibleDescription('1 Dot');
+    fireEvent.click(tile);
+    expect(tile).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('check button is disabled when no tiles selected', () => {
     render(<SetBuilder availableTiles={testTiles} />);
     const checkBtn = screen.getByText('Check Set');

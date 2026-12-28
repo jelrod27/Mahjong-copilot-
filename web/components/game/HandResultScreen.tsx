@@ -322,7 +322,7 @@ export default function HandResultScreen({
           );
         })()}
 
-        <HandReplayScrubber gameState={gameState} />
+        <HandReplayScrubber gameState={gameState} humanPlayerId={match.humanPlayerId} />
 
         {match.mode !== 'single' && (
           <div className="mb-5 rounded-lg border border-border/25 bg-surface/35 p-3 text-center font-sans text-xs text-muted-foreground md:text-sm">

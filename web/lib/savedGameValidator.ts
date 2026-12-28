@@ -418,6 +418,9 @@ export function validateSavedGamePayload(parsed: unknown): ValidationResult {
       if (hand.players[0].id !== rawMatch.humanPlayerId || hand.players[0].isAI) {
         return fail('hand does not match the human seat');
       }
+      if (hand.players.slice(1).some(player => player.isAI !== true)) {
+        return fail('solo opponents must be AI players');
+      }
     }
   }
 

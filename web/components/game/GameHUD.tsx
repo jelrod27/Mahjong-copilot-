@@ -15,6 +15,7 @@ interface GameHUDProps {
   prevailingWind: WindTile;
   turnPhase: TurnPhase;
   handNumber?: number;
+  matchMode?: 'quick' | 'full' | 'single';
 }
 
 const WIND_CHARS: Record<WindTile, string> = {
@@ -22,6 +23,13 @@ const WIND_CHARS: Record<WindTile, string> = {
   [WindTile.SOUTH]: '南',
   [WindTile.WEST]: '西',
   [WindTile.NORTH]: '北',
+};
+
+const ROUND_INDEX: Record<WindTile, number> = {
+  [WindTile.EAST]: 1,
+  [WindTile.SOUTH]: 2,
+  [WindTile.WEST]: 3,
+  [WindTile.NORTH]: 4,
 };
 
 const PHASE_LABELS: Record<TurnPhase, string> = {
@@ -64,11 +72,15 @@ export default function GameHUD({
   prevailingWind,
   turnPhase,
   handNumber,
+  matchMode,
 }: GameHUDProps) {
   const router = useRouter();
   const [soundOn, setSoundOn] = useState(soundManager.isEnabled());
   const showTutor = useAppSelector((s) => s.settings.showTutor);
   const dispatch = useAppDispatch();
+
+  const totalRounds = matchMode === 'full' ? 4 : matchMode ? 1 : null;
+  const roundIndex = ROUND_INDEX[prevailingWind] ?? 1;
 
   const leaveToMenu = () => {
     if (
@@ -94,8 +106,11 @@ export default function GameHUD({
   return (
     <div className="flex w-full items-center justify-between gap-2 font-sans text-xs">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="shrink-0 rounded-md border border-highlight/30 bg-highlight/10 px-1.5 py-0.5 font-display text-[10px] font-semibold tracking-wide text-highlight">
+        <span data-testid="round-progress-badge" className="shrink-0 rounded-md border border-highlight/30 bg-highlight/10 px-1.5 py-0.5 font-display text-[10px] font-semibold tracking-wide text-highlight">
           {WIND_CHARS[prevailingWind]}
+          {totalRounds != null && (
+            <span className="ml-0.5">· R{roundIndex}/{totalRounds}</span>
+          )}
           {handNumber != null && (
             <span className="ml-0.5 font-normal text-muted-foreground">· H{handNumber}</span>
           )}

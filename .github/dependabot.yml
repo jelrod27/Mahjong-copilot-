@@ -13,7 +13,7 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
 
-      # Three.js 0.188 removed GTAOPass, which the WebGL prototype uses.
+      # Review renderer API changes separately from other web updates.
       three-js:
         applies-to: version-updates
         patterns: ["three", "@types/three"]

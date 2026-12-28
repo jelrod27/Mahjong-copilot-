@@ -21,11 +21,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Tile, tileKey } from '@/models/Tile';
 import { isGameFinished, type GameState, type MeldInfo } from '@/models/GameState';
 import type { TilePalette } from '@/lib/cosmetics';
+import { TileOcclusionPass } from './TileOcclusionPass';
 import { tileArtSrc } from './tileArt';
 import { createNpcRigSet } from './npcRig';
 import { makeFeltTextures, makeWoodTextures, makeRimGeometry } from './boardMaterials';
@@ -246,7 +246,7 @@ export default function ThreeTable(props: ThreeTableProps) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = isMax ? 0.92 : isBoard ? 1.05 : 1.15;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -289,8 +289,6 @@ export default function ThreeTable(props: ThreeTableProps) {
     let pmrem: THREE.PMREMGenerator | null = null;
     let envRT: THREE.WebGLRenderTarget | null = null;
     let composer: EffectComposer | null = null;
-    let bloomPass: UnrealBloomPass | null = null;
-    let gtaoPass: GTAOPass | null = null;
     if (isMax) {
       pmrem = new THREE.PMREMGenerator(renderer);
       envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
@@ -306,30 +304,14 @@ export default function ThreeTable(props: ThreeTableProps) {
       const composerTarget = new THREE.WebGLRenderTarget(drawSize.width, drawSize.height, {
         type: THREE.HalfFloatType,
         samples: 4,
+        depthTexture: new THREE.DepthTexture(drawSize.width, drawSize.height),
       });
       composer = new EffectComposer(renderer, composerTarget);
       composer.addPass(new RenderPass(scene, camera));
 
-      // Ambient occlusion is where depth actually reads on this board: the
-      // contact line under every tile, the crevices in the wall stacks, the
-      // gaps between meld rows. It only ever darkens, so unlike extra geometry
-      // or a brighter rim it buys depth without pulling the eye to the table.
-      gtaoPass = new GTAOPass(scene, camera, 1, 1);
-      gtaoPass.output = GTAOPass.OUTPUT.Default;
-      gtaoPass.blendIntensity = 0.85;
-      gtaoPass.updateGtaoMaterial({
-        // World units. A tile is 0.62 wide, so this samples roughly half a tile
-        // — enough to catch tile-to-felt contact without darkening whole areas.
-        radius: 0.34,
-        distanceExponent: 1.4,
-        thickness: 0.6,
-        scale: 1.05,
-        samples: 16,
-        screenSpaceRadius: false,
-      });
-      composer.addPass(gtaoPass);
+      composer.addPass(new TileOcclusionPass(camera));
 
-      bloomPass = new UnrealBloomPass(
+      const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(1, 1),
         0.12, // strength — a sheen on lit tile edges, not a glow filter
         0.55, // radius
@@ -942,10 +924,8 @@ export default function ThreeTable(props: ThreeTableProps) {
         backMaterial.dispose();
         matCache.forEach(m => m.dispose());
         createdTextures.forEach(tex => tex.dispose());
-        // EffectComposer.dispose() frees its own swap buffers and copy pass but
-        // NOT the passes it was given, so each one needs disposing by name.
-        gtaoPass?.dispose();
-        bloomPass?.dispose();
+        // EffectComposer owns the swap buffers and copy pass only.
+        composer?.passes.forEach(pass => pass.dispose());
         composer?.dispose();
         envRT?.dispose();
         pmrem?.dispose();

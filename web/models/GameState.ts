@@ -72,6 +72,37 @@ export interface GameTurn {
   timestamp: Date;
 }
 
+/** Compact deterministic action record enabling exact post-hand board replay from seed. */
+export type ActionLogEntry =
+  | { playerId: string; type: 'DRAW' }
+  | { playerId: string; type: 'DISCARD'; tileId: string }
+  | { playerId: string; type: 'CLAIM'; claimType: ClaimType; tileIds: string[] }
+  | { playerId: string; type: 'DECLARE_KONG'; tileId: string }
+  | { playerId: string; type: 'DECLARE_WIN' }
+  | { playerId: string; type: 'PASS' };
+
+// Replay is optional. A damaged log must not prevent a valid match from resuming.
+function isActionLog(value: unknown): value is ActionLogEntry[] {
+  return Array.isArray(value) && value.length <= 2000 && value.every(entry => {
+    if (!entry || typeof entry.playerId !== 'string') return false;
+    switch (entry.type) {
+      case 'DRAW':
+      case 'PASS':
+      case 'DECLARE_WIN':
+        return true;
+      case 'DISCARD':
+      case 'DECLARE_KONG':
+        return typeof entry.tileId === 'string';
+      case 'CLAIM':
+        return ['chow', 'pung', 'kong', 'win'].includes(entry.claimType) &&
+          Array.isArray(entry.tileIds) && entry.tileIds.length <= (entry.claimType === 'win' ? 13 : 3) &&
+          entry.tileIds.every((id: unknown) => typeof id === 'string');
+      default:
+        return false;
+    }
+  });
+}
+
 export interface GameState {
   id: string;
   /** Deterministic seed for this hand: drives the shuffle and AI noise. */
@@ -104,6 +135,8 @@ export interface GameState {
   createdAt: Date;
   finishedAt?: Date;
   turnHistory: GameTurn[];
+  /** Ordered legal actions applied since deal; combined with `seed`, replays the full board state. */
+  actionLog?: ActionLogEntry[];
   turnTimeLimit: number;
   turnStartedAt?: Date;
   /** Minimum faan required for a legal win. HK default is 3. */
@@ -200,6 +233,7 @@ export const gameStateFromJson = (json: Record<string, any>): GameState => {
     createdAt: new Date(json.createdAt as string),
     finishedAt: json.finishedAt ? new Date(json.finishedAt as string) : undefined,
     turnHistory: (json.turnHistory as any[])?.map((t: any) => gameTurnFromJson(t)) ?? [],
+    ...(isActionLog(json.actionLog) ? { actionLog: json.actionLog } : {}),
     turnTimeLimit: (json.turnTimeLimit as number) ?? 20,
     turnStartedAt: json.turnStartedAt ? new Date(json.turnStartedAt as string) : undefined,
     minFaan: json.minFaan as number | undefined,

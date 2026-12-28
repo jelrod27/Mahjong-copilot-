@@ -1,6 +1,8 @@
 'use client';
 
-import { Tile, TileType, TileSuit, WindTile, DragonTile } from '@/models/Tile';
+import { Tile, TileType, TileSuit, WindTile, DragonTile, isHiddenTile } from '@/models/Tile';
+import { tileArtSrc } from '@/lib/tileArt';
+import { TILE_PALETTES, DEFAULT_TILE_PALETTE } from '@/lib/cosmetics';
 
 interface MahjongTileProps {
   tile: Tile;
@@ -11,15 +13,11 @@ interface MahjongTileProps {
   onPress?: () => void;
 }
 
-const SUIT_COLORS: Record<string, string> = {
-  [TileSuit.BAMBOO]: '#4CAF50',
-  [TileSuit.CHARACTER]: '#B71C1C',
-  [TileSuit.DOT]: '#2196F3',
-  [TileSuit.WIND]: '#9E9E9E',
-  [TileSuit.DRAGON]: '#9E9E9E',
-  [TileSuit.FLOWER]: '#D4AF37',
-  [TileSuit.SEASON]: '#D4AF37',
-};
+const DEFAULT_PALETTE = TILE_PALETTES[DEFAULT_TILE_PALETTE];
+
+function getSuitColor(suit: TileSuit): string {
+  return DEFAULT_PALETTE.suitColors[suit] || '#5c4632';
+}
 
 function buildTextSymbol(tile: Tile): string {
   switch (tile.type) {
@@ -50,6 +48,15 @@ function buildTextSymbol(tile: Tile): string {
   }
 }
 
+function safeTileArtSrc(tile: Tile): string | null {
+  if (isHiddenTile(tile)) return null;
+  try {
+    return tileArtSrc(tile);
+  } catch {
+    return null;
+  }
+}
+
 export const MahjongTile: React.FC<MahjongTileProps> = ({
   tile,
   width = 60,
@@ -58,7 +65,10 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
   isSelected = false,
   onPress,
 }) => {
-  const suitColor = SUIT_COLORS[tile.suit] || '#424242';
+  const suitColor = getSuitColor(tile.suit);
+  const artSrc = showBack ? null : safeTileArtSrc(tile);
+  const symbol = buildTextSymbol(tile);
+  const isFaceDown = showBack || isHiddenTile(tile);
 
   const containerClass = `
     relative inline-flex flex-col overflow-hidden rounded-sm
@@ -66,58 +76,80 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
     transition-all duration-200 ease-out cursor-pointer group
   `;
 
-  // 3D Block effect colors
-  const tileFaceColor = '#f7f0e3'; // ivory tile face
+  // Shared ivory parlour chassis matching RetroTile's default palette
+  const tileFaceColor = DEFAULT_PALETTE.faceBg;
   const tileSideColor = '#d3c9b5';
   const tileEdgeColor = '#ede4d3';
 
-  const content = showBack ? (
+  const content = isFaceDown ? (
     <div
       className="flex items-center justify-center bg-success relative border-2 border-success/30"
-      style={{ 
-        width, 
+      style={{
+        width,
         height,
-        boxShadow: `0 4px 0 0 #1a7a5a, 4px 4px 0 0 #125a42`
+        boxShadow: '0 4px 0 0 #1a7a5a, 4px 4px 0 0 #125a42',
       }}
     >
-      {/* Shine effect */}
       <div className="absolute inset-0 bg-linear-to-tr from-transparent via-white/10 to-transparent pointer-events-none" />
       <span className="ds-text-glow-strong" style={{ fontSize: width * 0.4 }}>🀄</span>
     </div>
   ) : (
     <div
       className="flex flex-col relative"
-      style={{ 
-        width, 
+      style={{
+        width,
         height,
-        backgroundColor: tileFaceColor,
-        boxShadow: isSelected 
+        background: `linear-gradient(145deg, ${tileFaceColor} 0%, ${tileFaceColor}dd 100%)`,
+        boxShadow: isSelected
           ? `0 6px 0 0 ${tileSideColor}, 6px 6px 0 0 rgba(0,0,0,0.4), 0 0 15px rgba(245, 183, 49, 0.4)`
           : `0 4px 0 0 ${tileSideColor}, 4px 4px 0 0 rgba(0,0,0,0.3)`,
         transform: isSelected ? 'translateY(-2px)' : 'none'
       }}
     >
       <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ backgroundColor: tileEdgeColor }} />
-      
+
+      {/* Gloss overlay */}
       <div className="absolute inset-0 bg-linear-to-br from-white/20 via-transparent to-black/5 pointer-events-none" />
 
-      <div className="h-1.5 w-full opacity-80" style={{ backgroundColor: suitColor }} />
+      {/* Suit color indicator stripe matching RetroTile */}
+      <div className="w-full shrink-0" style={{ height: DEFAULT_PALETTE.stripeHeight, backgroundColor: suitColor }} />
 
-      <div className="flex flex-1 flex-col items-center justify-center p-1.5 z-10">
+      {/* Learner corner pip so study surfaces connect numeral/symbol directly with carved art */}
+      {symbol && artSrc && (
         <span
-          className="font-bold leading-none drop-shadow-xs"
-          style={{ 
-            fontSize: width * 0.38, 
+          className="absolute left-1 top-1.5 z-10 font-sans font-bold leading-none select-none"
+          style={{
+            fontSize: Math.max(9, Math.round(width * 0.19)),
             color: suitColor,
-            fontFamily: 'system-ui'
           }}
         >
-          {buildTextSymbol(tile)}
+          {symbol}
         </span>
+      )}
+
+      {/* Unified carved tile artwork (same SVG set as RetroTile) */}
+      <div className="flex flex-1 min-h-0 flex-col items-center justify-center px-1 pt-2 pb-1 z-10">
+        {artSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={artSrc}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className="min-h-0 flex-1 w-full object-contain select-none"
+          />
+        ) : (
+          <span
+            className="font-bold leading-none drop-shadow-xs"
+            style={{ fontSize: width * 0.36, color: suitColor }}
+          >
+            {symbol}
+          </span>
+        )}
         {width > 50 && (
           <span
-            className="mt-1.5 text-center text-muted-foreground font-sans leading-tight line-clamp-2 uppercase tracking-tighter"
-            style={{ fontSize: width * 0.14, maxWidth: width - 12 }}
+            className="mt-0.5 shrink-0 text-center text-[#4a3b2c] font-sans font-medium leading-tight line-clamp-1 uppercase tracking-tighter"
+            style={{ fontSize: Math.max(8, width * 0.13), maxWidth: width - 8 }}
           >
             {tile.nameEnglish}
           </span>
@@ -130,15 +162,28 @@ export const MahjongTile: React.FC<MahjongTileProps> = ({
     </div>
   );
 
+  // Keep the visible rank or honour in the control name, including when a
+  // compact tile supplies its parent SetBuilder button's accessible name.
+  const ariaLabel = isFaceDown ? 'Face-down tile' : [symbol, tile.nameEnglish].filter(Boolean).join(' ');
+
   if (onPress) {
     return (
-      <button onClick={onPress} className={containerClass} type="button">
+      <button onClick={onPress} aria-label={ariaLabel} className={containerClass} type="button">
         {content}
       </button>
     );
   }
 
-  return <div className={containerClass}>{content}</div>;
+  return (
+    <div
+      role="img"
+      aria-label={!isFaceDown && width <= 50 && symbol ? symbol : ariaLabel}
+      aria-description={!isFaceDown && width <= 50 ? tile.nameEnglish : undefined}
+      className={containerClass}
+    >
+      {content}
+    </div>
+  );
 };
 
 interface TileHandProps {

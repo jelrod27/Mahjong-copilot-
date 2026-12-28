@@ -32,6 +32,7 @@ export function restoreSoloSeats(match: MatchState, game: GameState | null) {
     claimablePlayers: game.claimablePlayers.map(seat),
     passedPlayers: game.passedPlayers.map(seat),
     pendingClaims: game.pendingClaims.map(c => ({ ...c, playerId: seat(c.playerId) })),
+    actionLog: game.actionLog?.map(entry => ({ ...entry, playerId: seat(entry.playerId) })),
     turnHistory: game.turnHistory.map(t => ({ ...t, playerId: seat(t.playerId) })),
     winnerId: game.winnerId && seat(game.winnerId),
     finalScores: bySeat(game.finalScores),

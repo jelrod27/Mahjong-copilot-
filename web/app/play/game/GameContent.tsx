@@ -350,6 +350,7 @@ function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { f
             onSubmitChow={controller.submitChow}
             onPass={controller.pass}
             canDeclareKong={controller.canDeclareKong}
+            kongOptions={controller.kongOptions}
             canDeclareWin={controller.canDeclareWin}
             winShortfall={controller.winShortfall}
             claimOptions={controller.claimOptions}

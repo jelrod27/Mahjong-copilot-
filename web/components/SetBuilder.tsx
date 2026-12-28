@@ -165,6 +165,8 @@ export const SetBuilder: React.FC<SetBuilderProps> = ({
                   <button
                     key={tile.id}
                     onClick={() => handleTilePress(tile)}
+                    title={tile.nameEnglish}
+                    aria-pressed={isSelected}
                     className={`p-0.5 ${isSelected ? 'opacity-50' : ''}`}
                     type="button"
                   >

@@ -169,9 +169,10 @@ geometry beyond turning the rim from a hidden slab into a bevelled frame.
 - **The edge falloff is the load-bearing piece.** Darkening the felt outward adds
   depth *and* pushes the eye back to the centre and the near hand, so it is the
   one addition that buys detail while actively reducing dominance.
-- **GTAO is where depth actually reads.** Tile-to-felt contact, wall-stack
-  crevices, meld rows. It only ever darkens, so unlike a brighter rim it costs
-  no attention. `GTAOPass` between the render and the bloom.
+- **Ambient occlusion** darkens the contact between tiles and felt, wall-stack
+  crevices and gaps between meld rows. Three.js r188 removed `GTAOPass`, so
+  `TileOcclusionPass` samples the scene depth buffer before bloom to approximate
+  this shading in screen space.
 - **Depth of field was cut.** Asked for explicitly: the whole board stays sharp.
 - **The centre marking is geometry, not type.** A compass rose needs no font, and
   canvas cannot be relied on to have a CJK face for 東南西北.
@@ -312,8 +313,8 @@ A review of the branch found fifteen issues; the ones worth remembering:
   desktop but pushes them further inboard on a narrow viewport. The side
   characters themselves are cropped out of frame at 390px. Still wants a compact
   plaque variant and a mobile-specific seat radius.
-- Real-GPU cost of GTAO is unmeasured; SwiftShader runs variant G at 1-3 fps and
-  those numbers mean nothing. Check before believing the AO is affordable.
+- Measure screen-space occlusion on a physical GPU before enabling variant G
+  more widely. SwiftShader timings do not predict hardware performance.
 - No player attribution on the discard groups in D–G. `DiscardPool`'s
   "You / Yuki / Hana / Mei" headers have no 3D equivalent yet.
 - Bloom and IBL are on in G but subtle by design. Worth deciding whether they

@@ -71,6 +71,7 @@ const calculateScoreMock = vi.fn(() => ({ fan: 0, faans: [], totalFan: 0 }));
 vi.mock('@/engine/scoring', () => ({
   calculateScore: (...args: unknown[]) => calculateScoreMock(...args),
   calculatePayment: vi.fn(() => ({ winner: 0, losers: [0, 0, 0] })),
+  flowerFans: vi.fn(() => []),
   // Real value: the controller compares against it to pick the win sound, so a
   // stubbed threshold would make the limit-fanfare tests assert nothing.
   LIMIT_FAN: 10,
@@ -314,6 +315,7 @@ describe('saved-game resume', () => {
     game.playerDiscards = { 'player-0': [discarded] };
     game.discardPile = [discarded];
     game.lastDiscardedBy = 'player-0';
+    game.actionLog = [{ type: 'DISCARD', playerId: 'player-0', tileId: discarded.id }];
     game.turnHistory = [{ turnNumber: 1, action: PlayerAction.DISCARD, playerId: 'player-0', tile: discarded, timestamp: new Date() }];
     game.turnPhase = 'claim';
     game.claimablePlayers = ['player-1', 'player-2', 'player-3'];
@@ -332,6 +334,7 @@ describe('saved-game resume', () => {
     expect(resumed.players.map(p => p.id)).toEqual([HUMAN_ID, 'ai_1', 'ai_2', 'ai_3']);
     expect(resumed.playerDiscards[HUMAN_ID]).toEqual([discarded]);
     expect(resumed.lastDiscardedBy).toBe(HUMAN_ID);
+    expect(resumed.actionLog?.[0].playerId).toBe(HUMAN_ID);
     expect(resumed.turnHistory[0].playerId).toBe(HUMAN_ID);
     expect(resumed.claimablePlayers).toEqual(['ai_1', 'ai_2', 'ai_3']);
     expect(resumed.passedPlayers).toEqual(['ai_2']);

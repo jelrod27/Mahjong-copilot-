@@ -8,6 +8,7 @@
 | 039 | [Search after the Harbour Arcade relaunch](039-search-relaunch.md) | **DONE** |
 | 040 | [Six high-impact regressions](040-high-impact-regressions.md) | **DONE** |
 | 041 | [Low-risk cleanup](041-low-risk-cleanup.md) | **DONE** |
+| 042 | [Mobile gameplay and practice](042-mobile-gameplay.md) | **DONE** |
 
 ## Solo polish — 2026-11-14
 

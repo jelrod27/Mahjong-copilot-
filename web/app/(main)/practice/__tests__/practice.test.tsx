@@ -5,12 +5,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 vi.mock('../TileQuiz', () => ({ default: () => <div data-testid="tile-quiz">TileQuiz</div> }));
 vi.mock('../ScoringQuiz', () => ({ default: () => <div data-testid="scoring-quiz">ScoringQuiz</div> }));
 vi.mock('../HandRecognition', () => ({ default: () => <div data-testid="hand-recognition">HandRecognition</div> }));
-vi.mock('@/components/game/useGameController', () => ({
-  default: () => ({ game: null }),
-}));
-vi.mock('@/components/game/GameBoard', () => ({ default: () => null }));
-vi.mock('@/components/game/GameOverScreen', () => ({ default: () => null }));
-vi.mock('@/components/game/HintOverlay', () => ({ default: () => null }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import PracticePage from '../page';
 

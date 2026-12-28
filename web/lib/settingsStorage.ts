@@ -31,7 +31,9 @@ export function loadGamePreferences(): GamePreferences {
     if (typeof window === 'undefined') return defaultGamePrefs;
     const raw = localStorage.getItem(GAME_SETTINGS_KEY);
     if (!raw) return defaultGamePrefs;
-    return { ...defaultGamePrefs, ...JSON.parse(raw) };
+    const prefs: GamePreferences = { ...defaultGamePrefs, ...JSON.parse(raw) };
+    if (![0, 10, 20, 30].includes(prefs.turnTimer)) prefs.turnTimer = defaultGamePrefs.turnTimer;
+    return prefs;
   } catch {
     return defaultGamePrefs;
   }

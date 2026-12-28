@@ -4,10 +4,7 @@ import { render, screen } from '@testing-library/react';
 vi.mock('../TileQuiz', () => ({ default: () => <div>TileQuiz</div> }));
 vi.mock('../ScoringQuiz', () => ({ default: () => <div>ScoringQuiz</div> }));
 vi.mock('../HandRecognition', () => ({ default: () => <div>HandRecognition</div> }));
-vi.mock('@/components/game/useGameController', () => ({ default: () => ({ game: null }) }));
-vi.mock('@/components/game/GameBoard', () => ({ default: () => null }));
-vi.mock('@/components/game/GameOverScreen', () => ({ default: () => null }));
-vi.mock('@/components/game/HintOverlay', () => ({ default: () => null }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import PracticePage from '../page';
 

@@ -1,10 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import useGameController from '@/components/game/useGameController';
-import GameBoard from '@/components/game/GameBoard';
-import GameOverScreen from '@/components/game/GameOverScreen';
-import HintOverlay from '@/components/game/HintOverlay';
+import { useRouter } from 'next/navigation';
 import TileQuiz from './TileQuiz';
 import ScoringQuiz from './ScoringQuiz';
 import HandRecognition from './HandRecognition';
@@ -19,15 +16,18 @@ type Mode =
   | 'tile-quiz'
   | 'scoring-quiz'
   | 'hand-recognition'
-  | 'photo-scorer'
-  | 'practice-game';
+  | 'photo-scorer';
+type MenuChoice = Mode | 'practice-game';
 
 export default function PracticePage() {
   const [mode, setMode] = useState<Mode>('menu');
-  const [showHints, setShowHints] = useState(true);
+  const router = useRouter();
 
   if (mode === 'menu') {
-    return <PracticeMenu onSelect={setMode} />;
+    return <PracticeMenu onSelect={choice => {
+      if (choice === 'practice-game') router.push('/play/game/practice');
+      else setMode(choice);
+    }} />;
   }
 
   if (mode === 'tile-quiz') {
@@ -42,21 +42,11 @@ export default function PracticePage() {
     return <HandRecognition onBack={() => setMode('menu')} />;
   }
 
-  if (mode === 'photo-scorer') {
-    return <PhotoHandScorer onBack={() => setMode('menu')} />;
-  }
-
-  return (
-    <PracticeGame
-      showHints={showHints}
-      onToggleHints={() => setShowHints(h => !h)}
-      onBack={() => setMode('menu')}
-    />
-  );
+  return <PhotoHandScorer onBack={() => setMode('menu')} />;
 }
 
 interface ModeCard {
-  key: Mode;
+  key: MenuChoice;
   title: string;
   desc: string;
   icon: string;
@@ -108,10 +98,10 @@ const MODES: ModeCard[] = [
   {
     key: 'practice-game',
     title: 'Play with Hints',
-    desc: 'Full game against Easy AI with shanten, safe tiles, and tutor advice.',
+    desc: 'Take your time against Easy AI. Check lower-risk discards and how close you are to winning.',
     icon: '>',
     color: 'text-accent',
-    meta: 'Guided game · beginner assist',
+    meta: 'Untimed hand · beginner assist',
   },
 ];
 
@@ -122,7 +112,7 @@ const MASTERY_BADGE_CLASS: Record<ReturnType<typeof deriveMastery>, string> = {
   mastered: 'bg-success/20 text-success',
 };
 
-function PracticeMenu({ onSelect }: { onSelect: (mode: Mode) => void }) {
+function PracticeMenu({ onSelect }: { onSelect: (mode: MenuChoice) => void }) {
   // The server render sees null so SSR and client markup agree.
   const stats = useBrowserValue<GameStats | null>(loadStats, null);
 
@@ -196,68 +186,5 @@ function PracticeMenu({ onSelect }: { onSelect: (mode: Mode) => void }) {
         })}
       </div>
     </div>
-  );
-}
-
-function PracticeGame({
-  showHints,
-  onToggleHints,
-  onBack,
-}: {
-  showHints: boolean;
-  onToggleHints: () => void;
-  onBack: () => void;
-}) {
-  const controller = useGameController('easy', 'quick', true, true, undefined, 'off', 'practice');
-
-  if (!controller.game) {
-    return (
-      <div className="h-screen flex items-center justify-center">
-        <div className="font-display text-info ds-text-glow text-sm">
-          DEALING TILES<span className="animate-blink">...</span>
-        </div>
-      </div>
-    );
-  }
-
-  const humanIndex = controller.game.players.findIndex(p => p.id === 'human-player');
-
-  return (
-    <>
-      <GameBoard
-        gameState={controller.game}
-        humanPlayerId="human-player"
-        selectedTileId={controller.selectedTileId}
-        suggestedTileId={controller.suggestedTileId}
-        tutorAdvice={controller.tutorAdvice}
-        onTileSelect={controller.selectTile}
-        onDiscard={controller.discardSelected}
-        onKong={controller.declareKong}
-        onWin={controller.declareWin}
-        onClaimBest={controller.claimBest}
-        onSubmitChow={controller.submitChow}
-        onPass={controller.pass}
-        canDeclareKong={controller.canDeclareKong}
-        canDeclareWin={controller.canDeclareWin}
-        claimOptions={controller.claimOptions}
-        claimTimer={controller.claimTimer}
-      />
-
-      <HintOverlay
-        game={controller.game}
-        humanPlayerIndex={humanIndex >= 0 ? humanIndex : 0}
-        showHints={showHints}
-        onToggle={onToggleHints}
-      />
-
-      {controller.isGameOver && (
-        <GameOverScreen
-          gameState={controller.game}
-          scoringResult={controller.scoringResult}
-          onPlayAgain={() => controller.startNewGame('easy')}
-          onBackToMenu={onBack}
-        />
-      )}
-    </>
   );
 }

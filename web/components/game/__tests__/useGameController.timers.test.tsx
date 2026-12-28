@@ -94,6 +94,7 @@ vi.mock('@/models/Tile', async () => {
 
 // Import after mocks so the module picks up the mocked deps.
 import useGameController from '../useGameController';
+import { saveGamePreferences } from '@/lib/settingsStorage';
 
 // ---- Test fixtures --------------------------------------------------------
 
@@ -208,7 +209,58 @@ describe('useGameController timer race / leak fixes', () => {
     expect(discardsByHuman()).toHaveLength(1);
   });
 
-  it('does not pass a guided claim even after a minute of reading', () => {
+  it.each([10, 20, 30])('uses the saved %is for both countdown and discard', seconds => {
+    const game = makeGame();
+    initializeMatchMock.mockReturnValue(makeMatch(game));
+    applyActionMock.mockReturnValue(game);
+    saveGamePreferences({ turnTimer: seconds, autoPass: false });
+    const { result } = renderHook(() => useGameController('easy', 'quick', true, false));
+    expect(result.current.turnTimeout).toBe(seconds * 1000);
+    act(() => { vi.advanceTimersByTime(seconds * 1000 - 100); });
+    expect(result.current.turnTimer).toBe(100);
+    expect(discardsByHuman()).toHaveLength(0);
+    act(() => { vi.advanceTimersByTime(100); });
+    expect(discardsByHuman()).toHaveLength(1);
+  });
+
+  it('falls back to 20 seconds for an invalid stored turn limit', () => {
+    initializeMatchMock.mockReturnValue(makeMatch(makeGame()));
+    saveGamePreferences({ turnTimer: -1, autoPass: false });
+    const { result } = renderHook(() => useGameController('easy', 'quick'));
+    expect(result.current.turnTimeout).toBe(20_000);
+  });
+
+  it.each(['daily', 'parlour'])('keeps the %s clock when solo play has no limit', mode => {
+    const game = makeGame({ turnTimeLimit: 15 });
+    initializeMatchMock.mockReturnValue(makeMatch(game));
+    applyActionMock.mockReturnValue(game);
+    saveGamePreferences({ turnTimer: 0, autoPass: false });
+    const { result } = renderHook(() => useGameController(
+      'easy', 'quick', true, false, undefined, 'off', 'standard', 'auto', 'default',
+      undefined, mode === 'parlour' ? 1 : undefined, mode === 'daily',
+    ));
+    expect(result.current.turnTimeout).toBe(15_000);
+    act(() => { vi.advanceTimersByTime(15_000); });
+    expect(discardsByHuman()).toHaveLength(1);
+  });
+
+  it.each(['standard', 'training', 'guided', 'practice'] as const)('waits for confirmation on an untimed %s turn', preset => {
+    const game = makeGame();
+    initializeMatchMock.mockReturnValue(makeMatch(game));
+    applyActionMock.mockReturnValue(game);
+    saveGamePreferences({ turnTimer: preset === 'standard' || preset === 'training' ? 0 : 10, autoPass: false });
+    const { result } = renderHook(() => useGameController('easy', 'quick', true, false, 0, 'off', preset));
+    act(() => { result.current.selectTile(game.players[0].hand[0]); });
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(discardsByHuman()).toHaveLength(0);
+    expect(result.current.turnTimeout).toBe(0);
+    const claimTimeouts = { standard: 10_000, training: 20_000, guided: 0, practice: 0 };
+    expect(result.current.claimTimeoutMs).toBe(claimTimeouts[preset]);
+    act(() => { expect(result.current.discardSelected()).toBe(true); });
+    expect(discardsByHuman()).toHaveLength(1);
+  });
+
+  it.each(['guided', 'practice'] as const)('does not pass a %s claim even after a minute of reading', preset => {
     const game = makeGame({
       turnPhase: 'claim',
       currentPlayerIndex: 1,
@@ -222,7 +274,7 @@ describe('useGameController timer race / leak fixes', () => {
     ]);
     applyActionMock.mockReturnValue({ ...game, turnPhase: 'draw' });
 
-    const { result } = renderHook(() => useGameController('easy', 'single', true, false, 0, 'off', 'guided'));
+    const { result } = renderHook(() => useGameController('easy', 'single', true, false, 0, 'off', preset));
     act(() => { vi.advanceTimersByTime(60_000); });
     expect(result.current.claimOptions).toHaveLength(1);
     expect(result.current.claimTimer).toBe(0);

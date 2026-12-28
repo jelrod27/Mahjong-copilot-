@@ -80,21 +80,22 @@ export default function OpponentSeat({
   if (compact) {
     return (
       <div
-        className={`flex items-center gap-2 rounded-md px-2 py-1 transition-all duration-300 ${
+        className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-0.5 py-1 transition-all duration-300 ${
           isCurrentTurn ? 'ring-1 ring-highlight/60 bg-highlight/5' : dangerRing
         }`}
         data-testid={`opponent-seat-${npcId}`}
         data-seat-anchor={player.id}
       >
         <div className={`shrink-0 relative ${haloClass}`} data-testid={`portrait-wrapper-${npcId}`}>
-          <div key={reactKey} className="animate-portrait-react">
-            <CharacterPortrait character={npcId} emotion={emotion} size="sm" />
+          <div key={reactKey} className="animate-portrait-react [&_svg]:size-8">
+            <CharacterPortrait character={npcId} emotion={emotion} size="sm" framing="face" />
           </div>
-          {voiceLine && <CompactBubble line={voiceLine} />}
+          {/* Visual speech bubbles cover neighbouring seats on narrow tables. */}
+          {voiceLine && <span role="status" className="sr-only">{voiceLine}</span>}
         </div>
         <div className="flex flex-col min-w-0">
           <div
-            className={`flex items-center gap-1 font-display text-[8px] ${
+            className={`flex items-center gap-1 font-sans text-xs font-semibold ${
               isCurrentTurn ? 'text-info ds-text-glow' : 'text-muted-foreground'
             }`}
           >
@@ -102,8 +103,8 @@ export default function OpponentSeat({
             <span className="truncate max-w-[64px]">{npc.name}</span>
             {isCurrentTurn && <ChevronRight className="h-3 w-3 shrink-0 animate-blink text-info" aria-hidden />}
           </div>
-          <div className="font-sans text-[10px] text-muted-foreground">
-            {tileCount} tiles
+          <div className="truncate font-sans text-[10px] text-muted-foreground">
+            {tileCount}<span className="sr-only min-[720px]:not-sr-only"> tiles</span>
             {player.melds.length > 0 && ` · ${player.melds.length}m`}
             {player.flowers.length > 0 && (
               <>
@@ -213,20 +214,6 @@ function SpeechBubble({ line, side }: { line: string; side: 'left' | 'right' }) 
             side === 'right' ? 'rotate-45' : 'rotate-[-135deg]'
           }`}
         />
-      </div>
-    </div>
-  );
-}
-
-function CompactBubble({ line }: { line: string }) {
-  return (
-    <div
-      className="absolute -top-1 left-full ml-1 z-20 max-w-[120px] animate-bubble-pop pointer-events-none"
-      role="status"
-      aria-live="polite"
-    >
-      <div className="bg-background border border-info/60 rounded px-1.5 py-0.5 shadow-[0_0_8px_rgba(69,183,209,0.3)]">
-        <span className="font-sans text-[9px] text-foreground leading-tight">{line}</span>
       </div>
     </div>
   );

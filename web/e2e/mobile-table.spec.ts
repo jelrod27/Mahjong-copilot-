@@ -76,6 +76,21 @@ test('both Kong choices fit alongside the rack on a short screen', async ({ page
   await expect(picker).toBeHidden();
   await expect(page.getByTestId('human-hand-tile')).toHaveCount(11);
   await expect(page.getByRole('button', { name: 'Kong', exact: true })).toBeFocused();
+  // The replacement draw leaves one exposed Kong and another available.
+  // Keep the pool and coach accessible even with both sets of controls.
+  for (const [width, height] of [[568, 320], [500, 320], [768, 660]]) {
+    await page.setViewportSize({ width, height });
+    const pool = page.getByRole('group', { name: 'Discard pool' });
+    await expect.poll(async () => (await pool.boundingBox())?.height ?? 0, { timeout: 3000 }).toBeGreaterThanOrEqual(44);
+    await expect(page.getByTestId('human-hand-tile').last()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Kong', exact: true })).toBeInViewport({ ratio: 1 });
+    if (height === 320) {
+      const coach = page.getByRole('button', { name: /Coach tools/ });
+      await coach.tap({ timeout: 3000 });
+      await expect(coach).toHaveAttribute('aria-expanded', 'true');
+      await coach.tap();
+    }
+  }
 });
 
 test('practice keeps the full rack visible, waits for input and exits to practice', async ({ page }) => {

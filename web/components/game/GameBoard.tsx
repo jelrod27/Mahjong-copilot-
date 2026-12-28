@@ -483,7 +483,7 @@ export default function GameBoard({
               {humanPlayer.seatWind.toUpperCase()}
             </span>
             <div className="min-w-0">
-              <p className="truncate font-sans text-sm font-semibold text-foreground md:text-base">{humanPlayer.name}</p>
+              <p className="game-player-name truncate font-sans text-sm font-semibold text-foreground md:text-base">{humanPlayer.name}</p>
               {humanPlayer.isDealer && (
                 <p className="font-display text-[9px] font-semibold text-accent">Dealer</p>
               )}
@@ -519,7 +519,7 @@ export default function GameBoard({
             do the work alone. These three classes must stay in step with
             TUTOR_COLORS in RetroTile; both sides resolve the same tokens. */}
         {tileClassifications && tileClassifications.size > 0 && (
-          <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 px-1 text-center font-sans text-[9px] text-muted-foreground md:text-xs">
+          <div className="game-tile-legend flex flex-wrap justify-center gap-x-3 gap-y-1 px-1 text-center font-sans text-[9px] text-muted-foreground md:text-xs">
             <span>
               <span className="font-semibold text-success">Good</span> strong discard
             </span>
@@ -536,7 +536,7 @@ export default function GameBoard({
 
         {/* Shanten Heat legend */}
         {heatOverlays && heatOverlays.size > 0 && (
-          <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 px-1 text-center font-sans text-[9px] text-muted-foreground md:text-xs">
+          <div className="game-tile-legend flex flex-wrap justify-center gap-x-3 gap-y-1 px-1 text-center font-sans text-[9px] text-muted-foreground md:text-xs">
             <span>
               <span className="font-semibold" style={{ color: 'hsl(240, 70%, 50%)' }}>Blue</span> tenpai after discard
             </span>
@@ -584,14 +584,14 @@ export default function GameBoard({
             tileClassifications={tileClassifications}
             heatOverlays={heatOverlays}
           />
-        </div>
 
-        {/* Player exposed melds */}
-        {humanPlayer.melds.length > 0 && (
-          <div className="game-exposed flex justify-center">
-            <ExposedMelds melds={humanPlayer.melds} size="md" anchorId={humanPlayer.id} />
-          </div>
-        )}
+          {/* Player exposed melds */}
+          {humanPlayer.melds.length > 0 && (
+            <div className="game-exposed mt-1 roomy:mt-3 flex justify-center">
+              <ExposedMelds melds={humanPlayer.melds} size="md" anchorId={humanPlayer.id} />
+            </div>
+          )}
+        </div>
         </div>
       </div>
       </div>

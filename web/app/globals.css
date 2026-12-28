@@ -1247,6 +1247,7 @@
     .game-board-scene .game-dock {
       grid-template-columns: minmax(0, 1fr) 320px;
       gap: 2px 4px;
+      padding-block: 2px;
       padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
     }
 
@@ -1259,8 +1260,35 @@
       grid-row: 1 / span 4;
     }
 
+    /* A replacement draw can offer another Kong. Keep both buttons
+       together and the exposed tiles directly under the rack. */
+    .game-discard-controls button {
+      min-width: 44px;
+      padding-inline: 4px;
+    }
+
+    .game-discard-controls .game-discard-button {
+      max-width: 90px;
+    }
+
+    .game-discard-button > span {
+      max-width: 100%;
+    }
+
+    .game-discard-suffix {
+      display: none;
+    }
+
+    .game-board-scene .game-tile-legend {
+      column-gap: 4px;
+    }
+
     .game-board-scene .game-exposed {
-      grid-column: 2;
+      --tile-base-w: 18px;
+    }
+
+    .game-board-scene .game-rack:has(.game-exposed) .tile-size-lg {
+      --tile-w: 28px;
     }
 
     .game-board-scene .game-hand-row {
@@ -1270,6 +1298,27 @@
 
     .game-board-scene .game-hand-row .tile-size-lg {
       --tile-w: 32px;
+    }
+  }
+
+  @media (min-width: 500px) and (max-width: 559px) and (max-height: 479px) {
+    .game-player-info > :first-child {
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .game-player-name {
+      display: none;
+    }
+  }
+
+  @media (min-width: 768px) and (min-height: 660px) and (max-height: 720px) {
+    .game-board-scene .game-dock {
+      padding-block: 4px;
+    }
+
+    .game-board-scene .game-dock > * {
+      margin-block: 2px;
     }
   }
 

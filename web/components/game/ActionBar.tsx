@@ -174,7 +174,7 @@ export default function ActionBar({
           <button
             type="button"
             data-testid="discard-tile-button"
-            className={`ds-btn-accent min-h-[48px] min-w-[140px] flex-col gap-0.5 px-4 py-1 md:min-w-[180px] ${
+            className={`game-discard-button ds-btn-accent min-h-[48px] min-w-[140px] flex-col gap-0.5 px-4 py-1 md:min-w-[180px] ${
               shakingButton === 'discard' ? 'animate-screen-shake' : ''
             }`}
             onClick={() => handleActionResult('discard', onDiscard())}
@@ -186,7 +186,7 @@ export default function ActionBar({
                 {selectedTileName}
               </span>
             ) : (
-              <span className="font-sans text-xs font-normal">Choose a tile first</span>
+              <span className="font-sans text-xs font-normal">Choose a tile <span className="game-discard-suffix">first</span></span>
             )}
           </button>
           {hintButton}

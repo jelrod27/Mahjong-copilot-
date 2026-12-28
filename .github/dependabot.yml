@@ -1,5 +1,5 @@
-# Bundle weekly web upgrades together. Dependabot groups urgent security
-# updates separately so they can arrive before the next scheduled run.
+# Keep the weekly Three.js and general web updates independent.
+# Security updates still run separately from the weekly schedule.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -7,11 +7,16 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 2
     groups:
       security:
         applies-to: security-updates
         patterns: ["*"]
+
+      # Three.js 0.188 removed GTAOPass, which the WebGL prototype uses.
+      three-js:
+        applies-to: version-updates
+        patterns: ["three", "@types/three"]
 
       web-dependencies:
         applies-to: version-updates

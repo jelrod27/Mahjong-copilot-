@@ -288,6 +288,25 @@ describe('saved-game resume', () => {
     expect(localStorage.getItem(key)).toBe(before);
   });
 
+  it.each([
+    { seat: 1, isAI: undefined },
+    { seat: 2, isAI: false },
+    { seat: 3, isAI: 'false' },
+  ])('resumes the backup and schedules a draw when seat $seat has a damaged AI flag', ({ seat, isAI }) => {
+    const backup = makeGame({ currentPlayerIndex: seat, turnPhase: 'draw' });
+    const players = backup.players.map((player, i) => i === seat ? { ...player, isAI } : player);
+    seedLocalStorage({ currentHand: backup }, { game: { ...backup, id: 'damaged', players } });
+
+    const { result } = renderHook(() => useGameController('easy', 'quick'));
+    expect(result.current.game?.id).toBe(backup.id);
+    const saved = JSON.parse(localStorage.getItem('mahjong_match_in_progress')!);
+    expect(saved.game.players[seat].isAI).toBe(true);
+    expect(saved.match.currentHand.players[seat].isAI).toBe(true);
+
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(applyActionMock).toHaveBeenCalledWith(expect.anything(), backup.players[seat].id, { type: 'DRAW' });
+  });
+
   it('restores older seat IDs with their discards and history when the other copy is damaged', () => {
     const game = makeGame();
     game.players.forEach((player, i) => { player.id = `player-${i}`; });

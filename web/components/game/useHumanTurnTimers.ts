@@ -11,7 +11,8 @@ const TURN_TIMER_TICK_MS = 100;
 interface UseHumanTurnTimersOptions {
   game: GameState | null;
   paused: boolean;
-  untimed: boolean;
+  /** Zero disables the countdown and automatic discard. */
+  discardSeconds: number;
   gameRef: MutableRefObject<GameState | null>;
   humanIndex: number;
   humanId: string;
@@ -30,7 +31,7 @@ interface UseHumanTurnTimersOptions {
 export function useHumanTurnTimers({
   game,
   paused,
-  untimed,
+  discardSeconds,
   gameRef,
   humanIndex,
   humanId,
@@ -45,7 +46,9 @@ export function useHumanTurnTimers({
     turnTimerRef.current = value;
     setTurnTimer(value);
   }, []);
-  const [turnTimeout, setTurnTimeout] = useState(0);
+  const humanDiscard = !paused && game?.phase === GamePhase.PLAYING &&
+    game.turnPhase === 'discard' && game.currentPlayerIndex === humanIndex;
+  const turnTimeout = humanDiscard ? discardSeconds * 1000 : 0;
 
   // === Auto-draw for human ===
   useEffect(() => {
@@ -62,11 +65,10 @@ export function useHumanTurnTimers({
 
   // === Discard timeout — auto-discard if human takes too long ===
   useEffect(() => {
-    if (paused || !game || game.phase !== GamePhase.PLAYING) return;
-    if (game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) return;
+    if (!humanDiscard) return;
 
     humanDiscardInFlightRef.current = false;
-    if (untimed) return;
+    if (!turnTimeout) return;
 
     const timer = setTimeout(() => {
       if (humanDiscardInFlightRef.current) return;
@@ -93,27 +95,14 @@ export function useHumanTurnTimers({
         soundManager.play('tilePlace');
         clearSelectedTile();
       }
-    }, (game.turnTimeLimit ?? 20) * 1000);
+    }, turnTimeout);
     return () => clearTimeout(timer);
-  }, [paused, untimed, game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex, humanId, doAction, clearSelectedTile]);
+  }, [humanDiscard, turnTimeout, game?.id, humanIndex, humanId, doAction, clearSelectedTile]);
 
-  // === Turn timer arm / disarm ===
   useEffect(() => {
-    if (paused || !game || game.phase !== GamePhase.PLAYING) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      updateTurnTimer(0);
-      setTurnTimeout(0);
-      return;
-    }
-    if (untimed || game.turnPhase !== 'discard' || game.currentPlayerIndex !== humanIndex) {
-      updateTurnTimer(0);
-      setTurnTimeout(0);
-      return;
-    }
-    const total = (game.turnTimeLimit ?? 20) * 1000;
-    setTurnTimeout(total);
-    updateTurnTimer(total);
-  }, [paused, untimed, game?.turnPhase, game?.currentPlayerIndex, game?.phase, humanIndex]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    updateTurnTimer(turnTimeout);
+  }, [turnTimeout, game?.id, updateTurnTimer]);
 
   // === Turn countdown tick ===
   useEffect(() => {

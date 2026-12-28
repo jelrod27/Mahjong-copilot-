@@ -13,7 +13,8 @@ import { useAppSelector } from '@/store/hooks';
 import { getRoster, getTableFelt } from '@/lib/cosmetics';
 import { NpcId } from '@/content/npcs';
 import DiscardPool from './DiscardPool';
-import GameHUD from './GameHUD';
+import GameHUD, { type PracticeControls } from './GameHUD';
+import PracticeHints from './PracticeHints';
 import ActionBar from './ActionBar';
 import ExposedMelds from './ExposedMelds';
 import TutorPanel from './TutorPanel';
@@ -52,6 +53,7 @@ const ThreeTable = dynamic(() => import('./prototype/ThreeTable'), { ssr: false 
 interface GameBoardProps {
   gameState: GameState;
   match?: MatchState | null;
+  practice?: PracticeControls;
   humanPlayerId: string;
   selectedTileId?: string;
   suggestedTileId?: string;
@@ -88,7 +90,7 @@ interface GameBoardProps {
 }
 
 export default function GameBoard({
-  gameState, match, humanPlayerId, selectedTileId, suggestedTileId, tutorAdvice,
+  gameState, match, practice, humanPlayerId, selectedTileId, suggestedTileId, tutorAdvice,
   tenpaiStatus, tileClassifications, heatOverlays, faanProjection,
   onTileSelect, onSortHand, onDiscard, onKong, onWin, onClaimBest, onSubmitChow, onPass,
   canDeclareKong = false, kongOptions = [], canDeclareWin = false, winShortfall,
@@ -105,8 +107,9 @@ export default function GameBoard({
 
   // Toast system — track last discard for event messages
   const [toastNotification, announceToast] = useReducer(
-    (prev: { id: number; message: string | null }, message: string) => ({ id: prev.id + 1, message }),
-    { id: 0, message: null },
+    (prev: { id: number; message: string | null; discard: boolean }, event: { message: string; discard: boolean }) =>
+      ({ id: prev.id + 1, ...event }),
+    { id: 0, message: null, discard: false },
   );
   const prevDiscardRef = useRef<string | undefined>(undefined);
   const prevMeldCountsRef = useRef<Record<string, number>>({});
@@ -120,7 +123,7 @@ export default function GameBoard({
         // Announces a transition, not a derived value: this fires on the edge
         // where a discard first appears, tracked through the refs above. No
         // render-time expression reproduces "this just changed".
-        announceToast(`${discarder.name} discarded ${gameState.lastDiscardedTile?.nameEnglish}`);
+        announceToast({ message: `${discarder.name} discarded ${gameState.lastDiscardedTile?.nameEnglish}`, discard: true });
       }
     }
 
@@ -132,7 +135,7 @@ export default function GameBoard({
         const meldName = lastMeld.type.charAt(0).toUpperCase() + lastMeld.type.slice(1);
         const claimedTile = gameState.lastDiscardedTile;
         const tileDescription = claimedTile ? ` of ${claimedTile.nameEnglish}` : '';
-        announceToast(`${player.name} claimed ${meldName}${tileDescription}`);
+        announceToast({ message: `${player.name} claimed ${meldName}${tileDescription}`, discard: false });
         break; // Only toast first new meld per render cycle
       }
     }
@@ -213,6 +216,31 @@ export default function GameBoard({
           ? 'Draw from the wall when you are ready.'
           : 'Sit tight while they choose their move.';
 
+  const practiceHints = practice?.showHints && (
+    <PracticeHints game={gameState} humanPlayerIndex={humanIndex} canDeclareWin={canDeclareWin} />
+  );
+  const tutor = tutorAdvice && !winShortfall && (
+    <TutorPanel
+      advice={tutorAdvice}
+      coachContext={{
+        handTiles: humanPlayer.hand.map(t => t.nameEnglish),
+        exposedMelds: humanPlayer.melds
+          .filter(m => !m.isConcealed)
+          .map(m => `${m.type}: ${m.tiles.map(t => t.nameEnglish).join(', ')}`),
+        seatWind: humanPlayer.seatWind,
+        prevailingWind: gameState.prevailingWind,
+        recentDiscards: gameState.discardPile.slice(-8).map(t => t.nameEnglish),
+        projectedFaan: faanProjection?.projectedMin,
+      }}
+    />
+  );
+  const suggested = humanPlayer.hand.find(tile => tile.id === suggestedTileId);
+  const latest = gameState.discardPile.at(-1);
+  const owner = latest && gameState.players.find(player =>
+    gameState.playerDiscards[player.id]?.at(-1)?.id === latest.id,
+  );
+  const lastDiscard = latest && owner ? `${owner.name} · ${latest.nameEnglish}` : undefined;
+
   return (
     <div
       className={`game-board-root relative flex h-dvh max-h-dvh w-full flex-col overflow-hidden game-table-felt ${felt.className} ${dangerMode ? 'danger-vignette' : ''}`}
@@ -226,11 +254,16 @@ export default function GameBoard({
       />
 
       <div className="game-board-scene relative z-10 mx-auto flex h-full w-full max-w-[min(100%,80rem)] min-h-0 flex-col">
-      <GameToast message={toastNotification.message} eventId={toastNotification.id} />
+      <GameToast
+        message={toastNotification.message}
+        eventId={toastNotification.id}
+        shownInBanner={toastNotification.discard && !!lastDiscard}
+      />
 
       {/* HUD strip — one slim bar on every breakpoint */}
-      <div className="relative z-10 px-2 pt-1 md:px-3 md:pt-2" style={{ flex: '0 0 auto' }}>
+      <div className="game-hud-row relative z-10 px-2 pt-1 md:px-3 md:pt-2" style={{ flex: '0 0 auto' }}>
         <GameHUD
+          practice={practice}
           wallCount={gameState.wall.length}
           prevailingWind={gameState.prevailingWind}
           turnPhase={gameState.turnPhase}
@@ -240,21 +273,26 @@ export default function GameBoard({
       </div>
 
       {/* Mobile: compact seat bar + collapsible coach drawer */}
-      <div className="relative z-10 space-y-1 px-2 py-0.5 md:hidden" style={{ flex: '0 0 auto' }}>
-        <div className="flex items-center justify-between gap-1 px-1" data-proto-mobile-seats /* PROTOTYPE */>
+      <div className="game-seat-row relative z-10 px-1 py-0.5 roomy:hidden" style={{ flex: '0 0 auto' }}>
+        <div className="flex items-center justify-between gap-0.5" data-proto-mobile-seats /* PROTOTYPE */>
           {seats.map(opponent => renderSeat(opponent, true))}
         </div>
-        <MobileCoachDrawer
-          game={gameState}
-          humanPlayerId={humanPlayerId}
-          faanProjection={faanProjection ?? null}
-        />
       </div>
+      <MobileCoachDrawer
+        game={gameState}
+        humanPlayerId={humanPlayerId}
+        faanProjection={faanProjection ?? null}
+        suggestion={suggested?.nameEnglish}
+        lastDiscard={lastDiscard}
+      >
+        {practiceHints}
+        {tutor}
+      </MobileCoachDrawer>
 
       {/* The table: ONE surface holding seats, discard sea, and guidance.
           Desktop replaces the old three-column scatter (HUD card, vertical
           tile strips, floating pool) with rim plaques around a shared felt. */}
-      <div className="relative z-10 flex min-h-0 flex-1 px-1 pb-1 md:px-3 md:pb-2">
+      <div className="game-table-region relative z-10 flex min-h-0 flex-1 px-1 pb-1 roomy:px-3 roomy:pb-2">
         {/* PROTOTYPE: variant F puts the whole table in one WebGL layer, sized
             to the table region so the hand isn't hidden behind the dock. */}
         {(protoVariant.three === 'board' || protoVariant.three === 'max') && (
@@ -303,7 +341,7 @@ export default function GameBoard({
               mounted gave every NPC two opponent-seat test ids, two seat
               anchors and two copies of OpponentSeat's reaction effect. */}
           {protoVariant.three !== 'max' && (
-          <div className="hidden md:flex justify-center pt-2" style={{ flex: '0 0 auto' }}>
+          <div className="hidden roomy:flex justify-center pt-2" style={{ flex: '0 0 auto' }}>
             {renderSeat(top)}
           </div>
           )}
@@ -311,13 +349,13 @@ export default function GameBoard({
           <div className="flex min-h-0 flex-1 items-stretch gap-2 px-1 md:px-2">
             {/* Left rim seat */}
             {protoVariant.three !== 'max' && (
-            <div className="hidden md:flex w-44 shrink-0 flex-col items-start justify-center">
+            <div className="hidden roomy:flex w-44 shrink-0 flex-col items-start justify-center">
               {renderSeat(left)}
             </div>
             )}
 
             {/* Center: phase pill + discard sea + tutor line */}
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 md:gap-2">
+            <div className="game-table-center flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1 roomy:gap-2">
               <div className="text-center" style={{ flex: '0 0 auto' }}>
                 <div
                   data-testid="game-phase-banner"
@@ -330,7 +368,12 @@ export default function GameBoard({
                   <span className="font-display text-[10px] font-semibold text-highlight md:text-xs">
                     {phaseHeadline}
                   </span>
-                  <span className="mt-0.5 hidden max-w-[18rem] font-sans text-[10px] leading-snug text-muted-foreground sm:block">
+                  {lastDiscard && (
+                    <span className="font-sans text-xs text-foreground roomy:hidden">
+                      {lastDiscard}
+                    </span>
+                  )}
+                  <span className="mt-0.5 hidden max-w-[18rem] font-sans text-[10px] leading-snug text-muted-foreground roomy:block">
                     {phaseSubline}
                   </span>
                 </div>
@@ -345,7 +388,7 @@ export default function GameBoard({
                 tabIndex={0}
                 role="group"
                 aria-label="Discard pool"
-                className="flex min-h-0 w-full max-w-[min(100%,22rem)] flex-col justify-center overflow-y-auto md:max-w-2xl"
+                className="min-h-0 w-full max-w-2xl overflow-y-auto"
                 data-proto-discard-sea /* PROTOTYPE — variant C tilt target */
               >
                 {/* PROTOTYPE: variants D/E render the sea in WebGL. F AND G both
@@ -373,38 +416,27 @@ export default function GameBoard({
                 )}
               </div>
 
-              {tutorAdvice && (
+              {tutor && (
                 <div
                   tabIndex={0}
                   role="group"
                   aria-label="Discard tip"
-                  className="w-full max-w-[min(100%,20rem)] max-h-22 overflow-y-auto md:max-w-xl"
+                  className="hidden w-full max-w-xl max-h-22 overflow-y-auto roomy:block"
                   style={{ flex: '0 0 auto' }}
                   data-proto-tutor /* PROTOTYPE */
                 >
-                  <TutorPanel
-                    advice={tutorAdvice}
-                    coachContext={{
-                      handTiles: humanPlayer.hand.map(t => t.nameEnglish),
-                      exposedMelds: humanPlayer.melds
-                        .filter(m => !m.isConcealed)
-                        .map(m => `${m.type}: ${m.tiles.map(t => t.nameEnglish).join(', ')}`),
-                      seatWind: humanPlayer.seatWind,
-                      prevailingWind: gameState.prevailingWind,
-                      recentDiscards: gameState.discardPile.slice(-8).map(t => t.nameEnglish),
-                      projectedFaan: faanProjection?.projectedMin,
-                    }}
-                  />
+                  {tutor}
                 </div>
               )}
             </div>
 
             {/* Right rim seat + coach rail */}
-            <div className="hidden md:flex w-44 shrink-0 min-h-0 flex-col items-end justify-center gap-2">
+            <div className="hidden roomy:flex w-44 shrink-0 min-h-0 flex-col items-end justify-center gap-2">
               {protoVariant.three !== 'max' && (
                 <div>{renderSeat(right)}</div>
               )}
               <div className="flex w-full min-h-0 flex-col gap-1 overflow-y-auto">
+                {practiceHints}
                 {faanProjection && <FaanMeter projection={faanProjection} minFaan={gameState.minFaan} />}
                 <DiscardReadingPanel game={gameState} humanPlayerId={humanPlayerId} />
               </div>
@@ -415,37 +447,39 @@ export default function GameBoard({
 
       {/* Bottom dock: actions, identity, hand */}
       <div
-        className="relative z-10 mt-auto px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 md:px-3"
+        className="game-dock-row relative z-10 mt-auto px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 roomy:px-3"
         style={{ flex: '0 0 auto' }}
       >
-        <div className="game-dock touch-manipulation space-y-1.5 md:space-y-3">
-        <ActionBar
-          canDiscard={canDiscard}
-          canDeclareKong={canDeclareKong}
-          kongOptions={kongOptions}
-          canDeclareWin={canDeclareWin}
-          winShortfall={winShortfall}
-          claimOptions={claimOptions}
-          discardedTile={gameState.lastDiscardedTile}
-          selectedTileName={selectedTile?.nameEnglish}
-          onDiscard={onDiscard}
-          onKong={onKong}
-          onWin={onWin}
-          onClaimBest={onClaimBest}
-          onSubmitChow={onSubmitChow}
-          onPass={onPass}
-          turnPhase={gameState.turnPhase}
-          isHumanTurn={isHumanTurn}
-          canClaimNow={canHumanClaimNow}
-          claimTimer={claimTimer}
-          claimTimeout={claimTimeoutMs}
-          turnTimer={turnTimer}
-          turnTimeout={turnTimeoutMs}
-        />
+        <div className="game-dock touch-manipulation space-y-1 roomy:space-y-3">
+        <div className="game-actions empty:hidden">
+          <ActionBar
+            canDiscard={canDiscard}
+            canDeclareKong={canDeclareKong}
+            kongOptions={kongOptions}
+            canDeclareWin={canDeclareWin}
+            winShortfall={winShortfall}
+            claimOptions={claimOptions}
+            discardedTile={gameState.lastDiscardedTile}
+            selectedTileName={selectedTile?.nameEnglish}
+            onDiscard={onDiscard}
+            onKong={onKong}
+            onWin={onWin}
+            onClaimBest={onClaimBest}
+            onSubmitChow={onSubmitChow}
+            onPass={onPass}
+            turnPhase={gameState.turnPhase}
+            isHumanTurn={isHumanTurn}
+            canClaimNow={canHumanClaimNow}
+            claimTimer={claimTimer}
+            claimTimeout={claimTimeoutMs}
+            turnTimer={turnTimer}
+            turnTimeout={turnTimeoutMs}
+          />
+        </div>
 
         {/* Player info bar */}
-        <div className="flex items-center justify-between border-b border-border/25 px-1 pb-2 md:px-2">
-          <div className="flex min-w-0 items-center gap-2 md:gap-3">
+        <div className="game-player-info flex items-center justify-between border-b border-border/25 px-1 pb-1 roomy:px-2 roomy:pb-2">
+          <div className="flex min-w-0 items-center gap-1 roomy:gap-3">
             <span className="shrink-0 rounded-md border border-highlight/35 bg-highlight/10 px-1.5 py-0.5 font-display text-[9px] font-bold text-highlight md:text-[10px]">
               {humanPlayer.seatWind.toUpperCase()}
             </span>
@@ -456,7 +490,7 @@ export default function GameBoard({
               )}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2 md:gap-4 font-sans text-xs md:text-sm">
+          <div className="flex shrink-0 items-center gap-1 roomy:gap-4 font-sans text-xs roomy:text-sm">
             {onSortHand && (
               <button
                 type="button"
@@ -470,7 +504,7 @@ export default function GameBoard({
             )}
             {humanPlayer.flowers.length > 0 && (
               <GlossaryTerm term="Bonus Tile">
-                <span className="rounded-full border border-highlight/25 bg-highlight/10 px-2 py-0.5 text-highlight">
+                <span className="rounded-full border border-highlight/25 bg-highlight/10 px-1 roomy:px-2 py-0.5 text-highlight">
                   Bonus ×{humanPlayer.flowers.length}
                 </span>
               </GlossaryTerm>
@@ -524,7 +558,7 @@ export default function GameBoard({
 
         {/* Tenpai badge — persistent across all phases in easy mode */}
         {tenpaiStatus?.isTenpai && (
-          <div className="text-center">
+          <div className="flex flex-wrap items-center justify-center gap-x-2 text-center roomy:block">
             <GlossaryTerm term="Tenpai">
               <span className="inline-flex items-center gap-1 rounded-full border border-success/35 bg-success/10 px-3 py-1 font-display text-[9px] font-semibold text-success md:text-[10px]">
                 Tenpai · one tile away
@@ -555,7 +589,7 @@ export default function GameBoard({
 
         {/* Player exposed melds */}
         {humanPlayer.melds.length > 0 && (
-          <div className="flex justify-center">
+          <div className="game-exposed flex justify-center">
             <ExposedMelds melds={humanPlayer.melds} size="md" anchorId={humanPlayer.id} />
           </div>
         )}

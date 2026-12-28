@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, GraduationCap } from 'lucide-react';
 import { GameState } from '@/models/GameState';
 import { FaanProjection } from '@/engine/faanProjection';
@@ -9,38 +9,56 @@ import DiscardReadingPanel from './DiscardReadingPanel';
 
 interface MobileCoachDrawerProps {
   game: GameState;
+  children?: ReactNode;
+  suggestion?: string;
+  lastDiscard?: string;
   humanPlayerId: string;
   faanProjection: FaanProjection | null;
 }
 
 /** Collapsible coach tools on narrow viewports — keeps the table area taller. */
 export default function MobileCoachDrawer({
-  game,
+  game, children, suggestion, lastDiscard,
   humanPlayerId,
   faanProjection,
 }: MobileCoachDrawerProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
 
   return (
-    <div className="md:hidden" data-testid="mobile-coach-drawer">
+    <div
+      className="game-mobile-coach flex min-h-0 flex-col px-2 pb-1 roomy:hidden"
+      data-testid="mobile-coach-drawer"
+      onKeyDown={event => {
+        if (open && event.key === 'Escape') {
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
+    >
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen(v => !v)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="game-hud-surface flex w-full items-center justify-between gap-2 px-3 py-2 font-sans text-xs text-foreground"
+        className="game-hud-surface flex min-h-10 w-full shrink-0 items-center justify-between gap-2 px-3 py-2 font-sans text-xs text-foreground"
       >
         <span className="flex items-center gap-2 font-medium">
           <GraduationCap size={14} className="text-accent" aria-hidden />
           Coach tools
+          {open && lastDiscard && <span className="text-muted-foreground">· {lastDiscard}</span>}
           {!open && (
-            <span className="text-muted-foreground">· Faan & discard reading</span>
+            <span className="text-muted-foreground">
+              {suggestion ? `· Try ${suggestion}` : '· Faan & discard reading'}
+            </span>
           )}
         </span>
         {open ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
       </button>
-      <div id={panelId} className={open ? 'mt-1 space-y-1' : 'hidden'}>
+      <div id={panelId} hidden={!open} className="min-h-0 space-y-2 overflow-y-auto pt-1">
+        {open && children}
         {faanProjection && <FaanMeter projection={faanProjection} minFaan={game.minFaan} />}
         <DiscardReadingPanel game={game} humanPlayerId={humanPlayerId} />
       </div>

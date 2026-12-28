@@ -10,7 +10,13 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setShowTutor } from '@/store/actions/settingsActions';
 import GlossaryTerm from './GlossaryTerm';
 
+export interface PracticeControls {
+  showHints: boolean;
+  onToggle: () => void;
+}
+
 interface GameHUDProps {
+  practice?: PracticeControls;
   wallCount: number;
   prevailingWind: WindTile;
   turnPhase: TurnPhase;
@@ -73,16 +79,24 @@ export default function GameHUD({
   turnPhase,
   handNumber,
   matchMode,
+  practice,
 }: GameHUDProps) {
   const router = useRouter();
   const [soundOn, setSoundOn] = useState(soundManager.isEnabled());
-  const showTutor = useAppSelector((s) => s.settings.showTutor);
+  const tutorSetting = useAppSelector((s) => s.settings.showTutor);
+  const showTutor = practice?.showHints ?? tutorSetting;
   const dispatch = useAppDispatch();
 
   const totalRounds = matchMode === 'full' ? 4 : matchMode ? 1 : null;
   const roundIndex = ROUND_INDEX[prevailingWind] ?? 1;
 
   const leaveToMenu = () => {
+    if (practice) {
+      if (window.confirm('Leave this untimed hand and return to practice? This hand is not saved.')) {
+        router.replace('/practice');
+      }
+      return;
+    }
     if (
       window.confirm(
         'Leave this game and return to the play menu? Your progress in this hand will be lost.',
@@ -105,7 +119,7 @@ export default function GameHUD({
 
   return (
     <div className="flex w-full items-center justify-between gap-2 font-sans text-xs">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-1 roomy:gap-2">
         <span data-testid="round-progress-badge" className="shrink-0 rounded-md border border-highlight/30 bg-highlight/10 px-1.5 py-0.5 font-display text-[10px] font-semibold tracking-wide text-highlight">
           {WIND_CHARS[prevailingWind]}
           {totalRounds != null && (
@@ -123,14 +137,18 @@ export default function GameHUD({
             Wall {wallCount}
           </span>
         </GlossaryTerm>
-        <span className="hidden truncate text-[10px] text-muted-foreground sm:inline">
-          {PHASE_LABELS[turnPhase]}
-        </span>
+        {practice ? (
+          <span className="text-xs text-highlight">Untimed</span>
+        ) : (
+          <span className="hidden truncate text-[10px] text-muted-foreground sm:inline">
+            {PHASE_LABELS[turnPhase]}
+          </span>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <IconToggle
           pressed={showTutor}
-          onClick={toggleAssist}
+          onClick={practice?.onToggle ?? toggleAssist}
           label={showTutor ? 'Hide Beginner Assist hints' : 'Show Beginner Assist hints'}
         >
           <Lightbulb className="size-3.5" strokeWidth={2} aria-hidden />
@@ -154,7 +172,7 @@ export default function GameHUD({
         <button
           type="button"
           onClick={leaveToMenu}
-          aria-label="Leave game and return to play menu"
+          aria-label={practice ? 'Leave hand and return to practice' : 'Leave game and return to play menu'}
           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/40 bg-background/30 text-muted-foreground transition-colors hover:border-info/35 hover:text-info focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-info/50"
         >
           <LogOut className="size-3.5" strokeWidth={2} aria-hidden />

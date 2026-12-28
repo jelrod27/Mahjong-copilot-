@@ -94,8 +94,7 @@ function PlayerHand({
                 keeps every tile on the same baseline. */}
             {tutorLabel && (
               <div
-                className="mt-0.5 text-center font-sans text-muted-foreground"
-                style={{ fontSize: 'calc(var(--tile-w) * 0.2)' }}
+                className="mt-0.5 text-center font-sans text-[10px] leading-3 tracking-tight text-muted-foreground"
                 aria-hidden="true"
               >
                 {tutorLabel === 'KEEP' ? ' ' : tutorLabel}

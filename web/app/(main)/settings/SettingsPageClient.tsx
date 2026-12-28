@@ -244,11 +244,16 @@ export default function SettingsPageClient() {
         </h2>
 
         <div>
-          <span className="font-sans text-foreground block mb-2">Turn timer</span>
+          <span className="font-sans text-foreground block mb-1">Turn timer</span>
+          <p className="text-muted-foreground text-xs mb-2">
+            Time to discard in solo and training games, including resumed hands. Claims have a separate timer.
+            Daily Hand and Jade Parlour use their own clocks. Guided hands and Play with Hints are untimed.
+          </p>
           <div className="flex gap-2 flex-wrap">
             {TIMER_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
+                aria-pressed={gamePrefs.turnTimer === opt.value}
                 onClick={() => updateGamePref('turnTimer', opt.value)}
                 className={`font-sans text-sm px-3 py-1.5 border transition-colors ${
                   gamePrefs.turnTimer === opt.value

@@ -145,7 +145,7 @@ function DiscardPool({
     );
     if (playerIds.length > 0) {
       return (
-        <div className="ds-panel p-1 md:p-2 space-y-1 md:grid md:grid-cols-2 md:gap-x-4 md:gap-y-1.5 md:space-y-0">
+        <div className="ds-panel p-1 md:p-2 grid grid-cols-2 gap-x-2 gap-y-1 roomy:gap-x-4 roomy:gap-y-1.5">
           {playerIds.map(playerId => (
             <div key={playerId}>
               <div className="font-sans text-[9px] text-muted-foreground mb-0.5">
@@ -157,7 +157,7 @@ function DiscardPool({
             </div>
           ))}
           {claimHighlight && lastDiscardedTile && (
-            <p className="mt-1.5 text-center font-sans text-[10px] font-medium text-highlight md:col-span-2">
+            <p className="mt-1.5 text-center font-sans text-[10px] font-medium text-highlight col-span-2">
               Latest discard — use the action bar to call or pass.
             </p>
           )}
@@ -169,11 +169,13 @@ function DiscardPool({
   // Fallback: single grid view
   return (
     <div className="ds-panel p-1 md:p-2">
-      <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-px min-h-[80px] md:min-h-[120px]">
-        {renderTiles(discards, ghostTiles)}
-      </div>
+      {(discards.length > 0 || ghostTiles.length > 0) && (
+        <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-px">
+          {renderTiles(discards, ghostTiles)}
+        </div>
+      )}
       {discards.length === 0 && (
-        <div className="flex items-center justify-center h-[80px] md:h-[120px] text-muted-foreground font-sans text-xs md:text-sm">
+        <div className="flex items-center justify-center h-12 roomy:h-[120px] text-muted-foreground font-sans text-xs md:text-sm">
           No discards yet
         </div>
       )}

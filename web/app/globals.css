@@ -2,6 +2,8 @@
 @import "shadcn/tailwind.css";
 @import 'tailwindcss';
 
+/* Seat plaques need both desktop width and enough height for a top seat. */
+@custom-variant roomy (@media (min-width: 768px) and (min-height: 660px));
 @custom-variant dark (&:is(.dark *));
 
 @theme {
@@ -1108,32 +1110,135 @@
     --tile-base-w: clamp(26px, min(5.5cqw, max(4.8cqh, 2.7vw)), 60px);
   }
 
-  /* Below `sm` the hand wraps to two rows (PlayerHand.tsx uses
-   `flex-wrap sm:flex-nowrap`), so its tiles no longer have to fit 14-across
-   and can be comfortably larger. This breakpoint MUST match that one: at
-   640-767px the row is still nowrap, and larger tiles there would overflow a
-   board-root that has `overflow-hidden` and no scroll fallback. Scoped to the
-   hand only — the discard pool and opponent seats keep their board-level size. */
-  @media (max-width: 639px) {
-    .game-hand-row {
-      --tile-base-w: clamp(30px, min(11cqw, max(7cqh, 3.6vmin)), 52px);
+  /* The rack's content width excludes dock padding and safe-area insets.
+     Reserve six gaps plus the drawn tile's margin in each seven-tile row. */
+  .game-board-scene .game-hand-row {
+    container-type: inline-size;
+    row-gap: 0.5rem;
+  }
+
+  .game-mobile-coach:has(> button[aria-expanded="true"]) {
+    flex: 1;
+  }
+
+  @media (max-width: 767px), (max-height: 659px) {
+    .game-mobile-coach:has(> button[aria-expanded="true"]) + .game-table-region {
+      display: none;
+    }
+
+    .game-board-scene {
+      --tile-base-w: clamp(22px, min(8.5cqw, 7cqh), 36px);
+    }
+
+    .game-board-scene .game-hand-row .tile-size-lg {
+      --tile-w: min(52px, (100cqw - 11px) / 7);
+    }
+
+    .game-board-scene .game-hand-row button {
+      display: block;
+    }
+
+    .game-board-scene .game-dock {
+      padding: 0.375rem max(0.5rem, env(safe-area-inset-right)) 0.25rem max(0.5rem, env(safe-area-inset-left));
+    }
+
+    .game-board-scene .game-phase-pill {
+      flex-direction: row;
+      gap: 0.75rem;
+      padding: 0.25rem 0.75rem;
+    }
+
+    .game-exposed {
+      --tile-base-w: min(23px, 5cqw);
     }
   }
 
-  /* Phone / narrow: favor slightly smaller tiles and more vertical room for the dock. */
-  @media (max-width: 767px) {
-    .game-board-scene {
-      --tile-base-w: clamp(22px, min(8.5cqw, max(7cqh, 3.6vmin)), 46px);
+  @media (max-width: 499px), (max-width: 639px) and (min-height: 660px) {
+    .game-board-scene .game-hand-row {
+      max-width: calc(7 * 52px + 11px + 0.5rem);
+      margin-inline: auto;
+    }
+  }
+
+  @media (min-width: 640px) and (max-width: 767px), (min-width: 500px) and (max-height: 659px) {
+    .game-board-scene .game-hand-row {
+      flex-wrap: nowrap;
     }
 
-    .game-board-scene .tile-size-lg {
-      --tile-scale: 1;
+    .game-board-scene .game-hand-row .tile-size-lg {
+      --tile-w: min(46px, 10dvh, (100cqw - 40px) / 14);
+    }
+  }
+
+  /* In landscape the status rows share the top edge. Keep the timer beside
+     Discard and the rack across the full width, even on a short phone. */
+  @media (max-height: 659px) {
+    .game-board-scene .game-discard-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.25rem;
     }
 
-    .game-dock {
-      padding-top: 0.5rem;
-      padding-left: max(0.5rem, env(safe-area-inset-left));
-      padding-right: max(0.5rem, env(safe-area-inset-right));
+    .game-discard-controls > div:has([role="progressbar"]) {
+      flex: 1;
+      min-width: 5rem;
+      margin: 0;
+      padding-inline: 0.25rem;
+    }
+  }
+
+  @media (min-width: 500px) and (max-height: 659px) {
+    .game-board-root .game-board-scene {
+      display: grid;
+      grid-template-columns: max(17.25rem, 42%) minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "hud seats"
+        "coach coach"
+        "table table"
+        "dock dock";
+    }
+
+    .game-hud-row { grid-area: hud; }
+    .game-seat-row { grid-area: seats; }
+    .game-mobile-coach { grid-area: coach; }
+    .game-table-region { grid-area: table; }
+    .game-dock-row { grid-area: dock; }
+
+    .game-mobile-coach:has(> button[aria-expanded="true"]) {
+      grid-row: 2 / 4;
+    }
+
+    .game-board-scene .game-dock {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) max(13rem, 40%);
+      align-items: center;
+      gap: 0.25rem 0.5rem;
+    }
+
+    .game-board-scene .game-dock > * {
+      margin-block: 0;
+    }
+
+    .game-dock > :not(.game-actions, .game-player-info) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (min-width: 500px) and (max-height: 379px) {
+    .game-board-scene .game-table-center {
+      flex-direction: row;
+    }
+
+    .game-board-scene .game-table-center > [role="group"] {
+      max-height: 100%;
+    }
+
+    .game-board-scene .game-phase-pill {
+      flex-direction: column;
+      gap: 0;
     }
   }
 

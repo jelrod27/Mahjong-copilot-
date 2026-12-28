@@ -18,6 +18,7 @@ import type { FaanProjection } from '@/engine/faanProjection';
 import soundManager from '@/lib/soundManager';
 import type { TileVoiceLanguage } from '@/lib/tileVoice';
 import { loadGame, type MatchSaveSlot } from '@/lib/matchStorage';
+import { loadGamePreferences } from '@/lib/settingsStorage';
 import { useMatchPersistence } from './useMatchPersistence';
 import { useLearningAids } from './useLearningAids';
 import { useTileVoiceCallouts } from './useTileVoiceCallouts';
@@ -80,11 +81,6 @@ const CLAIM_TIMEOUT_TRAINING = 20000;
 const DEBOUNCE_MS = 200;
 
 export type TablePreset = 'standard' | 'training' | 'guided' | 'practice';
-
-function claimTimeoutForPreset(preset: TablePreset): number {
-  if (preset === 'guided') return 0;
-  return preset === 'training' ? CLAIM_TIMEOUT_TRAINING : CLAIM_TIMEOUT_STANDARD;
-}
 
 export interface TutorAdvice {
   message: string;
@@ -210,7 +206,11 @@ export default function useGameController(
   onMatchFinished?: (match: MatchState, finalHandId: string) => void,
   paused = false,
 ): GameController {
-  const claimTimeoutMs = claimTimeoutForPreset(tablePreset);
+  const practiceHand = tablePreset === 'guided' || tablePreset === 'practice';
+  const claimTimeoutMs = practiceHand ? 0
+    : tablePreset === 'training' ? CLAIM_TIMEOUT_TRAINING : CLAIM_TIMEOUT_STANDARD;
+  // A resumed solo hand uses the current device preference, including No limit.
+  const [soloTurnSeconds] = useState(() => loadGamePreferences().turnTimer);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>(initialDifficulty);
   const [game, setGame] = useState<GameState | null>(null);
   const [match, setMatch] = useState<MatchState | null>(null);
@@ -323,9 +323,7 @@ export default function useGameController(
     resetHandState();
   }, [initialMode, resetHandState, initialMinFaan, npcRosterMode, fixedNpcRoster, onMatchRosterResolved, parlourFloor, dailyMode]);
 
-  // Play with Hints keeps standard timers but shares the guided hand's save policy.
-  const disposable = tablePreset === 'guided' || tablePreset === 'practice' ||
-    (typeof dailyMode === 'object' && dailyMode.replay);
+  const disposable = practiceHand || (typeof dailyMode === 'object' && dailyMode.replay);
   const saveSlot: MatchSaveSlot | null = disposable ? null
     : parlourFloor ? `parlour-${parlourFloor}` : dailyMode ? 'daily' : 'solo';
   const [storageBlocked, setStorageBlocked] = useState(false);
@@ -562,11 +560,12 @@ export default function useGameController(
   })();
 
   const clearSelectedTile = useCallback(() => setSelectedTileId(undefined), []);
+  const turnSeconds = dailyMode || parlourFloor ? game?.turnTimeLimit ?? 20 : soloTurnSeconds;
   const { turnTimer, turnTimeout } = useHumanTurnTimers({
     game,
     gameRef,
     paused,
-    untimed: tablePreset === 'guided',
+    discardSeconds: practiceHand ? 0 : turnSeconds,
     humanIndex,
     humanId: HUMAN_ID,
     selectedTileIdRef,

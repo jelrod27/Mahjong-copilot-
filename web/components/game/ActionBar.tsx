@@ -140,7 +140,7 @@ export default function ActionBar({
   if (turnPhase === 'discard' && isHumanTurn) {
     if (showKongPicker) {
       return (
-        <div className="space-y-2 py-1">
+        <div className="game-discard-controls space-y-1">
           <TurnTimer timeRemaining={turnTimer} totalTime={turnTimeout} />
           <KongSelector
             options={kongOptions}
@@ -155,10 +155,10 @@ export default function ActionBar({
     }
 
     return (
-      <div className="space-y-3 py-1 md:space-y-0 md:py-1">
+      <div className="game-discard-controls space-y-1 py-1 roomy:space-y-0">
         {/* The phase pill on the table already carries this guidance on desktop */}
         {!hintButton && (
-          <p className="text-center font-sans text-xs text-muted-foreground md:hidden">
+          <p className="sr-only">
             {selectedTileName ? (
               <>
                 <span className="font-medium text-foreground">{selectedTileName}</span> is selected. Tap
@@ -174,7 +174,7 @@ export default function ActionBar({
           <button
             type="button"
             data-testid="discard-tile-button"
-            className={`ds-btn-accent min-h-[48px] min-w-[140px] flex-col gap-0.5 px-6 py-2.5 md:min-w-[180px] ${
+            className={`ds-btn-accent min-h-[48px] min-w-[140px] flex-col gap-0.5 px-4 py-1 md:min-w-[180px] ${
               shakingButton === 'discard' ? 'animate-screen-shake' : ''
             }`}
             onClick={() => handleActionResult('discard', onDiscard())}
@@ -182,11 +182,11 @@ export default function ActionBar({
           >
             <span className="font-display text-sm font-bold tracking-wide">Discard</span>{' '}
             {selectedTileName ? (
-              <span className="max-w-[220px] truncate font-sans text-[11px] font-normal text-white/85">
+              <span className="max-w-[220px] truncate font-sans text-xs font-medium">
                 {selectedTileName}
               </span>
             ) : (
-              <span className="font-sans text-[11px] font-normal text-white/70">Choose a tile first</span>
+              <span className="font-sans text-xs font-normal">Choose a tile first</span>
             )}
           </button>
           {hintButton}
@@ -279,7 +279,7 @@ export default function ActionBar({
 
     if (!canClaimNow) {
       return (
-        <div className="space-y-3 py-1 md:space-y-4 md:py-2 md:px-1">
+        <div className="space-y-1 py-1 roomy:space-y-4 roomy:py-2 roomy:px-1">
           {claimCountdown}
           <p
             data-testid="claim-waiting-state"
@@ -307,7 +307,7 @@ export default function ActionBar({
 
     if (bestIsChow && hasMultipleChows && discardedTile) {
       return (
-        <div className="space-y-2 py-1 md:space-y-3 md:py-2 md:px-1">
+        <div className="space-y-1 roomy:space-y-3 roomy:py-2 roomy:px-1">
           {claimCountdown}
           {claimOpportunityAnnouncement}
           <ChowSelector
@@ -321,14 +321,14 @@ export default function ActionBar({
     }
 
     return (
-      <div className="space-y-3 py-1 md:space-y-4 md:py-2 md:px-1">
+      <div className="space-y-1 py-1 roomy:space-y-4 roomy:py-2 roomy:px-1">
         {claimCountdown}
         {claimOpportunityAnnouncement}
-        <div className="flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center">
+        <div className="flex items-stretch justify-center gap-2 sm:items-center">
           <button
             type="button"
             data-testid="claim-best-button"
-            className={`min-h-[52px] flex-1 rounded-xl border-2 px-6 py-3 font-display text-sm font-semibold transition-transform active:scale-[0.99] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent/50 sm:flex-none sm:px-10 ${
+            className={`min-h-[52px] flex-1 rounded-xl border-2 px-6 py-3 font-display text-sm font-semibold transition-transform active:scale-[0.99] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent/50 roomy:flex-none roomy:px-10 ${
               best?.claimType === 'win'
                 ? 'ds-btn-success border-success/40 shadow-ds-md'
                 : 'border-accent/45 bg-accent/15 text-highlight shadow-ds-sm hover:bg-accent/25'
@@ -340,7 +340,7 @@ export default function ActionBar({
           <button
             type="button"
             data-testid="claim-pass-button"
-            className={`min-h-[52px] rounded-xl border border-border/50 bg-background/40 px-6 py-3 font-sans text-sm font-semibold text-muted-foreground backdrop-blur-xs transition-colors hover:border-border hover:text-foreground sm:px-8 ${
+            className={`min-h-[52px] rounded-xl border border-border/50 bg-background/40 px-6 py-3 font-sans text-sm font-semibold text-muted-foreground backdrop-blur-xs transition-colors hover:border-border hover:text-foreground roomy:px-8 ${
               shakingButton === 'pass' ? 'animate-screen-shake' : ''
             }`}
             onClick={() => handleActionResult('pass', onPass())}
@@ -350,12 +350,12 @@ export default function ActionBar({
         </div>
         {best && (
           <div className="space-y-1 px-1 text-center">
-            <p className="font-sans text-xs leading-relaxed text-foreground md:text-sm" data-testid="claim-consequence">
+            <p className="font-sans text-xs leading-relaxed text-foreground roomy:text-sm" data-testid="claim-consequence">
               <span className="font-semibold text-info">{claimSummaryLabel(best.claimType)}.</span>{' '}
-              {claimConsequence(best.claimType, discardedTile?.nameEnglish)}
+              <span className="sr-only roomy:not-sr-only">{claimConsequence(best.claimType, discardedTile?.nameEnglish)}</span>
             </p>
             {best.claimType !== 'win' && (
-              <p className="font-sans text-xs leading-relaxed text-muted-foreground" data-testid="claim-pass-hint">
+              <p className="sr-only roomy:not-sr-only font-sans text-xs leading-relaxed text-muted-foreground" data-testid="claim-pass-hint">
                 <span className="font-semibold text-muted-foreground">Pass</span> to leave the tile if it would not improve your hand.
               </p>
             )}

@@ -324,7 +324,7 @@ export default function ActionBar({
       <div className="space-y-1 py-1 roomy:space-y-4 roomy:py-2 roomy:px-1">
         {claimCountdown}
         {claimOpportunityAnnouncement}
-        <div className="flex items-stretch justify-center gap-2 sm:items-center">
+        <div className="game-claim-options flex items-stretch justify-center gap-2 sm:items-center">
           <button
             type="button"
             data-testid="claim-best-button"

@@ -22,13 +22,8 @@
   gap: 14px 4px;
 }
 
-/* Fit seven or fourteen tiles with room for the gap before the draw. */
-.paper :global(.tile-size-lg) {
-  --tile-w: min(59px, calc((100cqw - 32px) / 7));
-}
-
-@media (min-width: 640px) {
-  .paper :global(.tile-size-lg) {
+@media (min-width: 768px) and (min-height: 660px) {
+  .paper :global(.game-hand-row) :global(.tile-size-lg) {
     --tile-w: min(65px, calc((100cqw - 68px) / 14));
   }
 }
@@ -48,4 +43,42 @@
 .paper button:focus-visible, .paper a:focus-visible {
   outline: 3px solid #164d92;
   outline-offset: 3px;
+}
+
+@media (max-width: 767px), (max-height: 659px) {
+  .paper header { padding: 2px 10px; }
+  .table { padding: 8px 4px; }
+  .table > * { margin-block: 0 8px; }
+  .table [aria-current] { color: var(--color-accent); }
+  .table :global(.game-hand-row) {
+    gap: 8px 1px;
+    padding: 0;
+    margin-inline: auto;
+  }
+  .table :global(.game-hand-row) button { display: block; }
+  .paper :global(.game-hand-row) :global(.tile-size-lg) {
+    --tile-w: clamp(44px, (100cqw - 26px) / 14, 62px);
+  }
+}
+
+@media (max-width: 699px) {
+  .table :global(.game-hand-row) { max-width: 396px; }
+  .paper :global(.game-hand-row) :global(.tile-size-lg) {
+    --tile-w: clamp(44px, (100cqw - 11px) / 7, 55px);
+  }
+}
+
+@media (max-width: 329px) {
+  .table { padding-inline: 0; }
+}
+
+@media (max-height: 479px) {
+  .table { padding-block: 0; }
+  .table > * { margin-bottom: 2px; }
+  .table h1 { font-size: 18px; line-height: 24px; }
+  .table [role="status"] > * { margin-top: 0; }
+}
+
+@media (max-height: 479px) and (max-width: 699px) {
+  .paper :global(.game-hand-row) :global(.tile-size-lg) { --tile-h: 48px; }
 }

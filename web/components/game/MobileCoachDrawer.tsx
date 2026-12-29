@@ -30,7 +30,7 @@ export default function MobileCoachDrawer({
 
   return (
     <div
-      className="game-mobile-coach flex min-h-0 flex-col px-2 pb-1 roomy:hidden"
+      className="game-mobile-coach flex min-h-0 flex-col roomy:hidden"
       data-testid="mobile-coach-drawer"
       onKeyDown={event => {
         if (open && event.key === 'Escape') {
@@ -49,13 +49,9 @@ export default function MobileCoachDrawer({
       >
         <span className="flex items-center gap-2 font-medium">
           <GraduationCap size={14} className="text-accent" aria-hidden />
-          Coach tools{opponents.length > 0 && ' & melds'}
+          Coach tools{opponents.length > 0 && <span className="game-coach-note"> &amp; melds</span>}
           {open && lastDiscard && <span className="text-muted-foreground">· {lastDiscard}</span>}
-          {!open && (
-            <span className="text-muted-foreground">
-              {suggestion ? `· Try ${suggestion}` : '· Faan & discard reading'}
-            </span>
-          )}
+          {!open && suggestion && <span className="game-suggestion text-muted-foreground">Try {suggestion}</span>}
         </span>
         {open ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
       </button>

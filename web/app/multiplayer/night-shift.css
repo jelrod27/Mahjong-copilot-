@@ -127,50 +127,125 @@
 .night-controls { border-block: 1px solid #655490; margin: 14px 0; }
 .night-controls summary { padding: 12px 0; }
 .night-controls[open] { padding-bottom: 12px; }
-.night-hand { margin-top: 14px; }
-.night-hand .game-hand-row { --tile-base-w: min(5vw, 54px); }
-.night-board { --tile-base-w: clamp(24px, 3.4vw, 36px); margin: 12px 0; max-height: 40dvh; overflow-y: auto; }
-.night-row {
-  display: grid;
-  grid-template-columns: minmax(108px, 18%) 1fr;
-  align-items: center;
-  gap: 10px;
-  padding: 8px;
-  border-radius: 10px;
-  background: var(--panel);
-  border-left: 4px solid transparent;
-  font-size: 12px;
-  margin-bottom: 4px;
-  overflow-wrap: anywhere;
-}
-
-.night-row[aria-current='true'] { border-color: var(--peach); background: #4e3672; }
-.night-row p { color: var(--lavender); }
-.night-row b { font-size: 14px; }
-.night-discards { display: flex; flex-wrap: wrap; gap: 2px; row-gap: 5px; }
-.night-row [data-meld-anchor], .night-row .night-discards:not(:first-child) { margin-block: 6px; }
-.night-decision strong { font-size: 18px; }
-.night-decision b { color: var(--peach); font-size: 24px; font-variant-numeric: tabular-nums; }
-
 @media (max-width: 700px) {
   .night-entry { grid-template-columns: 1fr; margin-top: 1vh; }
   .night-seats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
   .night-seats li { padding: 12px 6px; gap: 3px; }
   .night-avatar { width: 60px; font-size: 28px; }
   .night-seats b { font-size: 16px; }
-  .night-row { padding: 4px 6px; }
-  .night-board { max-height: 35dvh; }
-  .night-hand .night-actions { margin-block: 10px; }
   .night-bar { font-size: 14px; }
 }
 
-@media (max-width: 639px) {
-  .night-hand .game-hand-row { --tile-base-w: min(10.2vw, 44px); }
+/* During play, keep all three seats and the rack outside the scrolling pool.
+   Invitations, reactions and the previous result follow the playing surface. */
+.night-shift:has(.night-hand) {
+  --nav-height: 46px;
+  padding-top: env(safe-area-inset-top);
+}
+.night-shift:has(.night-hand) nav { padding-block: 0; height: var(--nav-height); }
+.night-wrap:has(.night-hand) {
+  width: min(100%, 980px);
+  padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+}
+.night-hand {
+  height: min(880px, calc(100dvh - var(--nav-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  padding-block: 6px 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(44px, 1fr) auto auto auto;
+  gap: 8px;
+}
+.night-hand header, .night-decision { flex-wrap: nowrap; }
+.night-self { display: flex; align-items: center; gap: 8px; font-size: 14px; min-width: 0; }
+.night-self span, .night-seat { color: var(--lavender); font-size: 12px; white-space: nowrap; }
+.night-row b, .night-self b, .night-seat { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.night-opponents { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.night-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 14px;
+  line-height: 1.25;
+}
+.night-row[aria-current] { box-shadow: inset 0 0 0 2px var(--peach); background: #4e3672; }
+.night-seat { grid-column: 1 / -1; grid-row: 2; }
+.night-row:has(.night-bonus) .night-seat { padding-right: 26px; }
+.night-count { color: var(--peach); font-size: 14px; white-space: nowrap; }
+.night-count strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.night-bonus { grid-area: 2 / 2; display: inline-flex; justify-self: end; align-items: center; gap: 2px; color: var(--lavender); }
+.night-board { --tile-base-w: 42px; min-height: 0; overflow-y: auto; border-radius: 10px; }
+.night-board .ds-panel { min-height: 100%; }
+@media (max-width: 767px), (max-height: 659px) {
+  .night-board { container: discard-pane / size; }
+}
+.night-decision { line-height: 1.25; overflow-wrap: anywhere; }
+.night-decision strong { font-size: 18px; }
+.night-decision b { color: var(--peach); font-size: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.night-hand .night-actions { margin: 0; gap: 4px; }
+.night-hand .night-actions button { flex: 1; padding: 4px 8px; line-height: 1.15; }
+.night-hand .game-hand-row { width: 100%; }
+.night-hand .game-hand-row button:disabled { opacity: 1; }
+@media (min-width: 768px) and (min-height: 660px) {
+  .night-hand .game-hand-row { --tile-base-w: min(5vw, 54px); }
 }
 
-@media (max-height: 660px) {
-  .night-board { max-height: 24dvh; }
-  .night-hand { margin-top: 0; }
-  .night-decision strong { font-size: 16px; }
-  .night-hand .night-actions { margin-block: 5px; }
+@media (max-width: 479px), (max-width: 639px) and (min-height: 360px) {
+  .night-hand .night-label { letter-spacing: .02em; flex-shrink: 0; }
+  .night-self { display: grid; gap: 0; text-align: right; line-height: 1.2; }
+  .night-opponents { gap: 4px; }
+  .night-row { padding: 6px; grid-template-columns: auto minmax(0, 1fr); }
+  .night-row b { grid-column: 1 / -1; }
+  .night-seat { grid-row: 3; }
+  .night-row:has(.night-bonus) .night-seat { padding-right: 0; }
+  .night-count { grid-row: 2; }
+  .night-bonus { font-size: 12px; }
+  .night-hand .night-actions button { font-size: 14px; }
+}
+@media (max-width: 355px) {
+  .night-hand .game-hand-row { width: auto; margin-inline: -8px; }
+}
+
+@media (min-width: 480px) and (max-height: 540px) {
+  .night-hand {
+    grid-template-columns: max(172px, 33%) minmax(0, 1fr);
+    grid-template-rows: auto minmax(44px, 1fr) auto auto;
+    gap: 4px;
+    padding-block: 3px 6px;
+  }
+  .night-hand header { flex-direction: column; align-items: start; gap: 0; justify-content: center; }
+  .night-self { display: grid; gap: 0; max-width: 100%; line-height: 1.2; text-align: left; }
+  .night-hand .night-label { letter-spacing: 0; }
+  .night-row { padding: 3px 4px; }
+  .night-row b { font-size: 13px; }
+  .night-opponents { gap: 4px; }
+  .night-board, .night-hand .game-hand-row { grid-column: 1 / -1; }
+  .night-decision { gap: 4px; }
+  .night-decision strong { font-size: 14px; }
+  .night-decision b { font-size: 18px; }
+  .night-decision .night-note { font-size: 12px; }
+  .night-decision .night-note span {
+    display: inline-block;
+    max-width: 8ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+  .night-hand .night-actions button { min-height: 44px; padding-inline: 4px; font-size: 14px; }
+}
+
+/* On a short screen leave the top edge for play. Navigation remains
+   available with the other room links just below the rack. */
+@media (max-height: 540px) {
+  .night-shift:has(.night-hand) { --nav-height: 0px; display: flex; flex-direction: column; }
+  .night-shift:has(.night-hand) nav { order: 1; height: 46px; }
+}
+
+@media (max-width: 479px) and (max-height: 540px) {
+  .night-hand { gap: 4px; padding-block: 4px 8px; }
+  .night-hand .game-hand-row .tile-size-lg { --tile-h: clamp(48px, 12dvh, 64px); }
 }

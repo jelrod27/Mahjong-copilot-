@@ -1,0 +1,97 @@
+.pool {
+  container-type: inline-size;
+  padding: 6px;
+}
+
+.pool:has(> .empty) {
+  align-content: center;
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.owner {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* The last discard must still stand out when pulsing is disabled. */
+.tiles [data-latest] {
+  border-radius: 5px;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.melds {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* On roomy solo tables the public melds live on the seat plaques. */
+@media (min-width: 768px) and (min-height: 660px) {
+  :global(.game-board-scene) .melds { display: none; }
+}
+
+@media (max-width: 767px), (max-height: 659px) {
+  /* Four faces across each half of a typical phone. Go to three faces
+     on narrow screens instead of shrinking the artwork any further. */
+  .pool :global(.tile-scale-root) {
+    --tile-w: clamp(36px, (100cqw - 36px) / 8, 46px);
+  }
+
+  @container (width < 324px) {
+    .pool :global(.tile-scale-root) {
+      --tile-w: clamp(36px, (100cqw - 28px) / 6, 46px);
+    }
+  }
+}
+
+/* Once a player needs a third row, fit six rows in portrait where possible.
+   The two labels, borders, padding and gaps use 82px. Keep the face width
+   and let overflow scroll once the tile would be shorter than 44px. */
+@media (min-height: 480px) {
+  @container discard-pane (min-height: 140px) {
+    .groups:has(.tiles > :nth-child(9)) :global(.tile-scale-root) {
+      --tile-h: clamp(44px, (100cqh - 82px) / 6, var(--tile-w) * 1.5);
+    }
+  }
+}
+
+@media (max-height: 479px) {
+  .pool :global(.tile-scale-root) {
+    --tile-w: 36px;
+    --tile-h: 48px;
+  }
+
+  @container (min-width: 344px) {
+    .groups { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+}
+
+/* Keep the discarder attached to their group as earlier rows scroll past.
+   In smaller panes the whole height is needed for a single face. */
+@container discard-pane (min-height: 80px) {
+  .owner {
+    position: sticky;
+    top: 0;
+    z-index: 11;
+    background: var(--panel, var(--color-background));
+    padding-inline: 3px;
+    border-radius: 4px;
+  }
+}

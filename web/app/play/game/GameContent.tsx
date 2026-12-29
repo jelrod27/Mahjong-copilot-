@@ -229,9 +229,13 @@ function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { f
   const gamePhase = controller.game?.phase;
   useEffect(() => {
     musicEngine.setEnabled(musicEnabled);
+    // Writing the volume cancels gain ramps, including the end-of-hand fade.
     musicEngine.setVolume(musicVolume / 100);
+  }, [musicEnabled, musicVolume]);
+
+  useEffect(() => {
     if (musicEnabled && gamePhase === GamePhase.PLAYING) musicEngine.play('parlour');
-  }, [musicEnabled, musicVolume, gamePhase]);
+  }, [musicEnabled, gamePhase]);
 
   useEffect(() => {
     // Browsers gate the AudioContext until the page has been interacted with.

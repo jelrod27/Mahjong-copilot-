@@ -69,13 +69,13 @@ export interface Harmony {
  * gives the melody a rest, leaving a few quiet notes from the chords. */
 export function ornament(h: Harmony, totalSteps: number, rng: Rng): PatternNote[] {
   const out: PatternNote[] = [];
-  const [a, b, c, d, e] = h.theme;
+  const [opening, middle, ending, answerStart, answerEnd] = h.theme;
   const [first, second] = h.rhythm;
   const bars = Math.floor(totalSteps / h.barSteps);
   for (let bar = 0; bar < bars; bar++) {
     const base = bar * h.barSteps;
     const chord = CHORDS[h.progression[bar % h.progression.length]];
-    const key = (step: number, degree: number, length: number) =>
+    const addLeadNote = (step: number, degree: number, length: number) =>
       out.push([base + step, h.root + h.scale[degree], length, 'lead']);
 
     const section = Math.floor(bar / 4) % 4;
@@ -86,16 +86,16 @@ export function ornament(h: Harmony, totalSteps: number, rng: Rng): PatternNote[
     }
     switch (bar % 4) {
       case 0:
-        key(first, section === 1 ? c : a, 4);
-        key(second, b, 5);
+        addLeadNote(first, section === 1 ? ending : opening, 4);
+        addLeadNote(second, middle, 5);
         break;
       case 1:
-        key(section === 1 ? 6 : 2, section === 1 ? a : c, 7);
+        addLeadNote(section === 1 ? 6 : 2, section === 1 ? opening : ending, 7);
         if (section === 0 && rng() < 0.7) out.push([base + 11, chord[2], 4, 'arp']);
         break;
       case 2:
-        key(rng() < 0.5 ? 2 : 4, d, 4);
-        key(10, section === 3 ? a : e, 5);
+        addLeadNote(rng() < 0.5 ? 2 : 4, answerStart, 4);
+        addLeadNote(10, section === 3 ? opening : answerEnd, 5);
         break;
       case 3:
         if (section !== 3 && rng() < 0.5) out.push([base + 5, chord[2], 6, 'arp']);

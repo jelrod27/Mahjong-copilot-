@@ -17,11 +17,16 @@ import type { GameState } from '@/models/GameState';
 import type { MatchState } from '@/models/MatchState';
 import { SAVE_VERSION } from '@/lib/savedGameValidator';
 import soundManager from '@/lib/soundManager';
+import musicEngine from '@/lib/musicEngine';
 
 // ---- Mocks ----------------------------------------------------------------
 
 vi.mock('@/lib/soundManager', () => ({
   default: { play: vi.fn(), setEnabled: vi.fn(), isEnabled: () => false },
+}));
+
+vi.mock('@/lib/musicEngine', () => ({
+  default: { duck: vi.fn() },
 }));
 
 const applyActionMock = vi.fn();
@@ -192,6 +197,7 @@ beforeEach(() => {
   getAIDecisionMock.mockReset();
   getAIDecisionMock.mockReturnValue({ action: { type: 'PASS' } });
   vi.mocked(soundManager.play).mockClear();
+  vi.mocked(musicEngine.duck).mockClear();
 });
 
 afterEach(() => {
@@ -427,6 +433,7 @@ describe('saved-game resume', () => {
     ));
     expect(result.current.match?.phase).toBe('betweenHands');
     expect(result.current.scoringResult).toEqual(scoringResult);
+    expect(musicEngine.duck).not.toHaveBeenCalled();
   });
 
   it('skips resume when saved match is finished', () => {
@@ -646,6 +653,27 @@ describe('scoring and AI fallback', () => {
     act(() => { vi.advanceTimersByTime(0); });
     act(() => { result.current.pass(); });
   }
+
+  it('lowers the music once for a match-ending win without a hand result screen', () => {
+    advanceMatchMock.mockImplementationOnce(match => ({ ...match, phase: 'finished' }));
+    winWith({ totalFan: 3, faans: [] });
+
+    expect(musicEngine.duck).toHaveBeenCalledExactlyOnceWith(5000, 0.12);
+    expect(soundManager.play).toHaveBeenCalledWith('win');
+  });
+
+  it('briefly lowers the music for a drawn hand', () => {
+    const game = makeGame();
+    initializeMatchMock.mockReturnValue(makeMatch(game));
+    applyActionMock.mockReturnValue({ ...game, phase: GamePhase.FINISHED });
+    advanceMatchMock.mockImplementationOnce(match => ({ ...match, phase: 'betweenHands' }));
+
+    const { result } = renderHook(() => useGameController('easy', 'quick'));
+    act(() => { vi.advanceTimersByTime(0); });
+    act(() => { result.current.pass(); });
+
+    expect(musicEngine.duck).toHaveBeenCalledExactlyOnceWith(2500, 0.4);
+  });
 
   it('plays the ordinary win sound for a named hand below the limit', () => {
     winWith({ totalFan: 3, faans: [], handName: 'All Pungs' });

@@ -451,21 +451,43 @@ describe('track roster', () => {
     }
   });
 
-  it('leaves space between phrases and keeps the melody in the middle register', () => {
-    for (const t of rotation) {
+  function* arrangements() {
+    for (const track of rotation) {
       for (let seed = 0; seed < 16; seed++) {
-        const notes = ornament(t.harmony!, t.steps, createRng(`${t.id}:${seed}`));
-        const lead = notes.filter(n => n[3] === 'lead');
-        expect(lead.length).toBeGreaterThan(0);
-        expect(Math.max(...notes.map(n => n[1])), t.id).toBeLessThanOrEqual(72);
-        expect(lead.length, t.id).toBeLessThanOrEqual(16);
-        const occupied = new Set<number>();
-        for (const [step, , length] of notes) {
-          for (let i = step; i < step + length; i++) occupied.add(i);
-        }
-        expect(occupied.size, t.id).toBeLessThanOrEqual(t.steps * 0.5);
-        expect(notes.every(([step, , length]) => step + length <= t.steps)).toBe(true);
+        const id = `${track.id}:${seed}`;
+        const notes = ornament(track.harmony!, track.steps, createRng(id));
+        yield { id, notes, steps: track.steps };
       }
+    }
+  }
+
+  it('keeps generated notes in the middle register', () => {
+    for (const { id, notes } of arrangements()) {
+      expect(Math.max(...notes.map(n => n[1])), id).toBeLessThanOrEqual(72);
+    }
+  });
+
+  it('plays a sparse lead in every arrangement', () => {
+    for (const { id, notes } of arrangements()) {
+      const lead = notes.filter(n => n[3] === 'lead');
+      expect(lead.length, id).toBeGreaterThan(0);
+      expect(lead.length, id).toBeLessThanOrEqual(16);
+    }
+  });
+
+  it('leaves at least half the steps free of melody and plucks', () => {
+    for (const { id, notes, steps } of arrangements()) {
+      const occupied = new Set<number>();
+      for (const [step, , length] of notes) {
+        for (let i = step; i < step + length; i++) occupied.add(i);
+      }
+      expect(occupied.size, id).toBeLessThanOrEqual(steps * 0.5);
+    }
+  });
+
+  it('ends each generated note within the loop', () => {
+    for (const { id, notes, steps } of arrangements()) {
+      expect(notes.every(([step, , length]) => step + length <= steps), id).toBe(true);
     }
   });
 
@@ -483,11 +505,17 @@ describe('track roster', () => {
     }
   });
 
-  it('keeps bass notes separate and never doubles a drum hit, even at full drive', () => {
+  it('never doubles a drum hit at full drive', () => {
     for (const t of rotation) {
       const notes = [...t.notes, ...intensityLayers(t.notes, t.steps, 1)];
       const hits = notes.filter(n => n[3] === 'perc').map(([step, drum]) => `${step}:${drum}`);
       expect(new Set(hits).size, t.id).toBe(hits.length);
+    }
+  });
+
+  it('keeps bass notes separate at full drive', () => {
+    for (const t of rotation) {
+      const notes = [...t.notes, ...intensityLayers(t.notes, t.steps, 1)];
       const bass = notes.filter(n => n[3] === 'bass').sort((a, b) => a[0] - b[0]);
       expect(bass.every(([step, , length], i) => step + length <= (bass[i + 1]?.[0] ?? t.steps)), t.id).toBe(true);
     }

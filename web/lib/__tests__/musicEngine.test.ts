@@ -119,6 +119,10 @@ class FakeAudioContext {
     return { length, sampleRate, numberOfChannels: channels, getChannelData: () => data };
   }
 
+  createStereoPanner() {
+    return { pan: makeParam(), connect: vi.fn() };
+  }
+
   createBiquadFilter() {
     const f = { type: 'lowpass', frequency: { value: 0 }, Q: { value: 0 }, connect: vi.fn() };
     filters.push(f as unknown as { type: string; frequency: number });
@@ -297,26 +301,12 @@ describe('synthesis', () => {
     expect(Math.abs(pulseCoefficients(0.125).real[2])).toBeGreaterThan(0.2);
   });
 
-  it('builds the kick as a pitch drop rather than a noise burst', async () => {
+  it('opens a game with pitched voices and no drum transients', async () => {
     musicEngine.play('parlour');
     await tick();
-
-    // Step 0 of the parlour loop carries a kick. It is the only voice that
-    // ramps its own frequency, which is what makes it read as a drum.
-    const dropped = createdOscs.some(
-      (o) => (o.frequency.exponentialRampToValueAtTime as ReturnType<typeof vi.fn>).mock?.calls?.length > 0,
-    );
-    expect(dropped).toBe(true);
-  });
-
-  it('routes noise percussion through a filter', async () => {
-    musicEngine.play('parlour');
-    await tick();
-
-    // Hats sit on every quarter, so step 0 has one. Unfiltered white noise
-    // reads as static; the highpass is what makes it a hi-hat.
-    expect(bufferSources.length).toBeGreaterThan(0);
-    expect(filters.some((f) => f.type === 'highpass' || f.type === 'bandpass')).toBe(true);
+    expect(createdOscs.length).toBeGreaterThan(0);
+    for (const osc of createdOscs) expect(osc.frequency.exponentialRampToValueAtTime).not.toHaveBeenCalled();
+    expect(bufferSources).toHaveLength(0);
   });
 });
 
@@ -376,14 +366,13 @@ describe('ornamentation', () => {
 });
 
 /**
- * Endgame pressure. The wall running down is the clock every hand shares, so
- * it drives tempo and thickens the kit. Layers are added rather than swapped
- * so the arrangement never has anything taken away underneath the player.
+ * The engine still supports optional intensity layers. Ordinary gameplay
+ * leaves them off for the duration of the hand.
  */
 describe('intensity layers', () => {
   const skeleton: PatternNote[] = [
-    [0, 45, 6, 'bass'],
-    [16, 50, 6, 'bass'],
+    [0, 45, 4, 'bass'],
+    [16, 50, 4, 'bass'],
   ];
   const count = (notes: PatternNote[], ch: string) => notes.filter((n) => n[3] === ch).length;
 
@@ -408,6 +397,11 @@ describe('intensity layers', () => {
     expect(bass.map((n) => n[0]).sort((a, b) => a - b)).toEqual([4, 20]);
   });
 
+  it('leaves the sustained bass alone when adding rhythm', () => {
+    const held: PatternNote[] = [[0, 45, 12, 'bass']];
+    expect(intensityLayers(held, 16, 1).some(n => n[3] === 'bass')).toBe(false);
+  });
+
   it('never places a layer past the end of the loop', () => {
     for (const drive of [0.3, 0.6, 0.9, 1]) {
       for (const [step] of intensityLayers(skeleton, 64, drive)) {
@@ -427,10 +421,8 @@ describe('intensity layers', () => {
 });
 
 /**
- * The rotation. Six tracks at roughly 45 seconds a pass, so nothing is heard
- * twice for about four and a half minutes — and the ornamentation differs even
- * then. These check the roster as a set rather than one track at a time,
- * because a track added later is exactly the one that will skip the review.
+ * The six pieces share a key. Check every shuffle candidate so a new
+ * addition cannot introduce a sudden jump in tempo or register.
  */
 describe('track roster', () => {
   const rotation = PARLOUR_ROTATION.map((id) => TRACKS[id]);
@@ -459,6 +451,76 @@ describe('track roster', () => {
     }
   });
 
+  function* arrangements() {
+    for (const track of rotation) {
+      for (let seed = 0; seed < 16; seed++) {
+        const id = `${track.id}:${seed}`;
+        const notes = ornament(track.harmony!, track.steps, createRng(id));
+        yield { id, notes, steps: track.steps };
+      }
+    }
+  }
+
+  it('keeps generated notes in the middle register', () => {
+    for (const { id, notes } of arrangements()) {
+      expect(Math.max(...notes.map(n => n[1])), id).toBeLessThanOrEqual(72);
+    }
+  });
+
+  it('plays a sparse lead in every arrangement', () => {
+    for (const { id, notes } of arrangements()) {
+      const lead = notes.filter(n => n[3] === 'lead');
+      expect(lead.length, id).toBeGreaterThan(0);
+      expect(lead.length, id).toBeLessThanOrEqual(16);
+    }
+  });
+
+  it('leaves at least half the steps free of melody and plucks', () => {
+    for (const { id, notes, steps } of arrangements()) {
+      const occupied = new Set<number>();
+      for (const [step, , length] of notes) {
+        for (let i = step; i < step + length; i++) occupied.add(i);
+      }
+      expect(occupied.size, id).toBeLessThanOrEqual(steps * 0.5);
+    }
+  });
+
+  it('ends each generated note within the loop', () => {
+    for (const { id, notes, steps } of arrangements()) {
+      expect(notes.every(([step, , length]) => step + length <= steps), id).toBe(true);
+    }
+  });
+
+  it('varies the opening theme, gives the lead a break, then brings it back', () => {
+    for (const t of rotation) {
+      const notes = ornament(t.harmony!, t.steps, createRng('form'));
+      const melody = (bar: number) => notes
+        .filter(([step, , , channel]) => channel === 'lead' && Math.floor(step / 16) === bar)
+        .map(([step, midi, length]) => [step % 16, midi, length]);
+      expect(melody(0).length).toBeGreaterThan(0);
+      expect(melody(4)).not.toEqual(melody(0));
+      expect(melody(8)).toHaveLength(0);
+      expect(melody(9)).toHaveLength(0);
+      expect(melody(12)).toEqual(melody(0));
+    }
+  });
+
+  it('never doubles a drum hit at full drive', () => {
+    for (const t of rotation) {
+      const notes = [...t.notes, ...intensityLayers(t.notes, t.steps, 1)];
+      const hits = notes.filter(n => n[3] === 'perc').map(([step, drum]) => `${step}:${drum}`);
+      expect(new Set(hits).size, t.id).toBe(hits.length);
+    }
+  });
+
+  it('keeps bass notes separate at full drive', () => {
+    for (const t of rotation) {
+      const notes = [...t.notes, ...intensityLayers(t.notes, t.steps, 1)];
+      const bass = notes.filter(n => n[3] === 'bass').sort((a, b) => a[0] - b[0]);
+      expect(bass.every(([step, , length], i) => step + length <= (bass[i + 1]?.[0] ?? t.steps)), t.id).toBe(true);
+    }
+  });
+
   it('gives every track a loop long enough not to grate', () => {
     // The original was 11.4s and repeated 315 times an hour. Nothing in the
     // roster should be able to regress to that.
@@ -472,20 +534,23 @@ describe('track roster', () => {
     for (const t of rotation) {
       const channels = new Set(t.notes.map((n) => n[3]));
       expect(channels.has('bass'), `${t.id} has no bass`).toBe(true);
-      expect(channels.has('perc'), `${t.id} has no drums`).toBe(true);
+      expect(channels.has('pad'), t.id).toBe(true);
+      expect(channels.has('perc'), t.id).toBe(false);
       expect(channels.has('lead'), `${t.id} authors a lead`).toBe(false);
     }
   });
 
-  it('varies its chord progressions, not only its keys', () => {
+  it('varies the chord progressions across the rotation', () => {
     // Two tracks in the same key with different chord orders read as different
     // pieces; a roster that only transposes reads as one piece six times.
     const shapes = new Set(rotation.map((t) => t.harmony!.progression.join(',')));
     expect(shapes.size).toBeGreaterThan(3);
   });
 
-  it('varies its tempos', () => {
-    expect(new Set(rotation.map((t) => t.bpm)).size).toBeGreaterThan(3);
+  it('keeps a gentle pace between tracks, including the fastest shuffle transition', () => {
+    const tempos = rotation.map(t => t.bpm);
+    expect(Math.max(...tempos)).toBeLessThanOrEqual(70);
+    expect(Math.max(...tempos) - Math.min(...tempos)).toBeLessThanOrEqual(6);
   });
 });
 
@@ -581,6 +646,8 @@ describe('loop boundary', () => {
       }
       counts.push(createdOscs.length + bufferSources.length - before);
     }
+    // The heartbeat carries its own pulse without the rotating kit's hats or snares.
+    expect(bufferSources).toHaveLength(0);
     expect(counts[0]).toBeGreaterThan(0);
     expect(counts).toEqual(Array(4).fill(counts[0]));
   });
@@ -643,7 +710,7 @@ describe('volume as the single source for the bus', () => {
 
 describe('intensity layers do not double-strike', () => {
   it('skips hat positions the kit already plays', () => {
-    // The steady and driving kits place hats on eighths already. Adding more
+    // A busy kit may already place hats on eighths. Adding more
     // at the same steps sums two voices at one instant, so the hat jumps in
     // level rather than the grid filling in.
     const eighthKit: PatternNote[] = [0, 2, 4, 6].map((p) => [p, 42, 1, 'perc']);

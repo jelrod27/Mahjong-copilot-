@@ -29,115 +29,90 @@ export interface MusicTrack {
   /**
    * When present, lead and arpeggio parts are generated over this harmony on
    * every pass instead of being authored. `notes` then carries the skeleton
-   * only: bass, pads and drums.
+   * only: bass and pads.
    */
   harmony?: Harmony;
 }
 
 const midiToFreq = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
-/* ── Compositions ─────────────────────────────────────────────────────────
-   A minor pentatonic (A C D E G). The parlour theme is a slow, warm loop:
-   sparse lead over a walking bass. The danger motif is a low heartbeat
-   pulse with a flattened second pushing against the root. */
+/* ── Compositions ─────────────────────────────────────────────────────── */
 
 const A2 = 45, D3 = 50, E3 = 52, G3 = 55, A3 = 57, C4 = 60, E4 = 64;
 
-/* ── Ornamentation ───────────────────────────────────────────────────────
-   The loop was 11.4 seconds long, which is 315 repeats an hour. No amount of
-   better synthesis survives that, and hand-authoring a two-minute pattern per
-   track does not scale to a rotating set.
-
-   So the skeleton stays composed — bass, pads and drums carry the harmony and
-   the groove, which is the part an ear needs to be stable — while the lead and
-   arpeggio are generated over it fresh on every pass. The track never repeats
-   exactly, but it is always in key and always on the chord, because the
-   generator only ever picks from the chord and the scale.
-
-   Seeded from the loop counter so a given pass is reproducible, matching how
-   the rest of the app treats randomness. */
+// Close voicings keep the upper notes near one another when the bass
+// changes. All six pieces share a key so their release tails can overlap.
+const CHORDS = {
+  Cadd9: [48, 55, 62, 64],
+  Am7:   [45, 55, 60, 64],
+  Fmaj7: [41, 57, 60, 64],
+  Dm9:   [38, 53, 60, 64],
+  G6sus: [43, 55, 60, 64],
+  Em7:   [40, 59, 62, 67],
+  C6:    [48, 57, 60, 64],
+  Gsus2: [43, 57, 62, 67],
+} as const;
 
 export interface Harmony {
-  /** Root of the key, as a midi note. */
   root: number;
-  /** Scale degrees in semitones from the root. */
-  scale: number[];
-  /** Chord root per bar, expressed as an index into `scale`. */
-  progression: number[];
-  /** Steps in a bar. Sixteenths, so 16 is one 4/4 bar. */
-  barSteps: number;
-  /** Octave offsets for the generated lead and arpeggio. */
-  leadOctave: number;
-  arpOctave: number;
+  scale: readonly number[];
+  /** A chord per bar, voiced from bass to top note. */
+  progression: (keyof typeof CHORDS)[];
+  barSteps: 16;
+  /** Five scale degrees for the opening phrase and its answer. */
+  theme: [number, number, number, number, number];
+  /** When the first two notes enter, in sixteenths. */
+  rhythm: [number, number];
 }
 
-/** Chord tones for a scale degree: root, third and fifth stacked in-scale. */
-function chordTones(h: Harmony, degree: number): number[] {
-  const at = (i: number) => {
-    const wrapped = ((i % h.scale.length) + h.scale.length) % h.scale.length;
-    const octave = Math.floor(i / h.scale.length) * 12;
-    return h.root + h.scale[wrapped] + octave;
-  };
-  return [at(degree), at(degree + 2), at(degree + 4)];
-}
-
-/**
- * Generate one pass of lead and arpeggio over the harmony.
- *
- * The arpeggio is continuous and cycles the chord, which is how the era's
- * hardware implied chords it had no channels to play. The lead is deliberately
- * sparse: it enters on some bars and rests on others, because a melody that
- * never stops is what makes a loop feel like a loop.
- */
+/** Repeat a short idea with long gaps between the answers. The middle
+ * gives the melody a rest, leaving a few quiet notes from the chords. */
 export function ornament(h: Harmony, totalSteps: number, rng: Rng): PatternNote[] {
   const out: PatternNote[] = [];
+  const [opening, middle, ending, answerStart, answerEnd] = h.theme;
+  const [first, second] = h.rhythm;
   const bars = Math.floor(totalSteps / h.barSteps);
-
   for (let bar = 0; bar < bars; bar++) {
-    const degree = h.progression[bar % h.progression.length];
-    const tones = chordTones(h, degree);
     const base = bar * h.barSteps;
+    const chord = CHORDS[h.progression[bar % h.progression.length]];
+    const addLeadNote = (step: number, degree: number, length: number) =>
+      out.push([base + step, h.root + h.scale[degree], length, 'lead']);
 
-    const updown = rng() < 0.4;
-    const order = updown ? [0, 1, 2, 1] : [0, 1, 2, 0];
-    for (let i = 0; i < h.barSteps; i += 1) {
-      if (i % 2 === 1) continue; // eighths, so it breathes
-      const tone = tones[order[(i / 2) % order.length]] + h.arpOctave * 12;
-      out.push([base + i, tone, 1, 'arp']);
+    const section = Math.floor(bar / 4) % 4;
+    if (section === 2) {
+      out.push([base + (bar % 2 ? 6 : 3), chord[2], 6, 'arp']);
+      if (bar % 2 === 0) out.push([base + 11, chord[3], 4, 'arp']);
+      continue;
     }
-
-    // Lead: rest on roughly a third of bars, so phrases have edges.
-    if (rng() < 0.34) continue;
-
-    let step = base + (rng() < 0.5 ? 0 : 2);
-    while (step < base + h.barSteps - 1) {
-      const fromChord = rng() < 0.62;
-      const pitch = fromChord
-        ? tones[Math.floor(rng() * tones.length)]
-        : h.root + h.scale[Math.floor(rng() * h.scale.length)] + 12;
-      const dur = rng() < 0.3 ? 4 : rng() < 0.6 ? 3 : 2;
-      out.push([step, pitch + h.leadOctave * 12, dur, 'lead']);
-      step += dur + (rng() < 0.35 ? 2 : 0); // occasional breath
+    switch (bar % 4) {
+      case 0:
+        addLeadNote(first, section === 1 ? ending : opening, 4);
+        addLeadNote(second, middle, 5);
+        break;
+      case 1:
+        addLeadNote(section === 1 ? 6 : 2, section === 1 ? opening : ending, 7);
+        if (section === 0 && rng() < 0.7) out.push([base + 11, chord[2], 4, 'arp']);
+        break;
+      case 2:
+        addLeadNote(rng() < 0.5 ? 2 : 4, answerStart, 4);
+        addLeadNote(10, section === 3 ? opening : answerEnd, 5);
+        break;
+      case 3:
+        if (section !== 3 && rng() < 0.5) out.push([base + 5, chord[2], 6, 'arp']);
+        break;
     }
   }
   return out;
 }
 
 /**
- * Extra parts that arrive as the wall runs down.
- *
- * Added rather than substituted, so the base arrangement is never taken away
- * — the track thickens under the player instead of changing into a different
- * track. Each threshold is a subdivision the ear already expects to exist,
- * which is why filling it in reads as urgency rather than as a new song.
+ * Optional rhythmic layers for callers that request drive. Regular play
+ * keeps the score at rest, independent of the number of tiles left.
  */
 export function intensityLayers(skeleton: PatternNote[], totalSteps: number, drive: number): PatternNote[] {
   const extra: PatternNote[] = [];
 
-  // Only fill positions the kit has left empty. The steady and driving kits
-  // already place hats on eighths, so adding more would retrigger the same
-  // hit at the same step — two voices at one instant sum, so the hat jumps in
-  // level instead of the grid filling in.
+  // Two copies of a hit at the same instant create an unintended accent.
   const taken = new Map<number, Set<number>>();
   for (const [step, midi, , channel] of skeleton) {
     if (channel !== 'perc') continue;
@@ -148,14 +123,14 @@ export function intensityLayers(skeleton: PatternNote[], totalSteps: number, dri
   const free = (step: number, midi: number) => !taken.get(step)?.has(midi);
 
   if (drive >= 0.25) {
-    // Hats fill in to eighths: the sparse kit puts them on quarters.
-    extra.push(...hits(every(4, totalSteps, 2).filter((p) => free(p, HAT)), HAT));
+    // Add offbeat hats between the kit’s existing accents.
+    extra.push(...hits(every(4, totalSteps, 2).filter((p) => free(p, HAT) && free(p, OPEN_HAT)), HAT));
   }
   if (drive >= 0.55) {
     // Bass answers on the offbeat, using the note the skeleton already put on
     // the downbeat of that bar so the harmony cannot drift.
-    for (const [step, midi, , channel] of skeleton) {
-      if (channel !== 'bass') continue;
+    for (const [step, midi, length, channel] of skeleton) {
+      if (channel !== 'bass' || step % 16 !== 0 || length > 4) continue;
       const off = step + 4;
       if (off < totalSteps) extra.push([off, midi, 2, 'bass']);
     }
@@ -179,112 +154,55 @@ const every = (stride: number, to: number, from = 0): number[] => {
 const hits = (positions: number[], midi: number): PatternNote[] =>
   positions.map((pos) => [pos, midi, 1, 'perc'] as PatternNote);
 
+const PENTATONIC = { root: C4, scale: [0, 2, 4, 7, 9, 12], barSteps: 16 } as const;
+
 export const PARLOUR_HARMONY: Harmony = {
-  root: A3,
-  // A minor pentatonic. Five notes with no semitone clashes, so generated
-  // ornamentation cannot land on a wrong note — which is what makes
-  // generating it safe in the first place.
-  scale: [0, 3, 5, 7, 10],
-  progression: [0, 3, 1, 2],
-  barSteps: 16,
-  leadOctave: 1,
-  arpOctave: 0,
+  ...PENTATONIC,
+  progression: ['Fmaj7', 'C6', 'Am7', 'Gsus2', 'Dm9', 'Am7', 'Fmaj7', 'G6sus'],
+  theme: [2, 3, 4, 3, 1], rhythm: [4, 10],
 };
 
-/** How busy the kit is at rest. Intensity layers thicken it from here. */
-type Kit = 'sparse' | 'steady' | 'driving';
-
-/**
- * The authored half of a track: bass, pad and kit across `bars`, following the
- * harmony's progression so the generated ornamentation has something coherent
- * to sit on.
- *
- * A builder rather than literals because sixteen bars of sixteenth-note tuples
- * is unreadable, and because every track wants the same relationship between
- * its bassline and its chords — writing that out per track is how the two
- * drift apart.
- */
-function buildSkeleton(h: Harmony, bars: number, kit: Kit): PatternNote[] {
+function track(id: string, bpm: number, h: Harmony): MusicTrack {
   const notes: PatternNote[] = [];
-
+  const bars = 16;
   for (let bar = 0; bar < bars; bar++) {
     const base = bar * h.barSteps;
-    const [root, , fifth] = chordTones(h, h.progression[bar % h.progression.length]);
-
-    notes.push([base, root - 12, 6, 'bass']);
-    notes.push([base + 8, fifth - 12, 6, 'bass']);
-    notes.push([base, root, h.barSteps, 'pad']);
-
-    if (kit === 'sparse') {
-      notes.push(...hits([base, base + 10], KICK));
-      notes.push(...hits([base + 8], SNARE));
-      notes.push(...hits(every(4, base + h.barSteps, base), HAT));
-    } else if (kit === 'steady') {
-      notes.push(...hits([base, base + 6, base + 10], KICK));
-      notes.push(...hits([base + 8], SNARE));
-      notes.push(...hits(every(2, base + h.barSteps, base), HAT));
-    } else {
-      notes.push(...hits([base, base + 6, base + 10, base + 14], KICK));
-      notes.push(...hits([base + 4, base + 12], SNARE));
-      notes.push(...hits(every(2, base + h.barSteps, base), HAT));
-    }
-
-    // A fill every fourth bar. Without it, sixteen identical bars become their
-    // own short loop underneath the long one — the exact problem being fixed.
-    if (bar % 4 === 3) notes.push(...hits([base + 12, base + 14], SNARE));
+    const [bass, low, middle, high] = CHORDS[h.progression[bar % h.progression.length]];
+    // Stagger the entrance like a gently rolled chord. The previous chord
+    // rings into this one, so the pulse comes from harmony alone.
+    notes.push([base, bass, 12, 'bass'], [base, low, 16, 'pad'], [base + 1, middle, 15, 'pad']);
+    if (bar % 4 !== 3) notes.push([base + 2, high, 12, 'pad']);
   }
-  return notes;
+  return { id, bpm, steps: bars * h.barSteps, harmony: h, notes };
 }
 
-/** Minor pentatonic: five notes, no semitone clashes, nothing to land wrong on. */
-const MINOR_PENT = [0, 3, 5, 7, 10];
-/** Major pentatonic: the same safety, brighter. */
-const MAJOR_PENT = [0, 2, 4, 7, 9];
+const PARLOUR_THEME = track('parlour', 66, PARLOUR_HARMONY);
+const NIGHT_SHIFT = track('night-shift', 64, {
+  ...PENTATONIC,
+  progression: ['Am7', 'Em7', 'Fmaj7', 'Cadd9', 'Dm9', 'G6sus', 'C6', 'Em7'],
+  theme: [3, 2, 0, 1, 2], rhythm: [3, 9],
+});
+const CLIMB = track('climb', 68, {
+  ...PENTATONIC,
+  progression: ['Dm9', 'Fmaj7', 'Am7', 'C6', 'Fmaj7', 'G6sus', 'Am7', 'Gsus2'],
+  theme: [1, 2, 3, 4, 2], rhythm: [2, 10],
+});
+const LANTERN = track('lantern', 62, {
+  ...PENTATONIC,
+  progression: ['C6', 'G6sus', 'Am7', 'Fmaj7', 'Cadd9', 'Dm9', 'G6sus', 'C6'],
+  theme: [4, 3, 2, 1, 0], rhythm: [4, 11],
+});
+const DAYBREAK = track('daybreak', 67, {
+  ...PENTATONIC,
+  progression: ['Cadd9', 'Fmaj7', 'Dm9', 'G6sus', 'C6', 'Am7', 'Fmaj7', 'Gsus2'],
+  theme: [3, 4, 5, 3, 2], rhythm: [2, 8],
+});
+const VERDIGRIS = track('verdigris', 65, {
+  ...PENTATONIC,
+  progression: ['Fmaj7', 'Am7', 'Em7', 'Am7', 'Dm9', 'C6', 'G6sus', 'Cadd9'],
+  theme: [2, 1, 0, 3, 2], rhythm: [5, 11],
+});
 
-function track(
-  id: string, bpm: number, h: Harmony, bars: number, kit: Kit,
-): MusicTrack {
-  return { id, bpm, steps: bars * h.barSteps, harmony: h, notes: buildSkeleton(h, bars, kit) };
-}
-
-const PARLOUR_THEME = track('parlour', 84, PARLOUR_HARMONY, 16, 'sparse');
-
-/* The rest of the roster. Each track is a key, a progression and a kit — the
-   generator supplies the melody, which is what makes five more tracks cost
-   five declarations rather than five compositions. Progressions differ as
-   much as keys do: two tracks in the same key with different chord orders
-   read as different pieces, and that is most of the variety here. */
-
-const NIGHT_SHIFT = track('night-shift', 92, {
-  root: D3, scale: MINOR_PENT, progression: [0, 2, 4, 3],
-  barSteps: 16, leadOctave: 2, arpOctave: 1,
-}, 16, 'steady');
-
-const CLIMB = track('climb', 104, {
-  root: E3, scale: MINOR_PENT, progression: [0, 4, 1, 4],
-  barSteps: 16, leadOctave: 2, arpOctave: 1,
-}, 16, 'driving');
-
-const LANTERN = track('lantern', 78, {
-  root: G3, scale: MAJOR_PENT, progression: [0, 3, 1, 4],
-  barSteps: 16, leadOctave: 1, arpOctave: 0,
-}, 16, 'sparse');
-
-const DAYBREAK = track('daybreak', 96, {
-  root: C4, scale: MAJOR_PENT, progression: [0, 4, 2, 3],
-  barSteps: 16, leadOctave: 1, arpOctave: 0,
-}, 16, 'steady');
-
-const VERDIGRIS = track('verdigris', 88, {
-  root: A3, scale: MINOR_PENT, progression: [2, 0, 3, 1],
-  barSteps: 16, leadOctave: 1, arpOctave: 1,
-}, 16, 'steady');
-
-/**
- * What plays during a hand, in rotation. Six tracks at roughly 45 seconds a
- * pass is about four and a half minutes before anything is heard twice — and
- * the ornamentation differs even then, so a repeat is not a repetition.
- */
 export const PARLOUR_ROTATION = ['parlour', 'night-shift', 'climb', 'lantern', 'daybreak', 'verdigris'];
 
 const DANGER_MOTIF: MusicTrack = {
@@ -292,13 +210,11 @@ const DANGER_MOTIF: MusicTrack = {
   bpm: 96,
   steps: 32,
   notes: [
-    // Heartbeat bass: root, root, flat-two leaning in
-    [0, A2, 2, 'bass'], [4, A2, 2, 'bass'], [8, A2 + 1, 3, 'bass'],
-    [16, A2, 2, 'bass'], [20, A2, 2, 'bass'], [24, G3 - 12, 3, 'bass'],
-    // Lead: a thin held tension note that creeps up
-    [0, E4, 14, 'lead'], [16, E4 + 1, 14, 'lead'],
-    // Pad: low fifth drone
-    [0, E3, 32, 'pad'],
+    // A low double beat and a falling answer leave the claim alert clear.
+    [0, A2, 2, 'bass'], [3, A2, 2, 'bass'], [8, E3, 4, 'bass'],
+    [16, A2, 2, 'bass'], [19, A2, 2, 'bass'], [24, G3 - 12, 3, 'bass'],
+    [0, E3, 14, 'pad'], [16, D3, 12, 'pad'],
+    [6, E4, 3, 'arp'], [12, C4, 2, 'arp'], [22, D3 + 12, 3, 'arp'], [26, A3, 3, 'arp'],
   ],
 };
 
@@ -325,26 +241,14 @@ interface ChannelConfig {
   decay: number;
   sustain: number;
   release: number;
-  /** Depth in cents; a slow LFO that fades in after the attack. */
-  vibrato?: number;
 }
 
-/**
- * The envelopes matter more than the waveforms here. Every note used to ramp
- * linearly to silence across its whole duration, which is why they read as
- * emitted rather than played: no attack transient, no decay, nothing for the
- * ear to latch onto. A 5ms attack and a fast decay to a lower sustain is the
- * difference between a pluck and a test tone.
- *
- * Pulse widths do the same job for timbre. A 50% pulse is a square; narrowing
- * it to 25% or 12.5% thins and nasalises the voice, which is how the era's
- * hardware got three distinct lead sounds out of one oscillator.
- */
+// Rounded keys over a slow pad. Keep the fastest attacks for the tile sounds.
 const CHANNEL_CONFIG: Record<Channel, ChannelConfig> = {
-  lead: { type: 'pulse', duty: 0.25, gain: 0.15, attack: 0.005, decay: 0.08, sustain: 0.62, release: 0.06, vibrato: 14 },
-  arp:  { type: 'pulse', duty: 0.125, gain: 0.07, attack: 0.002, decay: 0.03, sustain: 0.35, release: 0.02 },
-  bass: { type: 'triangle', gain: 0.32, attack: 0.002, decay: 0.05, sustain: 0.80, release: 0.04 },
-  pad:  { type: 'pulse', duty: 0.5, gain: 0.05, attack: 0.35, decay: 0.20, sustain: 0.75, release: 0.40 },
+  lead: { type: 'pulse', duty: 0.33, gain: 0.083, attack: 0.031, decay: 0.77, sustain: 0.18, release: 1.16 },
+  arp:  { type: 'sine', gain: 0.067, attack: 0.038, decay: 0.64, sustain: 0.24, release: 0.87 },
+  bass: { type: 'triangle', gain: 0.098, attack: 0.092, decay: 1.32, sustain: 0.35, release: 1.24 },
+  pad:  { type: 'pulse', duty: 0.5, gain: 0.039, attack: 0.48, decay: 1.63, sustain: 0.48, release: 1.35 },
   perc: { type: 'square', gain: 0.30, attack: 0.001, decay: 0.02, sustain: 0.0, release: 0.02 },
 };
 
@@ -383,7 +287,9 @@ function pulseWave(ctx: BaseAudioContext, duty: number): PeriodicWave {
   const cached = perCtx.get(duty);
   if (cached) return cached;
 
-  const { real, imag } = pulseCoefficients(duty);
+  // Roll off the upper partials so held notes keep a soft chip tone.
+  const { real, imag } = pulseCoefficients(duty, 6);
+  for (let n = 2; n < real.length; n++) real[n] /= n;
   const wave = ctx.createPeriodicWave(real, imag, { disableNormalization: false });
   perCtx.set(duty, wave);
   return wave;
@@ -440,15 +346,13 @@ class MusicEngine {
   private scheduled: OscillatorNode[] = [];
   /** Floor-intensity variant: semitones added and bpm multiplier. */
   private transpose = 0;
-  /** Authored part of the current track: bass, pads, drums. */
+  /** Authored part of the current track. */
   private skeleton: PatternNote[] = [];
   /** Passes completed, so each one seeds a different ornament. */
   private loopCount = 0;
   /**
-   * Endgame pressure, 0 to 1. Orthogonal to `intensity`, which is the Parlour
-   * wing and sets the key: this is how close the hand is to running out, and
-   * it sets the push. Tempo follows it immediately so the change is felt;
-   * layers follow at the next loop point so they arrive musically.
+   * Explicit opt-in for a faster tempo and extra rhythm on the next loop.
+   * GameContent leaves this at zero for the whole hand.
    */
   private drive = 0;
   /** Master music level, 0 to 1, multiplied into MUSIC_GAIN. */
@@ -895,10 +799,9 @@ class MusicEngine {
    * ornamentation, sorted by step because the scheduler walks in array order.
    */
   private buildPass(track: MusicTrack): PatternNote[] {
+    // The endgame heartbeat already carries its own rhythm at full drive.
+    if (!track.harmony) return [...this.skeleton].sort((a, b) => a[0] - b[0]);
     const layers = intensityLayers(this.skeleton, track.steps, this.drive);
-    if (!track.harmony) {
-      return [...this.skeleton, ...layers].sort((a, b) => a[0] - b[0]);
-    }
     const rng = createRng(`${track.id}:${this.loopCount}`);
     return [...this.skeleton, ...layers, ...ornament(track.harmony, track.steps, rng)]
       .sort((a, b) => a[0] - b[0]);
@@ -910,7 +813,7 @@ class MusicEngine {
     else this.scheduleTone(note, when, stepDur);
   }
 
-  /** A pitched voice: pulse or stock waveform, ADSR, optional vibrato. */
+  /** A pitched voice with a separate envelope for the key attack. */
   private scheduleTone(note: PatternNote, when: number, stepDur: number) {
     const ctx = this.ctx!;
     const [, midi, durSteps, channel] = note;
@@ -924,20 +827,9 @@ class MusicEngine {
     else osc.type = conf.type;
     osc.frequency.value = midiToFreq(midi + this.transpose);
 
-    // Vibrato enters after the attack so the note lands on pitch and only then
-    // starts to move — leading with it reads as tuning drift, not expression.
-    if (conf.vibrato) {
-      const lfo = ctx.createOscillator();
-      const depth = ctx.createGain();
-      lfo.frequency.value = 5.2;
-      depth.gain.setValueAtTime(0, when);
-      depth.gain.linearRampToValueAtTime(conf.vibrato, when + Math.min(dur * 0.5, 0.25));
-      lfo.connect(depth);
-      depth.connect(osc.detune);
-      lfo.start(when);
-      lfo.stop(when + dur + conf.release);
-      this.scheduled.push(lfo);
-    }
+    // A little separation prevents a sustained unison from cancelling
+    // the keys in mono. Let neighbouring pad notes drift very gently.
+    if (channel === 'pad') osc.detune.value = midi % 2 ? -2 : 2;
 
     // ADSR. The sustain hold ends at `dur`; release runs past it, which is why
     // stop() is scheduled after the release rather than at the note boundary.
@@ -948,13 +840,39 @@ class MusicEngine {
     gain.gain.setValueAtTime(0.0001, when);
     gain.gain.linearRampToValueAtTime(peak, attackEnd);
     if (decayEnd < when + dur) {
-      gain.gain.linearRampToValueAtTime(sustainLevel, decayEnd);
+      gain.gain.exponentialRampToValueAtTime(sustainLevel, decayEnd);
       gain.gain.setValueAtTime(sustainLevel, when + dur);
     }
     gain.gain.linearRampToValueAtTime(0.0001, when + dur + conf.release);
 
     osc.connect(gain);
-    gain.connect(this.musicGain!);
+    // Keep bass and melody centred. A narrow stereo spread gives the
+    // sustained chords some width on headphones and folds down to mono.
+    if (channel === 'pad') {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = midi < C4 ? -0.32 : 0.24;
+      gain.connect(pan);
+      pan.connect(this.musicGain!);
+    } else {
+      gain.connect(this.musicGain!);
+    }
+
+    // A soft, short-lived upper partial gives the keys a felt attack.
+    // The long tail keeps only the fundamental and muted pulse overtones.
+    if (channel === 'lead' || channel === 'arp') {
+      const tine = ctx.createOscillator();
+      const transient = ctx.createGain();
+      tine.type = 'sine';
+      tine.frequency.value = osc.frequency.value * 3.01;
+      transient.gain.setValueAtTime(0, when);
+      transient.gain.linearRampToValueAtTime(peak * 0.135, attackEnd);
+      transient.gain.exponentialRampToValueAtTime(0.0001, when + 0.42);
+      tine.connect(transient);
+      transient.connect(this.musicGain!);
+      tine.start(when);
+      tine.stop(when + 0.44);
+      this.scheduled.push(tine);
+    }
     osc.start(when);
     osc.stop(when + dur + conf.release + 0.02);
     this.scheduled.push(osc);
@@ -993,14 +911,14 @@ class MusicEngine {
       filter.type = 'bandpass';
       filter.frequency.value = 1750;
       filter.Q.value = 0.9;
-      gain.gain.setValueAtTime(level * 0.75, when);
+      gain.gain.setValueAtTime(level * 0.42, when);
       gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.16);
       src.start(when); src.stop(when + 0.18);
     } else {
       const open = midi === OPEN_HAT;
       filter.type = 'highpass';
       filter.frequency.value = 7200;
-      gain.gain.setValueAtTime(level * (open ? 0.32 : 0.24), when);
+      gain.gain.setValueAtTime(level * (open ? 0.18 : 0.12), when);
       gain.gain.exponentialRampToValueAtTime(0.0001, when + (open ? 0.22 : 0.045));
       src.start(when); src.stop(when + (open ? 0.24 : 0.06));
     }

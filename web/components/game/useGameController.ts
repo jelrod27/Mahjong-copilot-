@@ -16,6 +16,7 @@ import type { TileHeatOverlay } from '@/engine/shantenHeat';
 import type { DisplayMode, GameSpeed } from '@/store/actions/settingsActions';
 import type { FaanProjection } from '@/engine/faanProjection';
 import soundManager from '@/lib/soundManager';
+import musicEngine from '@/lib/musicEngine';
 import type { TileVoiceLanguage } from '@/lib/tileVoice';
 import { loadGame, type MatchSaveSlot } from '@/lib/matchStorage';
 import { loadGamePreferences } from '@/lib/settingsStorage';
@@ -776,6 +777,11 @@ export default function useGameController(
 
     const currentMatch = matchRef.current;
     if (!currentMatch || currentMatch.phase !== 'playing') return;
+
+    // The final hand can go straight to a match or Daily result. Duck here
+    // with the fanfare so every fresh hand ending gets the same treatment.
+    if (game.winnerId) musicEngine.duck(5000, 0.12);
+    else musicEngine.duck(2500, 0.4);
 
     let result: ScoringResult | null = null;
 

@@ -224,37 +224,19 @@ function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { f
   const beginnerAssist = useAppSelector((s) => s.settings.beginnerAssist);
   const showNumerals = resolveBeginnerAssist(beginnerAssist, effectiveDifficulty);
 
-  // Wall counts at which the music is at rest and at full pressure.
-  const WALL_CALM = 40;
-  const WALL_TENSE = 8;
-
-  // === Music: parlour theme during play, danger motif on the last stretch
-  // of the wall; intensity rises with the Parlour wing. Stops on unmount.
+  // Let a phrase carry through the final draws. The turn and claim cues
+  // already tell the player when something needs their attention.
   const gamePhase = controller.game?.phase;
-  const wallLow = !!controller.game &&
-    controller.game.phase === GamePhase.PLAYING &&
-    controller.game.wall.length <= 8;
   useEffect(() => {
     musicEngine.setEnabled(musicEnabled);
+    // Writing the volume cancels gain ramps, including the end-of-hand fade.
     musicEngine.setVolume(musicVolume / 100);
-    if (!musicEnabled) return;
-    if (gamePhase !== GamePhase.PLAYING) return;
-    const intensity = floorDef ? (floorDef.floor <= 3 ? 0 : floorDef.floor <= 6 ? 1 : 2) : 0;
-    musicEngine.play(wallLow ? 'danger' : 'parlour', intensity);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [musicEnabled, musicVolume, wallLow, gamePhase]);
+  }, [musicEnabled, musicVolume]);
 
-  // Endgame pressure. The wall running down is the one clock every hand shares,
-  // so it drives the tempo: nothing at 40 tiles or more, full push by the last
-  // eight. Quantised to tenths because this recomputes on every draw and
-  // retuning the grid on each one would be churn for an inaudible difference.
-  const wallLeft = controller.game?.wall.length ?? WALL_CALM;
-  const drive = Math.round(
-    Math.min(1, Math.max(0, (WALL_CALM - wallLeft) / (WALL_CALM - WALL_TENSE))) * 10,
-  ) / 10;
   useEffect(() => {
-    if (gamePhase === GamePhase.PLAYING) musicEngine.setDrive(drive);
-  }, [drive, gamePhase]);
+    if (musicEnabled && gamePhase === GamePhase.PLAYING) musicEngine.play('parlour');
+  }, [musicEnabled, gamePhase]);
+
   useEffect(() => {
     // Browsers gate the AudioContext until the page has been interacted with.
     // This listener only lifts that block; the effect above decides what

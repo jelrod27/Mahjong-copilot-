@@ -55,6 +55,7 @@ interface GameBoardProps {
   gameState: GameState;
   match?: MatchState | null;
   practice?: PracticeControls;
+  tableNotice?: string;
   humanPlayerId: string;
   selectedTileId?: string;
   suggestedTileId?: string;
@@ -91,7 +92,7 @@ interface GameBoardProps {
 }
 
 export default function GameBoard({
-  gameState, match, practice, humanPlayerId, selectedTileId, suggestedTileId, tutorAdvice,
+  gameState, match, practice, tableNotice, humanPlayerId, selectedTileId, suggestedTileId, tutorAdvice,
   tenpaiStatus, tileClassifications, heatOverlays, faanProjection,
   onTileSelect, onSortHand, onDiscard, onKong, onWin, onClaimBest, onSubmitChow, onPass,
   canDeclareKong = false, kongOptions = [], canDeclareWin = false, winShortfall,
@@ -259,6 +260,7 @@ export default function GameBoard({
       <div className="game-board-scene relative z-10 mx-auto flex h-full w-full max-w-[min(100%,80rem)] min-h-0 flex-col">
       {/* HUD strip — one slim bar on every breakpoint */}
       <div className="game-hud-row relative z-10 px-2 pt-1 md:px-3 md:pt-2" style={{ flex: '0 0 auto' }}>
+        {tableNotice && <p className="pb-1 text-center text-[10px] text-highlight">{tableNotice}</p>}
         <GameHUD
           practice={practice}
           wallCount={gameState.wall.length}

@@ -11,6 +11,7 @@
 | 042 | [Mobile gameplay and practice](042-mobile-gameplay.md) | **DONE** |
 | 043 | [Mobile table readability](043-mobile-table-readability.md) | **DONE** |
 | 044 | [Parlour music](044-parlour-music.md) | **DONE** |
+| 045 | [Music controls during a hand](045-table-music-controls.md) | **DONE** |
 
 ## Solo polish — 2026-11-14
 

@@ -357,6 +357,7 @@ test.describe('Daily Hand — tab order baseline', () => {
     expect(stops.slice(0, firstTile).map((s) => s.label)).toEqual([
       'What does Wall mean?',
       'Hide Beginner Assist hints',
+      'Music controls',
       'Mute game sounds',
       'Leave game and return to play menu',
       'Discard pool',

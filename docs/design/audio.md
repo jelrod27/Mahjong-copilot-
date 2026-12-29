@@ -72,6 +72,10 @@ that gain independently of the on/off switch and sound effects.
 - `musicEnabled` (default on) and `soundEnabled` (existing) persist in
   localStorage and gate their engines independently. Toggles live in
   Settings ("Parlour music", "Game sounds").
+- Tap the music note during a solo or multiplayer hand to change the volume
+  in 5% steps. Mute keeps the saved level. Raising the slider while muted
+  turns music back on. At a saved level of zero, Unmute uses the default 70%.
+  Changes apply to this device and carry over to Settings and the next game.
 - iOS silent switch: Web Audio is classified as media playback on modern
   iOS and does not reliably follow the ringer switch. Use Parlour music in
   Settings to mute the score. The in-game sound button controls effects.

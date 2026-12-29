@@ -222,6 +222,10 @@ function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { f
 
   useParlourMusic(controller.game?.phase);
 
+  const tableNotice = dailyMode && challenge?.replay && !dailyMatchOver
+    ? 'Unscored replay · ' + challenge.date
+    : isTrainingTable ? 'Training table — relaxed rules, longer claim window' : undefined;
+
   const floorSeats = floorDef
     ? (() => {
         const [castA, castB] = floorSupportCast(floorDef.floor);
@@ -259,27 +263,13 @@ function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { f
       {showOnboarding && (
         <PlayOnboardingDialog onDone={() => setShowOnboarding(false)} />
       )}
-      {dailyMode && challenge?.replay && !dailyMatchOver && (
-        <p className="pointer-events-none fixed inset-x-0 top-1 z-40 mx-auto w-fit rounded bg-background px-3 py-1 text-xs">
-          Unscored replay · {challenge.date}
-        </p>
-      )}
-      {isTrainingTable && (
-        <div
-          className="pointer-events-none fixed left-0 right-0 top-0 z-55 flex justify-center px-3 pt-[max(0.5rem,env(safe-area-inset-top))]"
-          aria-hidden
-        >
-          <span className="rounded-full border border-accent/40 bg-surface/90 px-3 py-1 font-sans text-[10px] text-accent backdrop-blur-xs">
-            Training table — relaxed rules, longer claim window
-          </span>
-        </div>
-      )}
       {guided ? (
         <GuidedBoard game={controller.game} controller={controller} onDiscard={discard} />
       ) : (
         <div inert={paused}>
           <PrototypeVariantProvider>
           <GameBoard
+            tableNotice={tableNotice}
             gameState={controller.game}
             match={controller.match}
             humanPlayerId="human-player"

@@ -35,44 +35,42 @@ Walked with real `Tab` presses on the default Desktop Chrome viewport
 
 | Measurement | Value |
 | --- | --- |
-| Board tab stops | **24** |
+| Board tab stops | **25** |
 | …of which player-hand tiles | **14** |
-| …other buttons | 8 |
+| …other buttons | 9 |
 | …scrollable regions | 2 |
 | Concealed hand between turns | **13** tiles |
 
-Order of the ten non-tile stops:
+Order of the eleven non-tile stops with music controls closed
 
 1. `What does Wall mean?` (glossary)
 2. `Hide Beginner Assist hints`
-3. `Mute game sounds`
-4. `Leave game and return to play menu`
-5. `Discard pool` (scrollable region)
-6. `Discard tip` (scrollable region)
-7. `Ask Uncle Gam why` (live tutor coach)
-8. `Expand Faan` followed by the projected range and distance
-9. `Expand discard Reading` followed by the discard summary
-10. `Sort hand by suit and number`
+3. `Music controls`
+4. `Mute game sounds`
+5. `Leave game and return to play menu`
+6. `Discard pool` (scrollable region)
+7. `Discard tip` (scrollable region)
+8. `Ask Uncle Gam why` (live tutor coach)
+9. `Expand Faan` followed by the projected range and distance
+10. `Expand discard Reading` followed by the discard summary
+11. `Sort hand by suit and number`
 
 …followed by the 14 hand tiles, contiguously and last.
 
 ### Discrepancy with issue #114
 
-Issue #114 states "23 board tab stops, **13** of them tiles". The 23 total
-reproduces exactly. The tile count does not, and the two numbers cannot both be
-true at once — at **no instant** does this board offer 23 tab stops of which 13
-are tiles.
-
-What is actually measurable:
+Issue #114 quotes "23 board tab stops, **13** of them tiles". The current
+board includes the scrollable discard pool and music controls. The dealer
+opens with 14 playable tiles.
 
 | Moment | Tiles in hand | Tile **tab stops** | Board tab stops |
 | --- | --- | --- | --- |
-| Opening discard turn | 14 | **14** | **23** |
+| Opening discard turn | 14 | **14** | **25** |
 | Between turns (opponents playing, claim windows) | 13 | **0** | — |
 
 - The human is always dealer in hand 1, so at the opening discard turn the hand
   holds 14 tiles — 13 concealed plus the drawn 14th — and every one is its own
-  `<button>` tab stop. 23 = 9 non-tile stops + 14 tiles.
+  `<button>` tab stop. 25 = 11 non-tile stops + 14 tiles.
 - Between turns the concealed hand is 13 tiles, but `PlayerHand` renders them
   `disabled` outside the discard turn. **Disabled buttons are not focusable**,
   so those 13 tiles contribute *zero* tab stops.
@@ -86,9 +84,9 @@ something that has never been true of this board.
 
 - **The Discard button is not counted.** It is rendered but `disabled` until a
   tile is selected, so it takes no tab stop. Selecting a tile adds it, making
-  24, positioned exactly two `Shift+Tab` stops back from the first hand tile.
+  26, positioned exactly two `Shift+Tab` stops back from the first hand tile.
   A dedicated spec pins this.
-- **The count is seed-dependent.** Other dates measured 24, because a hand
+- **The count is seed-dependent.** Other dates can reach 26, because a hand
   holding a flower renders an extra `What does Bonus Tile mean?` glossary
   button. This is why the fixture date is pinned rather than using "today".
 - Kong / Mahjong buttons appear conditionally on the discard turn and would add

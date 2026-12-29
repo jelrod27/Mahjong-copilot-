@@ -313,7 +313,7 @@ describe('synthesis', () => {
     musicEngine.play('parlour');
     await tick();
 
-    // Hats sit on every quarter, so step 0 has one. Unfiltered white noise
+    // Every kit opens with a hat. Unfiltered white noise
     // reads as static; the highpass is what makes it a hi-hat.
     expect(bufferSources.length).toBeGreaterThan(0);
     expect(filters.some((f) => f.type === 'highpass' || f.type === 'bandpass')).toBe(true);
@@ -459,6 +459,48 @@ describe('track roster', () => {
     }
   });
 
+  it('leaves space for tile sounds and keeps the melody in a compact register on every floor', () => {
+    for (const t of rotation) {
+      for (let seed = 0; seed < 16; seed++) {
+        const notes = ornament(t.harmony!, t.steps, createRng(`${t.id}:${seed}`));
+        const lead = notes.filter(n => n[3] === 'lead');
+        expect(lead.length).toBeGreaterThan(0);
+        // Even the top floor (+4 semitones) should stay below the next C6.
+        expect(Math.max(...notes.map(n => n[1])) + 4, t.id).toBeLessThan(84);
+        const occupied = new Set<number>();
+        for (const [step, , length] of notes) {
+          for (let i = step; i < step + length; i++) occupied.add(i);
+        }
+        expect(occupied.size, t.id).toBeLessThanOrEqual(t.steps * 0.7);
+        expect(notes.every(([step, , length]) => step + length <= t.steps)).toBe(true);
+      }
+    }
+  });
+
+  it('varies the opening theme, gives the lead a break, then brings it back', () => {
+    for (const t of rotation) {
+      const notes = ornament(t.harmony!, t.steps, createRng('form'));
+      const melody = (bar: number) => notes
+        .filter(([step, , , channel]) => channel === 'lead' && Math.floor(step / 16) === bar)
+        .map(([step, midi, length]) => [step % 16, midi, length]);
+      expect(melody(0).length).toBeGreaterThan(0);
+      expect(melody(4)).not.toEqual(melody(0));
+      expect(melody(8)).toHaveLength(0);
+      expect(melody(9)).toHaveLength(0);
+      expect(melody(12)).toEqual(melody(0));
+    }
+  });
+
+  it('keeps bass notes separate and never doubles a drum hit, even at full drive', () => {
+    for (const t of rotation) {
+      const notes = [...t.notes, ...intensityLayers(t.notes, t.steps, 1)];
+      const hits = notes.filter(n => n[3] === 'perc').map(([step, drum]) => `${step}:${drum}`);
+      expect(new Set(hits).size, t.id).toBe(hits.length);
+      const bass = notes.filter(n => n[3] === 'bass').sort((a, b) => a[0] - b[0]);
+      expect(bass.every(([step, , length], i) => step + length <= (bass[i + 1]?.[0] ?? t.steps)), t.id).toBe(true);
+    }
+  });
+
   it('gives every track a loop long enough not to grate', () => {
     // The original was 11.4s and repeated 315 times an hour. Nothing in the
     // roster should be able to regress to that.
@@ -581,6 +623,8 @@ describe('loop boundary', () => {
       }
       counts.push(createdOscs.length + bufferSources.length - before);
     }
+    // The heartbeat carries its own pulse without the rotating kit's hats or snares.
+    expect(bufferSources).toHaveLength(0);
     expect(counts[0]).toBeGreaterThan(0);
     expect(counts).toEqual(Array(4).fill(counts[0]));
   });
@@ -643,7 +687,7 @@ describe('volume as the single source for the bus', () => {
 
 describe('intensity layers do not double-strike', () => {
   it('skips hat positions the kit already plays', () => {
-    // The steady and driving kits place hats on eighths already. Adding more
+    // A busy kit may already place hats on eighths. Adding more
     // at the same steps sums two voices at one instant, so the hat jumps in
     // level rather than the grid filling in.
     const eighthKit: PatternNote[] = [0, 2, 4, 6].map((p) => [p, 42, 1, 'perc']);

@@ -35,26 +35,28 @@ A chiptune sequencer: lookahead scheduler (25ms tick, 120ms horizon —
 the standard two-clocks pattern), 16th-note step patterns, exact loop points
 (loop start advances by pattern duration, never re-quantized).
 
-Five channels: `lead` and `arp` on band-limited pulse waves at 25% and 12.5%
-duty, `bass` on a triangle, `pad` on a 50% pulse, and `perc` addressed by
-drum-machine note numbers — kick as a pitch drop, snare and hats as filtered
-noise. Every channel carries an ADSR rather than a single ramp to silence.
+The lead and pad use 37.5% and 50% pulse waves with seven harmonics and
+a gentle roll-off. The arpeggio uses a short sine pluck and the bass uses
+a triangle. A pitch drop supplies the kick, with filtered noise for snares
+and hats.
 
-Six tracks rotate during a hand, each 256 steps (roughly 45 seconds) and each
-a key, a chord progression and a kit style. Bass, pads and drums are composed;
-lead and arpeggio are generated over the harmony on every pass from the chord
-and the scale only.
+Six tracks rotate during a hand, each 256 sixteenth notes (roughly 45 seconds).
+Each has its own five-note theme, opening rhythm, key, chord progression and
+drum pattern. The theme returns with a reversed opening. Plucks take over
+for two bars before the original tune comes back. A seeded generator varies
+the timing and pitches of the answers on each pass. The melody and plucks
+leave at least 30% of the grid open for the rhythm section and tile sounds.
 
-`danger` is not part of the rotation. With `SAMPLE_ASSETS` empty — the shipping
-state — `play('danger')` stops the rotation and plays the drone in its place.
-It is a layer *over* the music only when a parlour bed is registered, which is
-the ambient-bed path described in the 2026-07-27 decision below.
+With no registered samples, `danger` replaces the rotation with a low double
+beat and falling plucks. It skips the extra percussion and bass layers. If
+a parlour sample is registered, the continuous bed and tension drone still
+work as described in the 2026-07-27 decision below.
 
 Two intensity axes. `play(track, intensity 0-2)` is the Parlour wing and sets
 the key: +2 semitones and +8% tempo per step. `setDrive(0-1)` is the wall
 running down and sets the push: up to +22% tempo, plus layers that fill in
-subdivisions — hats to eighths, bass on the offbeat, snare doubling. Layers
-are added, never substituted.
+subdivisions with offbeat hats, a bass response on beat two and a snare
+accent on beat four.
 
 Music master gain is 0.14 — roughly half the perceived level of the tile
 clack, by design. The clack is the protagonist. `setVolume(0-1)` scales that
@@ -81,10 +83,8 @@ at the end of this file.
   localStorage and gate their engines independently. Toggles live in
   Settings ("Parlour music", "Game sounds").
 - iOS silent switch: Web Audio is classified as media playback on modern
-  iOS and does not reliably follow the ringer switch; the honest mitigations
-  are the in-game mute button (already in the HUD), the persisted settings,
-  and starting music only inside the game route. Documented as a platform
-  limitation rather than pretended away.
+  iOS and does not reliably follow the ringer switch. Use Parlour music in
+  Settings to mute the score. The in-game sound button controls effects.
 - `prefers-reduced-motion` does not gate audio (separate concern); a future
   `prefers-reduced-sound` media query has no browser support yet.
 

@@ -22,8 +22,7 @@ import BootOverlay, { shouldPlayBoot } from '@/components/game/BootOverlay';
 import GuidedBoard from '@/components/game/GuidedBoard';
 import { track } from '@vercel/analytics';
 import FloorDialog from '@/components/parlour/FloorDialog';
-import musicEngine from '@/lib/musicEngine';
-import { GamePhase } from '@/models/GameState';
+import { useParlourMusic } from '@/hooks/useParlourMusic';
 import { getFloor, floorSupportCast, isFloorUnlocked, recordFloorAttempt, recordFloorWin } from '@/lib/parlour';
 import DailyResultDialog from '@/components/daily/DailyResultDialog';
 import { dailyChallenge, sharedOutcome, finishDailyAttempt, DailyResult } from '@/lib/dailyHand';
@@ -129,9 +128,6 @@ function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { f
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const musicEnabled = useAppSelector((s) => s.settings.musicEnabled);
-  const musicVolume = useAppSelector((s) => s.settings.musicVolume);
-
   const onMatchRosterResolved = useCallback(
     (rosterId: typeof npcRoster) => {
       void dispatch(setActiveMatchRoster(rosterId));
@@ -224,36 +220,7 @@ function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { f
   const beginnerAssist = useAppSelector((s) => s.settings.beginnerAssist);
   const showNumerals = resolveBeginnerAssist(beginnerAssist, effectiveDifficulty);
 
-  // Let a phrase carry through the final draws. The turn and claim cues
-  // already tell the player when something needs their attention.
-  const gamePhase = controller.game?.phase;
-  useEffect(() => {
-    musicEngine.setEnabled(musicEnabled);
-    // Writing the volume cancels gain ramps, including the end-of-hand fade.
-    musicEngine.setVolume(musicVolume / 100);
-  }, [musicEnabled, musicVolume]);
-
-  useEffect(() => {
-    if (musicEnabled && gamePhase === GamePhase.PLAYING) musicEngine.play('parlour');
-  }, [musicEnabled, gamePhase]);
-
-  useEffect(() => {
-    // Browsers gate the AudioContext until the page has been interacted with.
-    // This listener only lifts that block; the effect above decides what
-    // plays. The previous version tried to do both from here and could not:
-    // it read game state captured at mount, when there was none, so the guard
-    // never passed — and `once: true` meant that one failed attempt consumed
-    // the listener for good. Clicking anything before the deal finished was
-    // enough to lose the music for the whole session.
-    const unlock = () => musicEngine.resume();
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
-    return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
-    };
-  }, []);
-  useEffect(() => () => musicEngine.stop(), []);
+  useParlourMusic(controller.game?.phase);
 
   const floorSeats = floorDef
     ? (() => {

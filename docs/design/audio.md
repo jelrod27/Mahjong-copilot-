@@ -56,14 +56,16 @@ that gain independently of the on/off switch and sound effects.
 
 ### Behavior wiring
 
-- Music starts when a hand is in play. Tile counts and floor changes leave
-  the current phrase alone.
-- `duck(ms, level)` pulls music to 12% under the win sequence and recovers
-  on a linear ramp; draws duck to 40% briefly.
-- Music stops on leaving the game route.
-- Autoplay policy: the AudioContext unlocks on the first pointer
-  interaction (a one-time listener retries the loop) — no silent failures,
-  no console warnings.
+- Solo and multiplayer use `useParlourMusic` with each player's own mute and
+  volume settings. Tile counts, floor changes and room polls leave the current
+  phrase alone.
+- In multiplayer the music starts when the player is dealt in. The lobby,
+  reserved seats and the room between hands stay quiet.
+- In solo play, `duck(ms, level)` lowers music to 12% under the win sequence
+  and recovers on a linear ramp. Draws lower it to 40% briefly.
+- Leaving the table stops playback and clears any queued start.
+- The Join or Create gesture unlocks audio before an online deal. Pointer,
+  touch and keyboard gestures retry if the browser blocks playback.
 
 ## Settings and platform behavior
 

@@ -7,6 +7,7 @@ import { Copy, Star } from 'lucide-react';
 import RoomClub from '@/components/community/RoomClub';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
 import { Button } from '@/components/ui/button';
+import { useParlourMusic } from '@/hooks/useParlourMusic';
 import { REACTIONS, type RoomView } from '@/online/protocol';
 import OnlineHand from './OnlineHand';
 import { rememberSeat } from './roomStorage';
@@ -121,6 +122,8 @@ export default function Room({ code, token, initialFavorite, onExpired }: {
   const inCup = room?.cup && room.cup.completed < 4;
   const playing = room?.phase === 'playing';
   const disabled = busy || !!offline;
+
+  useParlourMusic(playing ? room.game?.phase : undefined);
 
   async function copyInvite() {
     const url = window.location.origin + '/multiplayer/game/' + code;

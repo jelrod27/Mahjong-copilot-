@@ -35,41 +35,29 @@ A chiptune sequencer: lookahead scheduler (25ms tick, 120ms horizon —
 the standard two-clocks pattern), 16th-note step patterns, exact loop points
 (loop start advances by pattern duration, never re-quantized).
 
-The lead and pad use 37.5% and 50% pulse waves with seven harmonics and
-a gentle roll-off. The arpeggio uses a short sine pluck and the bass uses
-a triangle. A pitch drop supplies the kick, with filtered noise for snares
-and hats.
+The six pieces share a key and stay between 62 and 68 BPM. Each lasts
+16 bars, about one minute. A low triangle bass supports slowly rolled
+chords. The lead and pad use softened 33% and 50% pulse waves. A brief
+upper partial adds a soft key attack. Only the sustained chords spread
+across the stereo field, so the melody remains centred on headphones.
 
-Six tracks rotate during a hand, each 256 sixteenth notes (roughly 45 seconds).
-Each has its own five-note theme, opening rhythm, key, chord progression and
-drum pattern. The theme returns with a reversed opening. Plucks take over
-for two bars before the original tune comes back. A seeded generator varies
-the timing and pitches of the answers on each pass. The melody and plucks
-leave at least 30% of the grid open for the rhythm section and tile sounds.
+Each piece plays 15 lead notes. A quiet middle section gives the melody
+four bars off, then the opening phrase returns. The answers vary on each
+pass using the seeded generator. The last chord fades into the next piece.
 
-With no registered samples, `danger` replaces the rotation with a low double
-beat and falling plucks. It skips the extra percussion and bass layers. If
-a parlour sample is registered, the continuous bed and tension drone still
-work as described in the 2026-07-27 decision below.
+The soundtrack stays in the same rotation on every floor, through the
+final draw. Regular play uses no drums, tempo ramp or low-wall cue.
+The engine retains its optional drive, danger and sample paths. The
+current arrangement supersedes the intensity choices in the historical
+decisions below.
 
-Two intensity axes. `play(track, intensity 0-2)` is the Parlour wing and sets
-the key: +2 semitones and +8% tempo per step. `setDrive(0-1)` is the wall
-running down and sets the push: up to +22% tempo, plus layers that fill in
-subdivisions with offbeat hats, a bass response on beat two and a snare
-accent on beat four.
-
-Music master gain is 0.14 — roughly half the perceived level of the tile
-clack, by design. The clack is the protagonist. `setVolume(0-1)` scales that
-bus and is exposed as a settings slider, independent of the on/off switch and
-of sound effects.
-
-The full reasoning is in **Decision: generated score, rotating (2026-08-19)**
-at the end of this file.
+The music bus has a master gain of 0.14. The Settings volume slider scales
+that gain independently of the on/off switch and sound effects.
 
 ### Behavior wiring
 
-- Theme starts when a hand is in play; switches to the danger motif when
-  the wall reaches 8 tiles; back again next hand.
+- Music starts when a hand is in play. Tile counts and floor changes leave
+  the current phrase alone.
 - `duck(ms, level)` pulls music to 12% under the win sequence and recovers
   on a linear ramp; draws duck to 40% briefly.
 - Music stops on leaving the game route.

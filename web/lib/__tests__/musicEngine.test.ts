@@ -119,6 +119,10 @@ class FakeAudioContext {
     return { length, sampleRate, numberOfChannels: channels, getChannelData: () => data };
   }
 
+  createStereoPanner() {
+    return { pan: makeParam(), connect: vi.fn() };
+  }
+
   createBiquadFilter() {
     const f = { type: 'lowpass', frequency: { value: 0 }, Q: { value: 0 }, connect: vi.fn() };
     filters.push(f as unknown as { type: string; frequency: number });
@@ -297,26 +301,12 @@ describe('synthesis', () => {
     expect(Math.abs(pulseCoefficients(0.125).real[2])).toBeGreaterThan(0.2);
   });
 
-  it('builds the kick as a pitch drop rather than a noise burst', async () => {
+  it('opens a game with pitched voices and no drum transients', async () => {
     musicEngine.play('parlour');
     await tick();
-
-    // Step 0 of the parlour loop carries a kick. It is the only voice that
-    // ramps its own frequency, which is what makes it read as a drum.
-    const dropped = createdOscs.some(
-      (o) => (o.frequency.exponentialRampToValueAtTime as ReturnType<typeof vi.fn>).mock?.calls?.length > 0,
-    );
-    expect(dropped).toBe(true);
-  });
-
-  it('routes noise percussion through a filter', async () => {
-    musicEngine.play('parlour');
-    await tick();
-
-    // Every kit opens with a hat. Unfiltered white noise
-    // reads as static; the highpass is what makes it a hi-hat.
-    expect(bufferSources.length).toBeGreaterThan(0);
-    expect(filters.some((f) => f.type === 'highpass' || f.type === 'bandpass')).toBe(true);
+    expect(createdOscs.length).toBeGreaterThan(0);
+    for (const osc of createdOscs) expect(osc.frequency.exponentialRampToValueAtTime).not.toHaveBeenCalled();
+    expect(bufferSources).toHaveLength(0);
   });
 });
 
@@ -376,14 +366,13 @@ describe('ornamentation', () => {
 });
 
 /**
- * Endgame pressure. The wall running down is the clock every hand shares, so
- * it drives tempo and thickens the kit. Layers are added rather than swapped
- * so the arrangement never has anything taken away underneath the player.
+ * The engine still supports optional intensity layers. Ordinary gameplay
+ * leaves them off for the duration of the hand.
  */
 describe('intensity layers', () => {
   const skeleton: PatternNote[] = [
-    [0, 45, 6, 'bass'],
-    [16, 50, 6, 'bass'],
+    [0, 45, 4, 'bass'],
+    [16, 50, 4, 'bass'],
   ];
   const count = (notes: PatternNote[], ch: string) => notes.filter((n) => n[3] === ch).length;
 
@@ -408,6 +397,11 @@ describe('intensity layers', () => {
     expect(bass.map((n) => n[0]).sort((a, b) => a - b)).toEqual([4, 20]);
   });
 
+  it('leaves the sustained bass alone when adding rhythm', () => {
+    const held: PatternNote[] = [[0, 45, 12, 'bass']];
+    expect(intensityLayers(held, 16, 1).some(n => n[3] === 'bass')).toBe(false);
+  });
+
   it('never places a layer past the end of the loop', () => {
     for (const drive of [0.3, 0.6, 0.9, 1]) {
       for (const [step] of intensityLayers(skeleton, 64, drive)) {
@@ -427,10 +421,8 @@ describe('intensity layers', () => {
 });
 
 /**
- * The rotation. Six tracks at roughly 45 seconds a pass, so nothing is heard
- * twice for about four and a half minutes — and the ornamentation differs even
- * then. These check the roster as a set rather than one track at a time,
- * because a track added later is exactly the one that will skip the review.
+ * The six pieces share a key. Check every shuffle candidate so a new
+ * addition cannot introduce a sudden jump in tempo or register.
  */
 describe('track roster', () => {
   const rotation = PARLOUR_ROTATION.map((id) => TRACKS[id]);
@@ -459,19 +451,19 @@ describe('track roster', () => {
     }
   });
 
-  it('leaves space for tile sounds and keeps the melody in a compact register on every floor', () => {
+  it('leaves space between phrases and keeps the melody in the middle register', () => {
     for (const t of rotation) {
       for (let seed = 0; seed < 16; seed++) {
         const notes = ornament(t.harmony!, t.steps, createRng(`${t.id}:${seed}`));
         const lead = notes.filter(n => n[3] === 'lead');
         expect(lead.length).toBeGreaterThan(0);
-        // Even the top floor (+4 semitones) should stay below the next C6.
-        expect(Math.max(...notes.map(n => n[1])) + 4, t.id).toBeLessThan(84);
+        expect(Math.max(...notes.map(n => n[1])), t.id).toBeLessThanOrEqual(72);
+        expect(lead.length, t.id).toBeLessThanOrEqual(16);
         const occupied = new Set<number>();
         for (const [step, , length] of notes) {
           for (let i = step; i < step + length; i++) occupied.add(i);
         }
-        expect(occupied.size, t.id).toBeLessThanOrEqual(t.steps * 0.7);
+        expect(occupied.size, t.id).toBeLessThanOrEqual(t.steps * 0.5);
         expect(notes.every(([step, , length]) => step + length <= t.steps)).toBe(true);
       }
     }
@@ -514,20 +506,23 @@ describe('track roster', () => {
     for (const t of rotation) {
       const channels = new Set(t.notes.map((n) => n[3]));
       expect(channels.has('bass'), `${t.id} has no bass`).toBe(true);
-      expect(channels.has('perc'), `${t.id} has no drums`).toBe(true);
+      expect(channels.has('pad'), t.id).toBe(true);
+      expect(channels.has('perc'), t.id).toBe(false);
       expect(channels.has('lead'), `${t.id} authors a lead`).toBe(false);
     }
   });
 
-  it('varies its chord progressions, not only its keys', () => {
+  it('varies the chord progressions across the rotation', () => {
     // Two tracks in the same key with different chord orders read as different
     // pieces; a roster that only transposes reads as one piece six times.
     const shapes = new Set(rotation.map((t) => t.harmony!.progression.join(',')));
     expect(shapes.size).toBeGreaterThan(3);
   });
 
-  it('varies its tempos', () => {
-    expect(new Set(rotation.map((t) => t.bpm)).size).toBeGreaterThan(3);
+  it('keeps a gentle pace between tracks, including the fastest shuffle transition', () => {
+    const tempos = rotation.map(t => t.bpm);
+    expect(Math.max(...tempos)).toBeLessThanOrEqual(70);
+    expect(Math.max(...tempos) - Math.min(...tempos)).toBeLessThanOrEqual(6);
   });
 });
 

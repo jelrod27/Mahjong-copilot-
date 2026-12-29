@@ -383,7 +383,7 @@ export default function SettingsPageClient() {
           checked={settings.musicEnabled}
           onChange={(v) => void dispatch(setMusicEnabled(v))}
           label="Parlour music"
-          description="Rotating chiptune score during play. The tempo picks up as the wall runs down."
+          description="Soft keys and slow chords that keep a steady pace through the last draw."
         />
 
         {settings.musicEnabled && (

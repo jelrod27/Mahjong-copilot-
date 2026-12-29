@@ -1,12 +1,11 @@
 # 044 · Parlour music
 
-The current score keeps playing high, short notes even through melody rests.
-Give each of the six tracks a short tune, a quieter middle section, and a
-recognizable return. Leave room for tile sounds between phrases.
+Keep the score in the background during long hands. Let turn and claim
+sounds signal when the player needs to act.
 
-- Keep the existing Web Audio sequencer, seeded variation, tempo changes,
+- Keep the Web Audio sequencer, six rotating pieces, seeded variation,
   volume controls and win ducking. Ship no new audio files.
-- Soften the pulse wave and percussion. Replace the held endgame alarm
-  with a low heartbeat and a short answer.
-- Check pitch, rests, drum collisions, and full-drive looping. Render the
-  original and revised scores in a browser for a listening comparison.
+- Use soft keys, overlapping chords and a steady 62–68 BPM. Keep the same
+  music through the last eight tiles and on every floor.
+- Check the register, rests, transitions, mute and saved volume. Render
+  the full rotation in a browser and listen on both stereo and mono.

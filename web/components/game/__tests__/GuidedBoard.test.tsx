@@ -35,6 +35,8 @@ it('deals untimed practice, offers one hint and allows a manual discard without 
   expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   expect(screen.getByText('Guided hand · Untimed')).toBeVisible();
   expect(screen.getAllByText(/· NPC/)).toHaveLength(3);
+  expect(screen.getAllByTestId('opponent-tile-count').map(count => count.textContent))
+    .toEqual(Array(3).fill('13 concealed tiles'));
   fireEvent.click(screen.getByRole('button', { name: 'Ask Copilot' }));
   expect(screen.getAllByRole('button', { name: /suggested discard/ })).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: /suggested discard/ }));

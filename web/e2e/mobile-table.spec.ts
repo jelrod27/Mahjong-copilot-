@@ -181,8 +181,56 @@ test('a claim keeps its source, controls and rack visible on a short screen', as
     const banner = page.getByTestId('game-phase-banner');
     await expect(banner).toContainText(/Claims open.* · /);
     await expect(banner).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('[data-latest] .mahjong-tile-face')).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId('human-hand-tile').last()).toBeInViewport({ ratio: 1 });
     const pool = page.getByRole('group', { name: 'Discard pool' });
     expect((await pool.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('a full discard pool keeps the latest face and all three hand counts readable through rotation', async ({ page }) => {
+  const match = initializeMatch({
+    seed: 'readable-discards', mode: 'quick', difficulty: 'easy',
+    playerNames: ['You', 'Yuki', 'Hana', 'Mei'], humanPlayerId: 'human-player',
+  });
+  // Resume a real late hand, with all four seats represented and a scrollable pool.
+  let game = match.currentHand!;
+  for (let i = 0; i < 48; i++) {
+    const player = game.players[game.currentPlayerIndex];
+    game = applyAction(game, player.id, { type: 'DRAW' })!;
+    game = applyAction(game, player.id, { type: 'DISCARD', tile: game.lastDrawnTile! })!;
+    while (game.turnPhase === 'claim') {
+      const responder = game.claimablePlayers.find(id => !game.passedPlayers.includes(id))!;
+      game = applyAction(game, responder, { type: 'PASS' })!;
+    }
+  }
+  game = applyAction(game, match.humanPlayerId, { type: 'DRAW' })!;
+  const saved = { match: { ...match, currentHand: game }, game, version: SAVE_VERSION, savedAt: new Date().toISOString() };
+  await page.addInitScript(save => localStorage.setItem('mahjong_match_in_progress', save), JSON.stringify(saved));
+  await page.goto('/play/game');
+  await hideDevTools(page);
+  const pool = page.getByRole('group', { name: 'Discard pool' });
+  const faces = pool.locator('.mahjong-tile-face');
+  await expect(faces).toHaveCount(48);
+  const latest = pool.locator(`[data-flight-tile="${game.discardPile.at(-1)!.id}"] .mahjong-tile-face`);
+  const counts = page.getByTestId('opponent-tile-count').filter({ visible: true });
+  for (const [width, height] of [[390, 844], [568, 320], [320, 568], [844, 390], [375, 667]]) {
+    await page.setViewportSize({ width, height });
+    await expect(latest).toBeInViewport({ ratio: 1, timeout: 3000 });
+    if (width === 390) {
+      // This deal fits six rows of four faces per side.
+      await expect.poll(() => pool.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    }
+    expect((await latest.boundingBox())!.width).toBeGreaterThanOrEqual(36);
+    const rank = page.getByTestId('human-hand-tile').locator('.mahjong-tile-numeral').first();
+    expect(await rank.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
+    await expect(counts).toHaveCount(3);
+    for (const count of await counts.all()) {
+      await expect(count).toBeInViewport({ ratio: 1 });
+      await expect(count).toContainText(/13.*tiles/);
+      expect(await count.locator('strong').evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+    }
+    await checkTable(page);
+    expect(await pool.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 });

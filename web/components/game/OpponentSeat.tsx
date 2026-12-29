@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Flower2, ChevronRight } from 'lucide-react';
 import type { GameState, Player } from '@/models/GameState';
 import { WindTile } from '@/models/Tile';
+import ConcealedCount from './ConcealedCount';
 import ExposedMelds from './ExposedMelds';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
 import { useNpcEmotion } from '@/components/npc/useNpcEmotion';
@@ -25,7 +26,7 @@ interface OpponentSeatProps {
   npcId: NpcId;
   gameState: GameState;
   playerIndex: number;
-  /** Mobile compact mode: smaller portrait + single-line layout. */
+  /** Mobile compact mode: three seats share the top of the table. */
   compact?: boolean;
   /** Cumulative match score shown on the desktop plaque. */
   score?: number;
@@ -76,58 +77,63 @@ export default function OpponentSeat({
   const isDangerous = player.melds.length >= 3;
   const dangerRing = isDangerous ? 'ring-2 ring-destructive/50 shadow-[0_0_16px_rgba(199,91,74,0.4)]' : '';
 
-  // Compact mobile layout: tiny portrait + single-line stats.
+  const seatLabel = `${npc.name}, ${player.seatWind} seat`;
+  const count = <ConcealedCount count={tileCount} className="block whitespace-nowrap text-xs leading-5 text-foreground" />;
+  const flowers = player.flowers.length > 0 && (
+    <span className="flex items-center text-highlight">
+      <Flower2 className="size-3" aria-hidden />
+      {player.flowers.length}<span className="sr-only"> bonus</span>
+    </span>
+  );
+
+  // In short landscape each seat can be only 70px wide. Keep the name
+  // and count together, giving up the portrait before either line clips.
   if (compact) {
     return (
       <div
-        className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-0.5 py-1 transition-all duration-300 ${
-          isCurrentTurn ? 'ring-1 ring-highlight/60 bg-highlight/5' : dangerRing
+        role="group"
+        aria-label={seatLabel}
+        aria-current={isCurrentTurn || undefined}
+        className={`@container flex min-w-0 flex-1 items-center justify-center gap-0.5 rounded-md bg-black/30 py-0.5 ${
+          isCurrentTurn ? 'ring-2 ring-highlight' : dangerRing
         }`}
         data-testid={`opponent-seat-${npcId}`}
         data-seat-anchor={player.id}
       >
-        <div className={`shrink-0 relative ${haloClass}`} data-testid={`portrait-wrapper-${npcId}`}>
-          <div key={reactKey} className="animate-portrait-react [&_svg]:size-8">
+        <div className={`relative hidden shrink-0 @min-[102px]:block ${haloClass}`} data-testid={`portrait-wrapper-${npcId}`}>
+          <div key={reactKey} className="animate-portrait-react [&>*]:size-7 @min-[115px]:[&>*]:size-8">
             <CharacterPortrait character={npcId} emotion={emotion} size="sm" framing="face" />
           </div>
-          {/* Visual speech bubbles cover neighbouring seats on narrow tables. */}
-          {voiceLine && <span role="status" className="sr-only">{voiceLine}</span>}
         </div>
-        <div className="flex flex-col min-w-0">
-          <div
-            className={`flex items-center gap-1 font-sans text-xs font-semibold ${
-              isCurrentTurn ? 'text-info ds-text-glow' : 'text-muted-foreground'
-            }`}
-          >
+        {voiceLine && <span role="status" className="sr-only">{voiceLine}</span>}
+        <div className="min-w-0 @min-[115px]:mx-1">
+          <div className="flex items-center gap-0.5 text-xs font-semibold text-foreground @min-[115px]:gap-1">
             <span className="text-highlight">{WIND_LABELS[player.seatWind]}</span>
-            <span className="truncate max-w-[64px]">{npc.name}</span>
-            {isCurrentTurn && <ChevronRight className="h-3 w-3 shrink-0 animate-blink text-info" aria-hidden />}
+            {/* Drop Parlour titles (Auntie Pearl, Master Jin) on the small plaque. */}
+            <span className="truncate">{npc.name.split(' ').at(-1)}</span>
           </div>
-          <div className="truncate font-sans text-[10px] text-muted-foreground">
-            {tileCount}<span className="sr-only min-[720px]:not-sr-only"> tiles</span>
-            {player.melds.length > 0 && ` · ${player.melds.length}m`}
-            {player.flowers.length > 0 && (
-              <>
-                {' · '}
-                <Flower2 className="inline h-3 w-3 align-text-bottom text-highlight" aria-hidden />
-                {player.flowers.length}
-              </>
-            )}
-          </div>
+          {count}
+        </div>
+        <div className="flex shrink-0 flex-col items-end text-caption text-muted-foreground tabular-nums empty:hidden">
+          {player.melds.length > 0 && (
+            <span>
+              {player.melds.length}<span aria-hidden>m</span>
+              <span className="sr-only">{player.melds.length === 1 ? ' meld' : ' melds'}</span>
+            </span>
+          )}
+          {flowers}
         </div>
       </div>
     );
   }
 
-  // Desktop: a compact rim plaque — portrait, identity, concealed-tile pips,
-  // melds, and score on one card. The old 13-tile face-down strips are gone:
-  // they overflowed the table column and carried no information a count
-  // doesn't. The plaque is the seat anchor for tile flights.
-  const pipCount = Math.min(tileCount, 4);
-
+  // The desktop plaque is also the seat anchor for tile flights.
   return (
     <div
-      className={`seat-plaque flex items-center gap-2.5 transition-all duration-300 ${
+      role="group"
+      aria-label={seatLabel}
+      aria-current={isCurrentTurn || undefined}
+      className={`seat-plaque relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 transition-all duration-300 ${
         isCurrentTurn
           ? 'ring-2 ring-highlight/60 shadow-[0_0_18px_rgba(245,183,49,0.35)]'
           : dangerRing
@@ -135,17 +141,15 @@ export default function OpponentSeat({
       data-testid={`opponent-seat-${npcId}`}
       data-seat-anchor={player.id}
     >
-      {/* Portrait + voice bubble */}
+      {/* Anchor speech to the plaque edge so it cannot cover the count. */}
+      {voiceLine && <SpeechBubble line={voiceLine} position={position} />}
       <div
-        className={`seat-plaque-portrait relative shrink-0 ${haloClass}`}
+        className={`seat-plaque-portrait ${position === 'top' ? 'row-span-2' : ''} ${haloClass}`}
         data-testid={`portrait-wrapper-${npcId}`}
       >
         <div key={reactKey} className="animate-portrait-react">
           <CharacterPortrait character={npcId} emotion={emotion} size="sm" framing="face" />
         </div>
-        {voiceLine && (
-          <SpeechBubble line={voiceLine} side={position === 'right' ? 'left' : 'right'} />
-        )}
       </div>
 
       <div className="min-w-0">
@@ -160,34 +164,21 @@ export default function OpponentSeat({
           {isCurrentTurn && <ChevronRight className="h-3 w-3 shrink-0 animate-blink text-info" aria-hidden />}
         </div>
 
-        {/* Concealed count as pips + flowers + score */}
-        <div className="mt-1 flex items-center gap-2 font-sans text-[10px] text-muted-foreground">
-          <span className="flex items-center gap-1" aria-label={`${tileCount} concealed tiles`}>
-            <span className="flex gap-px" aria-hidden>
-              {Array.from({ length: pipCount }, (_, i) => (
-                <span key={i} className="seat-plaque-pip" />
-              ))}
-            </span>
-            {tileCount}
-          </span>
-          {player.flowers.length > 0 && (
-            <span className="flex items-center gap-0.5 text-highlight">
-              <Flower2 className="h-3 w-3" aria-hidden />
-              {player.flowers.length}
-            </span>
-          )}
+        {count}
+        <div className="flex flex-wrap items-center gap-x-2 text-xs tabular-nums">
+          {flowers}
           {typeof score === 'number' && (
-            <span className="font-display tabular-nums text-info">{score}</span>
+            <span className="text-info">{score} pts</span>
           )}
         </div>
-
-        {/* Exposed melds stay visible — they are public information */}
-        {player.melds.length > 0 && (
-          <div className="mt-1">
-            <ExposedMelds melds={player.melds} size="xs" anchorId={player.id} />
-          </div>
-        )}
       </div>
+
+      {/* Use the whole side plaque for two three-tile groups per row. */}
+      {player.melds.length > 0 && (
+        <div className={`mt-1 ${position === 'top' ? '' : 'col-span-2 [--tile-base-w:31px]'}`}>
+          <ExposedMelds melds={player.melds} size="xs" anchorId={player.id} />
+        </div>
+      )}
     </div>
   );
 }
@@ -196,22 +187,23 @@ export default function OpponentSeat({
    Speech bubbles
    ───────────────────────────────────────── */
 
-function SpeechBubble({ line, side }: { line: string; side: 'left' | 'right' }) {
+function SpeechBubble({ line, position }: { line: string; position: OpponentSeatProps['position'] }) {
+  const opensRight = position !== 'right';
   return (
     <div
       className={`absolute top-2 ${
-        side === 'right' ? 'left-full ml-2' : 'right-full mr-2'
-      } z-20 max-w-[180px] animate-bubble-pop pointer-events-none`}
+        opensRight ? 'left-full ml-2' : 'right-full mr-2'
+      } ${position === 'top' ? 'max-w-[180px]' : 'max-w-24'} z-20 w-max max-xl:sr-only animate-bubble-pop pointer-events-none`}
       role="status"
       aria-live="polite"
     >
-      <div className="relative bg-background border-2 border-info/60 rounded-lg px-3 py-1.5 shadow-[0_0_12px_rgba(69,183,209,0.3)]">
-        <span className="font-sans text-xs text-foreground leading-snug">{line}</span>
+      <div className="relative bg-background border-2 border-info/60 rounded-lg px-2 py-1.5 text-xs leading-snug text-foreground shadow-[0_0_12px_rgba(69,183,209,0.3)]">
+        {line}
         <div
           className={`absolute top-3 ${
-            side === 'right' ? '-left-1.5' : '-right-1.5'
+            opensRight ? '-left-1.5' : '-right-1.5'
           } w-3 h-3 bg-background border-l-2 border-b-2 border-info/60 ${
-            side === 'right' ? 'rotate-45' : 'rotate-[-135deg]'
+            opensRight ? 'rotate-45' : 'rotate-[-135deg]'
           }`}
         />
       </div>

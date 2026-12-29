@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
+import { Flower2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import ExposedMelds from '@/components/game/ExposedMelds';
+import ConcealedCount from '@/components/game/ConcealedCount';
+import DiscardPool from '@/components/game/DiscardPool';
 import PlayerHand from '@/components/game/PlayerHand';
-import RetroTile from '@/components/game/RetroTile';
 import { TileDisplayProvider } from '@/components/game/TileDisplayContext';
 import { TilePaletteProvider } from '@/components/game/TilePaletteContext';
 import { canActInClaimWindow, canDeclareSelfDrawnWin } from '@/engine/turnManager';
@@ -20,6 +21,10 @@ interface Props {
 export default function OnlineHand({ room, act, disabled }: Props) {
   const [pick, setPick] = useState<{ turn: number; id: string }>();
   const { game, viewer, seats, claims } = room;
+  // The lobby's Deal button can be below the fold on a short phone.
+  useLayoutEffect(() => {
+    if (window.scrollY) window.scrollTo(0, 0);
+  }, []);
   if (!game) return null;
 
   const player = game.players[viewer];
@@ -48,38 +53,45 @@ export default function OnlineHand({ room, act, disabled }: Props) {
         <section className="night-hand">
           <header>
             <h1 className="night-label">{room.cup ? 'Cup ' + (room.cup.completed + 1) + '/4' : 'Hand ' + room.handNumber} · {game.wall.length} in wall</h1>
-            <span className="night-note">{room.humansAtDeal} human{room.humansAtDeal === 1 ? '' : 's'} · {4 - room.humansAtDeal} NPC{room.humansAtDeal === 3 ? '' : 's'} at deal</span>
+            <span className="night-self">
+              <b>{player.name} (you)</b>
+              <span title={player.flowers.map(t => t.nameEnglish).join(', ')}>
+                {player.seatWind} · {player.hand.length} {player.hand.length === 1 ? 'tile' : 'tiles'} · {player.flowers.length} bonus
+              </span>
+            </span>
           </header>
-          {room.lastResult && (
-            <p className="night-note">
-              Hand {room.lastResult.hand} · {room.lastResult.winner
-                ? room.lastResult.winner + ' won with ' + room.lastResult.faan + ' faan' : 'Draw'}
-              {' · Seat change '}{room.lastResult.changes[viewer]} pts
-            </p>
-          )}
-          <div className="night-board">
-            {game.players.map((p, i) => (
-              <div key={p.id} className="night-row" aria-current={i === game.currentPlayerIndex && game.turnPhase !== 'claim'}>
-                <div>
-                  <b>{p.name}{viewer === i && ' (you)'}</b>
-                  <p>{p.seatWind} · {seats[i].waiting ? 'NPC' : seats[i].disconnected ? 'NPC cover' : seats[i].npc ? 'NPC' : 'Guest'}</p>
-                  <p title={p.flowers.map(t => t.nameEnglish).join(', ')}>{p.hand.length} tiles · {p.flowers.length} bonus</p>
-                </div>
-                <div>
-                  <ExposedMelds melds={p.melds} />
-                  <div className="night-discards" role="group" aria-label={p.name + ' discards'}>
-                    {game.playerDiscards[p.id]?.map(tile => <RetroTile key={tile.id} tile={tile}
-                      isLastDiscarded={tile.id === game.lastDiscardedTile?.id} />)}
-                  </div>
-                </div>
+          <div className="night-opponents">
+            {game.players.map((p, i) => i !== viewer && (
+              <div key={p.id} className="night-row" role="group" aria-label={p.name + ', ' + p.seatWind + ' seat'}
+                aria-current={(i === game.currentPlayerIndex && game.turnPhase !== 'claim') || undefined}>
+                <b title={p.name}>{p.name}</b>
+                <ConcealedCount className="night-count" count={p.hand.length} />
+                <span className="night-seat">
+                  {p.seatWind[0].toUpperCase()} · {seats[i].waiting ? 'NPC' : seats[i].disconnected ? 'NPC cover' : seats[i].npc ? 'NPC' : 'Guest'}
+                </span>
+                {p.flowers.length > 0 && (
+                  <span className="night-bonus" title={p.flowers.map(t => t.nameEnglish).join(', ')}>
+                    <Flower2 size={14} aria-hidden />{p.flowers.length}<span className="sr-only"> bonus</span>
+                  </span>
+                )}
               </div>
             ))}
+          </div>
+          <div className="night-board" data-discard-scroller tabIndex={0} role="group" aria-label="Discard pool">
+            <DiscardPool
+              discards={game.discardPile}
+              lastDiscardedTile={game.lastDiscardedTile}
+              claimHighlight={claiming}
+              playerDiscards={game.playerDiscards}
+              playerNames={Object.fromEntries(game.players.map(p => [p.id, p.name]))}
+              players={game.players}
+            />
           </div>
           <div className="night-decision">
             <div aria-live="polite">
               <strong>{status}</strong>
               {last && game.lastDiscardedTile &&
-                <p className="night-note">{last.name} {game.isRobKongOpportunity ? 'declared kong on' : 'discarded'} {game.lastDiscardedTile.nameEnglish}</p>}
+                <p className="night-note"><span>{last.name}</span> {game.isRobKongOpportunity ? 'declared kong on' : 'discarded'} {game.lastDiscardedTile.nameEnglish}</p>}
             </div>
             {(discarding || claiming) && <b role="timer">{Math.ceil(room.remainingMs / 1000)}s</b>}
           </div>
@@ -108,6 +120,14 @@ export default function OnlineHand({ room, act, disabled }: Props) {
           <PlayerHand tiles={hand} disabled={disabled || !discarding} lastDrawnTileId={game.lastDrawnTile?.id}
             selectedTileId={selected ? selected.id : undefined} onTileSelect={tile => setPick({ turn, id: tile.id })} />
         </section>
+        <p className="night-note">{room.humansAtDeal} human{room.humansAtDeal === 1 ? '' : 's'} · {4 - room.humansAtDeal} NPC{room.humansAtDeal === 3 ? '' : 's'} at deal</p>
+        {room.lastResult && (
+          <p className="night-note">
+            Hand {room.lastResult.hand} · {room.lastResult.winner
+              ? room.lastResult.winner + ' won with ' + room.lastResult.faan + ' faan' : 'Draw'}
+            {' · Seat change '}{room.lastResult.changes[viewer]} pts
+          </p>
+        )}
       </TileDisplayProvider>
     </TilePaletteProvider>
   );

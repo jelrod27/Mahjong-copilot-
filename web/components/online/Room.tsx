@@ -145,6 +145,10 @@ export default function Room({ code, token, initialFavorite, onExpired }: {
       {idle === 'refreshing' && !offline && <p role="status">Refreshing your seat…</p>}
       {!room && !offline && <p role="status">Taking your seat…</p>}
       {room && <>
+        {playing && room.game && (
+          <OnlineHand key={room.handNumber} room={room} disabled={disabled}
+            act={action => send({ op: 'act', revision: room.revision, action })} />
+        )}
         <div className="night-bar">
           <p className="night-label">{room.public ? 'Casual' : 'Private'} room · {code}{room.locked && ' · Locked'}</p>
           {!room.public && <div className="flex items-center gap-3">
@@ -160,9 +164,7 @@ export default function Room({ code, token, initialFavorite, onExpired }: {
           </div>}
         </div>
         {invite && <p className="night-note break-all select-all" role="status">{invite}</p>}
-        {playing && room.game ?
-          <OnlineHand key={room.handNumber} room={room} disabled={disabled}
-            act={action => send({ op: 'act', revision: room.revision, action })} /> :
+        {!(playing && room.game) &&
           <>
             <RoomSummary room={room} />
             <Roster room={room} />

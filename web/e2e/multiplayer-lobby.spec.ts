@@ -21,7 +21,7 @@ test('legacy links lead to a guest lobby and invalid invites are explained', asy
 });
 
 test('private invite, two humans and two NPCs, discard and restore a seat', async ({ page, browser }) => {
-  const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   try {
     await create(page);
     await page.getByRole('button', { name: 'Favorite room' }).click();
@@ -38,16 +38,53 @@ test('private invite, two humans and two NPCs, discard and restore a seat', asyn
     await expect(page.getByTestId('human-hand-tile')).toHaveCount(14);
     await expect(guest.getByTestId('human-hand-tile')).toHaveCount(13);
     await expect(guest.getByText('Sky (you)')).toBeVisible();
+    const counts = guest.getByTestId('opponent-tile-count');
+    await expect(counts).toHaveText([/14.*tiles/, /13.*tiles/, /13.*tiles/]);
     expect(await guest.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.getByTestId('human-hand-tile').first().getByRole('button').click();
     await page.getByRole('button', { name: /^Discard/ }).click();
     await expect(page.getByText('Choose a discard')).toHaveCount(0);
+    await expect(counts.first()).toHaveText(/13.*tiles/);
+    await guest.setViewportSize({ width: 568, height: 320 });
+    const latest = guest.getByRole('group', { name: 'Discard pool' }).locator('[data-latest] .mahjong-tile-face');
+    await expect(latest).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => (await latest.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(36);
     await page.reload();
     await expect(page.getByText('River (you)')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Favorite room' })).toHaveAttribute('aria-pressed', 'true');
   } finally {
     await guest.close();
   }
+});
+
+test.describe('mobile table', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, reducedMotion: 'reduce' });
+
+  test('a dealt room keeps every opponent count, the pool and the rack in view on rotation', async ({ page }) => {
+    await create(page);
+    await page.getByRole('button', { name: /Deal now/ }).click();
+    const tiles = page.getByTestId('human-hand-tile').getByRole('button');
+    await expect(tiles).toHaveCount(14);
+    const counts = page.getByTestId('opponent-tile-count');
+    await expect(counts).toHaveCount(3);
+    await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
+    await tiles.last().tap();
+    for (const [width, height] of [[320, 568], [320, 420], [390, 844], [568, 320], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      for (const count of await counts.all()) {
+        await expect(count).toBeInViewport({ ratio: 1 });
+      }
+      const pool = page.getByRole('group', { name: 'Discard pool' });
+      expect((await pool.boundingBox())!.height).toBeGreaterThanOrEqual(62);
+      await expect(page.getByRole('button', { name: /^Discard/ })).toBeInViewport({ ratio: 1 });
+      expect(await tiles.evaluateAll(buttons => buttons.every(button => {
+        const box = button.getBoundingClientRect();
+        return box.width >= 44 && box.height >= 44 && box.x >= 0 && box.y >= 0 &&
+          box.right <= innerWidth && box.bottom <= innerHeight &&
+          button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }))).toBe(true);
+    }
+  });
 });
 
 test('a host can lock the room and guests joining mid-hand wait for the next deal', async ({ page, browser }) => {

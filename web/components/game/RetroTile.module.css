@@ -1,0 +1,43 @@
+@media (max-width: 767px), (max-height: 659px) {
+  /* Let the rank follow the suit and assist stripes, whose heights vary by
+     palette. The SVGs already include a transparent border around the art. */
+  .face :global(.mahjong-tile-numeral) {
+    position: static;
+    align-self: flex-start;
+    margin-left: 6%;
+    font-family: var(--font-sans);
+    font-size: max(9px, calc(var(--tile-w) * 0.32));
+    font-weight: 800;
+    opacity: 1;
+  }
+
+  .art {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .art img {
+    transform: scale(1.08);
+  }
+
+  :global(.mahjong-tile-numeral) + .art {
+    margin-block: -10% -4%;
+  }
+
+  /* Keep the selection distinct from a gold hint even with motion off. */
+  .face:global(.is-selected) {
+    z-index: 2;
+    outline: 3px solid var(--color-info);
+    outline-offset: -1px;
+    transform: translateY(-4px);
+  }
+}
+
+/* In the compressed two-row rack the tile is nearly square. Place the
+   drawing beside its number to leave the full height for the suit. */
+@media (max-width: 699px) and (max-height: 479px),
+       (max-width: 499px) and (max-height: 540px) {
+  :global(.game-hand-row) :global(.mahjong-tile-numeral) + .art {
+    margin: -32% -2% -2% 20%;
+  }
+}

@@ -38,11 +38,11 @@ export default function GameToast({ message, eventId, shownInBanner }: GameToast
       {message && !dismissed && (
         <div
           key={eventId}
-          className={`fixed top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none ${shownInBanner ? 'hidden roomy:block' : ''}`}
+          className={`absolute inset-x-0 top-1/2 -translate-y-1/2 roomy:fixed roomy:top-4 roomy:left-1/2 roomy:right-auto roomy:-translate-x-1/2 roomy:translate-y-0 z-30 pointer-events-none ${shownInBanner ? 'hidden roomy:block' : ''}`}
           aria-hidden="true"
         >
-          <div className="max-w-md rounded-xl border border-white/15 bg-background/85 px-4 py-2.5 shadow-ds-md backdrop-blur-md animate-fade-in">
-            <span className="font-sans text-sm text-foreground">
+          <div className="max-w-md rounded-xl border border-white/15 bg-background px-1 py-1 leading-tight roomy:px-4 roomy:py-2.5 shadow-ds-md backdrop-blur-md animate-fade-in">
+            <span className="font-sans text-xs text-foreground roomy:text-sm">
               {message}
             </span>
           </div>

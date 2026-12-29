@@ -9,6 +9,7 @@ import { TileType, tilesMatch, type Tile } from '@/models/Tile';
 import type { GameState } from '@/models/GameState';
 import type { GameController } from './useGameController';
 import ActionBar from './ActionBar';
+import ConcealedCount from './ConcealedCount';
 import DiscardPool from './DiscardPool';
 import ExposedMelds from './ExposedMelds';
 import PlayerHand from './PlayerHand';
@@ -54,25 +55,28 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
         <Link href="/play" className="py-2">← Play menu</Link>
         <span>Guided hand · Untimed</span>
       </header>
-      <div className="mx-auto w-full max-w-5xl space-y-4 px-3 py-4 text-center sm:space-y-6 sm:py-10">
-        <div className="flex flex-wrap justify-center gap-3 text-xs font-medium sm:gap-6 sm:text-sm">
+      <div className={`${styles.table} mx-auto w-full max-w-5xl space-y-4 px-3 py-4 text-center roomy:space-y-6 roomy:py-10`}>
+        <div className="grid grid-cols-3 gap-1 text-xs font-medium sm:text-sm">
           {rivals.map(rival => {
             const npc = Object.values(NPCS).find(n => n.name === rival.name);
             return (
-              <span key={rival.id} className="flex items-center gap-1">
+              <span key={rival.id} className="flex min-w-0 items-center justify-center gap-1" aria-current={rival === actor && game.turnPhase !== 'claim' ? true : undefined}>
                 {npc && (
-                  <span className="hidden overflow-hidden rounded-full bg-[#eedcbb] min-[360px]:block [&_svg]:size-7 sm:[&_svg]:size-10" aria-hidden>
+                  <span className="hidden overflow-hidden rounded-full bg-[#eedcbb] min-[390px]:block shrink-0 [&_svg]:size-7 sm:[&_svg]:size-10" aria-hidden>
                     <CharacterPortrait character={npc.id} emotion={rival === actor ? 'thinking' : 'idle'} framing="face" showAura={false} />
                   </span>
                 )}
-                {rival.name} · NPC
+                <span className="min-w-0 text-left">
+                  <span className="block truncate">{rival.name} · NPC</span>
+                  <ConcealedCount count={rival.hand.length} />
+                </span>
               </span>
             );
           })}
         </div>
 
         <div role="status" data-testid="game-phase-banner">
-          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-5xl">{headline}</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight roomy:text-5xl">{headline}</h1>
           <p className="mx-auto mt-2 max-w-md text-sm sm:text-base">
             {canClaim ? 'Use this tile to complete a group or win. Pass to leave it on the table.'
               : discardTurn && controller.canDeclareWin ? 'Choose Mahjong to declare your winning hand.'
@@ -81,7 +85,7 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
           </p>
           {game.lastDiscardedTile && discarder && (
             <div className="mt-3 flex items-center justify-center gap-2 text-sm">
-              <RetroTile tile={game.lastDiscardedTile} size="xs" />
+              <RetroTile tile={game.lastDiscardedTile} size="lg" />
               {discarder.name} discarded {game.lastDiscardedTile.nameEnglish}
             </div>
           )}
@@ -142,21 +146,16 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
           <button type="button" onClick={controller.sortHand} className="min-h-11 px-2 font-semibold">Sort tiles</button>
           <span className="self-center">East · {game.wall.length} tiles left</span>
         </div>
-        <details className="mx-auto max-w-2xl text-left text-sm">
-          <summary className="cursor-pointer py-2 text-center font-semibold">Discards and exposed groups</summary>
+        <section aria-label="Discards and exposed groups" className="mx-auto max-w-2xl text-left text-sm">
+          <h2 className="py-2 text-center font-semibold">Discards and exposed groups</h2>
           <DiscardPool
             discards={game.discardPile}
             lastDiscardedTile={game.lastDiscardedTile}
             playerDiscards={game.playerDiscards}
             playerNames={Object.fromEntries(game.players.map(p => [p.id, p.name]))}
+            players={rivals}
           />
-          {rivals.filter(p => p.melds.length > 0).map(p => (
-            <div key={p.id} className="mt-2">
-              <p>{p.name}</p>
-              <ExposedMelds melds={p.melds} size="xs" />
-            </div>
-          ))}
-        </details>
+        </section>
       </div>
     </div>
   );

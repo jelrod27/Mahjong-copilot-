@@ -8,6 +8,7 @@ import { useTileDisplay } from './TileDisplayContext';
 import { useTileFaceVariant } from './prototype/PrototypeVariant'; // PROTOTYPE — remove with the prototype directory
 import { TilePalette } from '@/lib/cosmetics';
 import type { TileHeatOverlay } from '@/engine/shantenHeat';
+import styles from './RetroTile.module.css';
 
 interface RetroTileProps {
   tile: Tile;
@@ -109,7 +110,7 @@ function RetroTile({
   const tileContent = (
     <div
       className={`
-        mahjong-tile-face tile-scale-root tile-size-${size}
+        mahjong-tile-face tile-scale-root tile-size-${size} ${styles.face}
         flex flex-col overflow-hidden transition-all duration-200 ease-ds-out
         ${isSelected ? 'is-selected -rotate-1 animate-select-pulse' : ''}
         ${isSuggested ? 'is-suggested' : 'border-tile-border'}
@@ -130,19 +131,14 @@ function RetroTile({
       <div style={{ height: stripeHeight, width: '100%', backgroundColor: suitColor }} />
       {tutorStrip}
 
-      {/* Rank as a numeral, for players still learning to count bamboo sticks
-          at a glance. Suited tiles only: an honour has no rank to print, and
-          a numeral on a dragon would be inventing information. Sized from
-          --tile-w so it tracks every tile size, and parked in the top corner
-          clear of the artwork, which is centred. aria-hidden because the
-          tile's name already speaks the rank. */}
+      {/* Only suited tiles have a rank. The accessible name already includes it. */}
       {showRank && (
         <span className="mahjong-tile-numeral" style={{ color: suitColor }} aria-hidden>
           {tile.number}
         </span>
       )}
 
-      <div className="flex flex-1 items-center justify-center p-[6%]">
+      <div className={`flex flex-1 items-center justify-center p-[6%] ${styles.art}`}>
         {/* Decorative: the tile is named on the element that carries the
             accessible name, so describing the drawing as well would announce
             every tile twice. */}

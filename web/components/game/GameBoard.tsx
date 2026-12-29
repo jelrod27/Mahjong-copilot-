@@ -25,7 +25,7 @@ import DiscardReadingPanel from './DiscardReadingPanel';
 import MobileCoachDrawer from './MobileCoachDrawer';
 import GameToast from './GameToast';
 import TileFlightLayer from './TileFlightLayer';
-import { ArrowDownUp } from 'lucide-react';
+import { ArrowDownUp, Flower2 } from 'lucide-react';
 import { TutorAdvice } from '@/engine/types';
 import { TenpaiStatus, WinShortfall } from './useGameController';
 import type { KongOption } from './KongSelector';
@@ -165,6 +165,10 @@ export default function GameBoard({
     canActInClaimWindow(gameState, humanPlayerId);
   const showClaimHighlight = claimOptions.length > 0 && canHumanClaimNow;
 
+  const opponents = useMemo(
+    () => gameState.players.filter(p => p.id !== humanPlayerId),
+    [gameState.players, humanPlayerId],
+  );
   const playerNames = useMemo(
     () => Object.fromEntries(gameState.players.map(p => [p.id, p.name])),
     [gameState.players],
@@ -196,7 +200,7 @@ export default function GameBoard({
     <OpponentSeat
       key={opponent.position}
       {...opponent}
-      isCurrentTurn={gameState.currentPlayerIndex === opponent.playerIndex}
+      isCurrentTurn={gameState.turnPhase !== 'claim' && gameState.currentPlayerIndex === opponent.playerIndex}
       gameState={gameState}
       compact={compact}
       score={compact ? undefined : match?.playerScores?.[opponent.playerIndex]}
@@ -253,12 +257,6 @@ export default function GameBoard({
       />
 
       <div className="game-board-scene relative z-10 mx-auto flex h-full w-full max-w-[min(100%,80rem)] min-h-0 flex-col">
-      <GameToast
-        message={toastNotification.message}
-        eventId={toastNotification.id}
-        shownInBanner={toastNotification.discard && !!lastDiscard}
-      />
-
       {/* HUD strip — one slim bar on every breakpoint */}
       <div className="game-hud-row relative z-10 px-2 pt-1 md:px-3 md:pt-2" style={{ flex: '0 0 auto' }}>
         <GameHUD
@@ -277,16 +275,6 @@ export default function GameBoard({
           {seats.map(opponent => renderSeat(opponent, true))}
         </div>
       </div>
-      <MobileCoachDrawer
-        game={gameState}
-        humanPlayerId={humanPlayerId}
-        faanProjection={faanProjection ?? null}
-        suggestion={suggested?.nameEnglish}
-        lastDiscard={lastDiscard}
-      >
-        {practiceHints}
-        {tutor}
-      </MobileCoachDrawer>
 
       {/* The table: ONE surface holding seats, discard sea, and guidance.
           Desktop replaces the old three-column scatter (HUD card, vertical
@@ -355,20 +343,35 @@ export default function GameBoard({
 
             {/* Center: phase pill + discard sea + tutor line */}
             <div className="game-table-center flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1 roomy:gap-2">
-              <div className="text-center" style={{ flex: '0 0 auto' }}>
+              <MobileCoachDrawer
+                game={gameState}
+                humanPlayerId={humanPlayerId}
+                faanProjection={faanProjection ?? null}
+                suggestion={suggested?.nameEnglish}
+                lastDiscard={lastDiscard}
+              >
+                {practiceHints}
+                {tutor}
+              </MobileCoachDrawer>
+              <div className="game-turn relative text-center" style={{ flex: '0 0 auto' }}>
+                <GameToast
+                  message={toastNotification.message}
+                  eventId={toastNotification.id}
+                  shownInBanner={toastNotification.discard && !!lastDiscard}
+                />
                 <div
                   data-testid="game-phase-banner"
                   role="status"
                   aria-live="polite"
                   className={`game-phase-pill max-w-[min(100%,22rem)] transition-all duration-normal ease-ds-out ${
-                    isHumanTurn ? 'ring-2 ring-info/35 ring-offset-2 ring-offset-transparent' : ''
+                    isHumanTurn ? 'roomy:ring-2 roomy:ring-info/35 roomy:ring-offset-2 roomy:ring-offset-transparent' : ''
                   }`}
                 >
-                  <span className="font-display text-[10px] font-semibold text-highlight md:text-xs">
+                  <span className="font-display text-sm font-semibold text-highlight roomy:text-xs">
                     {phaseHeadline}
                   </span>
                   {lastDiscard && (
-                    <span className="font-sans text-xs text-foreground roomy:hidden">
+                    <span className="font-sans text-[13px] text-foreground roomy:hidden">
                       {lastDiscard}
                     </span>
                   )}
@@ -387,7 +390,8 @@ export default function GameBoard({
                 tabIndex={0}
                 role="group"
                 aria-label="Discard pool"
-                className="min-h-0 w-full max-w-2xl overflow-y-auto"
+                data-discard-scroller
+                className="game-discards min-h-0 w-full max-w-2xl overflow-y-auto overscroll-contain"
                 data-proto-discard-sea /* PROTOTYPE — variant C tilt target */
               >
                 {/* PROTOTYPE: variants D/E render the sea in WebGL. F AND G both
@@ -411,6 +415,7 @@ export default function GameBoard({
                     claimHighlight={showClaimHighlight}
                     playerDiscards={gameState.playerDiscards}
                     playerNames={playerNames}
+                    players={opponents}
                   />
                 )}
               </div>
@@ -432,7 +437,7 @@ export default function GameBoard({
             {/* Right rim seat + coach rail */}
             <div className="hidden roomy:flex w-44 shrink-0 min-h-0 flex-col items-end justify-center gap-2">
               {protoVariant.three !== 'max' && (
-                <div>{renderSeat(right)}</div>
+                <div className="max-w-full">{renderSeat(right)}</div>
               )}
               <div className="flex w-full min-h-0 flex-col gap-1 overflow-y-auto">
                 {practiceHints}
@@ -489,7 +494,7 @@ export default function GameBoard({
               )}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1 roomy:gap-4 font-sans text-xs roomy:text-sm">
+          <div className="game-player-tools flex shrink-0 items-center gap-1 roomy:gap-4 font-sans text-xs roomy:text-sm">
             {onSortHand && (
               <button
                 type="button"
@@ -503,8 +508,8 @@ export default function GameBoard({
             )}
             {humanPlayer.flowers.length > 0 && (
               <GlossaryTerm term="Bonus Tile">
-                <span className="rounded-full border border-highlight/25 bg-highlight/10 px-1 roomy:px-2 py-0.5 text-highlight">
-                  Bonus ×{humanPlayer.flowers.length}
+                <span className="game-bonus rounded-full border border-highlight/25 bg-highlight/10 px-1 roomy:px-2 py-0.5 text-highlight">
+                  <span>Bonus ×</span><Flower2 className="hidden size-3" aria-hidden />{humanPlayer.flowers.length}
                 </span>
               </GlossaryTerm>
             )}

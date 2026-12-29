@@ -54,25 +54,10 @@ function useDiscardAnimation(
       }
     });
 
-    if (arrivals.size > 0) {
-      setNewTileIds(arrivals);
-      const timer = setTimeout(() => setNewTileIds(new Set()), 300);
-      return () => clearTimeout(timer);
-    }
-
-    if (departed.length > 0) {
-      setGhostTiles(departed);
-      const timer = setTimeout(() => setGhostTiles([]), 250);
-      return () => clearTimeout(timer);
-    }
+    if (arrivals.size) setNewTileIds(arrivals);
+    if (departed.length) setGhostTiles(departed);
 
     prevIdsRef.current = currentIds;
-    prevDiscardRef.current = discards;
-  }, [discards]);
-
-  // Update refs after state settles
-  useEffect(() => {
-    prevIdsRef.current = new Set(discards.map(t => t.id));
     prevDiscardRef.current = discards;
     const owners = new Map<string, string>();
     if (playerDiscards) {
@@ -84,6 +69,20 @@ function useDiscardAnimation(
     }
     prevOwnerRef.current = owners;
   }, [discards, playerDiscards]);
+
+  // A fresh room snapshot can contain the same tiles. Tie each timeout to
+  // the animation, so polling cannot cancel its cleanup.
+  useEffect(() => {
+    if (!newTileIds.size) return;
+    const timer = setTimeout(() => setNewTileIds(new Set()), 300);
+    return () => clearTimeout(timer);
+  }, [newTileIds]);
+
+  useEffect(() => {
+    if (!ghostTiles.length) return;
+    const timer = setTimeout(() => setGhostTiles([]), 250);
+    return () => clearTimeout(timer);
+  }, [ghostTiles]);
 
   return { newTileIds, ghostTiles };
 }
@@ -125,9 +124,10 @@ function DiscardPool({
   // Only move the pool, never the page or the player's rack. A rotation or
   // change in available action space can push the latest tile out of view.
   useLayoutEffect(() => {
-    const pane = pool.current?.parentElement;
+    const pane = pool.current?.closest<HTMLElement>('[data-discard-scroller]');
     const latest = pool.current?.querySelector('[data-latest]');
-    if (!pane || !latest || !pane.hasAttribute('data-discard-scroller')) return;
+    if (!pane || !latest) return;
+    const owner = latest.closest('[role="group"]')?.querySelector<HTMLElement>(`.${styles.owner}`);
     const reveal = () => {
       if (!pane.clientHeight) return;
       const bounds = pane.getBoundingClientRect();
@@ -137,7 +137,8 @@ function DiscardPool({
         pane.scrollTop += tile.bottom - bounds.bottom + inset;
       } else {
         // Leave room for the sticky owner line when scrolling back up.
-        const top = bounds.top + Math.min(22, bounds.height - tile.height - inset);
+        const clearance = owner && getComputedStyle(owner).position === 'sticky' ? owner.offsetHeight + inset : inset;
+        const top = bounds.top + Math.min(clearance, bounds.height - tile.height - inset);
         if (tile.top < top) pane.scrollTop -= top - tile.top;
       }
     };

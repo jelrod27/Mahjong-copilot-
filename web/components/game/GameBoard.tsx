@@ -23,7 +23,7 @@ import GlossaryTerm from './GlossaryTerm';
 import FaanMeter from './FaanMeter';
 import DiscardReadingPanel from './DiscardReadingPanel';
 import MobileCoachDrawer from './MobileCoachDrawer';
-import GameToast from './GameToast';
+import GameToast, { GameActionAnnouncement } from './GameToast';
 import TileFlightLayer from './TileFlightLayer';
 import { ArrowDownUp, Flower2 } from 'lucide-react';
 import { TutorAdvice } from '@/engine/types';
@@ -343,6 +343,7 @@ export default function GameBoard({
 
             {/* Center: phase pill + discard sea + tutor line */}
             <div className="game-table-center flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1 roomy:gap-2">
+              <GameActionAnnouncement message={toastNotification.message} eventId={toastNotification.id} />
               <MobileCoachDrawer
                 game={gameState}
                 humanPlayerId={humanPlayerId}

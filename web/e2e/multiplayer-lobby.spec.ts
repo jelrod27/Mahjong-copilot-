@@ -45,10 +45,15 @@ test('private invite, two humans and two NPCs, discard and restore a seat', asyn
     await page.getByRole('button', { name: /^Discard/ }).click();
     await expect(page.getByText('Choose a discard')).toHaveCount(0);
     await expect(counts.first()).toHaveText(/13.*tiles/);
-    await guest.setViewportSize({ width: 568, height: 320 });
+
     const latest = guest.getByRole('group', { name: 'Discard pool' }).locator('[data-latest] .mahjong-tile-face');
-    await expect(latest).toBeInViewport({ ratio: 1 });
-    await expect.poll(async () => (await latest.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(36);
+    for (const width of [568, 480]) {
+      await guest.setViewportSize({ width, height: 320 });
+      await expect(latest).toBeInViewport({ ratio: 1 });
+      await expect.poll(async () => (await latest.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(36);
+      await expect(guest.getByTestId('human-hand-tile').last()).toBeInViewport({ ratio: 1 });
+      for (const count of await counts.all()) await expect(count).toBeInViewport({ ratio: 1 });
+    }
     await page.reload();
     await expect(page.getByText('River (you)')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Favorite room' })).toHaveAttribute('aria-pressed', 'true');
@@ -69,7 +74,7 @@ test.describe('mobile table', () => {
     await expect(counts).toHaveCount(3);
     await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
     await tiles.last().tap();
-    for (const [width, height] of [[320, 568], [320, 420], [390, 844], [568, 320], [844, 390]]) {
+    for (const [width, height] of [[320, 568], [320, 420], [390, 844], [480, 320], [568, 320], [844, 390]]) {
       await page.setViewportSize({ width, height });
       for (const count of await counts.all()) {
         await expect(count).toBeInViewport({ ratio: 1 });

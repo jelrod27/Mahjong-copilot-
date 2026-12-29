@@ -137,6 +137,7 @@ test('the same coaching answer survives closing and reopening the drawer', async
   await page.goto('/play/game/practice');
   const tools = page.getByRole('button', { name: /Coach tools/ });
   await tools.tap();
+  await expect(page.getByRole('status').and(page.getByTestId('game-action-announcement'))).toHaveCount(1);
   await page.getByRole('button', { name: /Ask Uncle Gam why/ }).tap();
   const answer = page.getByText('Look for the matching tiles.');
   await expect(answer).toBeVisible();
@@ -194,17 +195,22 @@ test('a full discard pool keeps the latest face and all three hand counts readab
     playerNames: ['You', 'Yuki', 'Hana', 'Mei'], humanPlayerId: 'human-player',
   });
   // Resume a real late hand, with all four seats represented and a scrollable pool.
+  function advance(...args: Parameters<typeof applyAction>) {
+    const next = applyAction(...args);
+    if (!next) throw new Error(`Rejected ${args[2].type} for ${args[1]} after ${args[0].discardPile.length} discards`);
+    return next;
+  }
   let game = match.currentHand!;
   for (let i = 0; i < 48; i++) {
     const player = game.players[game.currentPlayerIndex];
-    game = applyAction(game, player.id, { type: 'DRAW' })!;
-    game = applyAction(game, player.id, { type: 'DISCARD', tile: game.lastDrawnTile! })!;
+    game = advance(game, player.id, { type: 'DRAW' });
+    game = advance(game, player.id, { type: 'DISCARD', tile: game.lastDrawnTile! });
     while (game.turnPhase === 'claim') {
       const responder = game.claimablePlayers.find(id => !game.passedPlayers.includes(id))!;
-      game = applyAction(game, responder, { type: 'PASS' })!;
+      game = advance(game, responder, { type: 'PASS' });
     }
   }
-  game = applyAction(game, match.humanPlayerId, { type: 'DRAW' })!;
+  game = advance(game, match.humanPlayerId, { type: 'DRAW' });
   const saved = { match: { ...match, currentHand: game }, game, version: SAVE_VERSION, savedAt: new Date().toISOString() };
   await page.addInitScript(save => localStorage.setItem('mahjong_match_in_progress', save), JSON.stringify(saved));
   await page.goto('/play/game');

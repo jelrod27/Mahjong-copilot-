@@ -1,7 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import musicEngine from '@/lib/musicEngine';
 import { store } from '@/store';
+import { rootReducer } from '@/store/reducers/rootReducer';
+import { SETTINGS_SET_MUSIC_ENABLED, SETTINGS_SET_MUSIC_VOLUME } from '@/store/actions/settingsActions';
 import { newRoom, updateRoom } from '@/online/room';
 import type { RoomView } from '@/online/protocol';
 import { calendarLink } from '@/components/community/CalendarInvite';
@@ -13,6 +17,10 @@ import { readRooms, rememberSeat, roomTicket } from '../roomStorage';
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@vercel/analytics', () => ({ track: vi.fn() }));
+
+vi.mock('@/lib/musicEngine', () => ({
+  default: { setEnabled: vi.fn(), setVolume: vi.fn(), play: vi.fn(), stop: vi.fn(), resume: vi.fn() },
+}));
 
 const code = 'ABC12345';
 const fetchMock = vi.fn();
@@ -89,6 +97,7 @@ it('joins an invitation with a viewer-specific seat, and hides host privileges',
   expect(fetchMock).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText('Nickname'), { target: { value: 'Zoe' } });
   fireEvent.click(screen.getByText('Join room'));
+  expect(musicEngine.resume).toHaveBeenCalled();
   expect(await screen.findByText('Zoe (you)')).toBeVisible();
   expect(screen.queryByText(/Deal now/)).toBeNull();
   expect(screen.getByText(/Waiting for Lee/)).toBeVisible();
@@ -120,6 +129,62 @@ it('restores a private seat, favorites the room and starts a hand using a revisi
     code, token: room.token, op: 'act', revision: started.revision,
     action: { type: 'DISCARD', tileId: tiles[0].dataset.flightTile },
   });
+});
+
+it('plays Parlour music for a guest only during their hand, without restarting on polls', async () => {
+  vi.useFakeTimers();
+  const { room, state, guest } = fixture();
+  updateRoom(state, { code, token: room.token, op: 'start', revision: room.revision }, 100);
+  const hand = updateRoom(state, { code, token: guest.token, op: 'poll' }, 200);
+  let snapshot = guest;
+  fetchMock.mockImplementation(async () => Response.json(snapshot));
+  const page = render(<Provider store={store}><Room code={code} token={guest.token}
+    initialFavorite={false} onExpired={vi.fn()} /></Provider>);
+  const poll = () => act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  await poll();
+  fireEvent.pointerDown(window);
+  expect(musicEngine.resume).toHaveBeenCalled();
+  snapshot = { ...hand, game: null }; // Reserved seat, joining on the next deal.
+  await poll();
+  expect(musicEngine.play).not.toHaveBeenCalled();
+
+  snapshot = hand;
+  await poll();
+  expect(musicEngine.play).toHaveBeenCalledExactlyOnceWith('parlour');
+  vi.mocked(musicEngine.stop).mockClear();
+  await poll();
+  expect(musicEngine.play).toHaveBeenCalledTimes(1);
+  expect(musicEngine.stop).not.toHaveBeenCalled();
+
+  snapshot = { ...hand, phase: 'finished' };
+  await poll();
+  expect(musicEngine.stop).toHaveBeenCalledTimes(1);
+  snapshot = { ...hand, handNumber: 2 };
+  await poll();
+  expect(musicEngine.play).toHaveBeenCalledTimes(2);
+  page.unmount();
+  expect(musicEngine.stop).toHaveBeenCalledTimes(2);
+});
+
+it('honours the local music switch and volume when restoring a host seat', async () => {
+  const { room, state } = fixture();
+  const hand = updateRoom(state, { code, token: room.token, op: 'start', revision: room.revision }, 100);
+  fetchMock.mockImplementation(async () => Response.json(hand));
+  const local = configureStore({ reducer: rootReducer });
+  local.dispatch({ type: SETTINGS_SET_MUSIC_ENABLED, payload: false });
+  local.dispatch({ type: SETTINGS_SET_MUSIC_VOLUME, payload: 35 });
+  render(<Provider store={local}><Room code={code} token={room.token}
+    initialFavorite={false} onExpired={vi.fn()} /></Provider>);
+  await screen.findByText('Choose a discard');
+  expect(musicEngine.setEnabled).toHaveBeenCalledWith(false);
+  expect(musicEngine.play).not.toHaveBeenCalled();
+
+  act(() => { local.dispatch({ type: SETTINGS_SET_MUSIC_ENABLED, payload: true }); });
+  expect(musicEngine.play).toHaveBeenCalledExactlyOnceWith('parlour');
+  expect(musicEngine.setVolume).toHaveBeenLastCalledWith(0.35);
+  act(() => { local.dispatch({ type: SETTINGS_SET_MUSIC_VOLUME, payload: 50 }); });
+  expect(musicEngine.setVolume).toHaveBeenLastCalledWith(0.5);
+  expect(musicEngine.play).toHaveBeenCalledTimes(1);
 });
 
 it('forgets an expired seat and offers a fresh join', async () => {

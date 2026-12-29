@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
+import StoreProvider from '@/store/provider';
 import Home from '../(main)/page';
 import Play from '../play/page';
 import Lobby, { metadata as lobbyMetadata } from '../multiplayer/lobby/page';
@@ -31,7 +32,8 @@ it('explains the solo minimum and special hands before play', () => {
 });
 
 it.each([{}, { mode: 'casual' }])('offers an indexable public lobby with a single canonical in mode %o', async params => {
-  const doc = initialHtml(await Lobby({ searchParams: Promise.resolve(params) }));
+  const lobby = await Lobby({ searchParams: Promise.resolve(params) });
+  const doc = initialHtml(<StoreProvider>{lobby}</StoreProvider>);
   expect(lobbyMetadata.robots).toBeUndefined();
   expect(lobbyMetadata.alternates?.canonical).toBe('/multiplayer/lobby');
   expect(doc.body.textContent).toMatch(/Hong Kong Mahjong/i);

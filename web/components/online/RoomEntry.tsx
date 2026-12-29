@@ -8,6 +8,8 @@ import { track } from '@vercel/analytics';
 import { ArrowRight, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useBrowserValue } from '@/hooks/useBrowserValue';
+import musicEngine from '@/lib/musicEngine';
+import { useAppSelector } from '@/store/hooks';
 import { readRooms, rememberSeat, roomTicket } from './roomStorage';
 import { RoomError, requestRoom } from './requestRoom';
 
@@ -17,6 +19,7 @@ const Room = dynamic(() => import('./Room'), {
 
 export default function RoomEntry({ code, casual = false }: { code?: string; casual?: boolean }) {
   const router = useRouter();
+  const musicEnabled = useAppSelector(s => s.settings.musicEnabled);
   const active = useRef(false);
   useEffect(() => {
     active.current = true;
@@ -57,6 +60,9 @@ export default function RoomEntry({ code, casual = false }: { code?: string; cas
   async function enter(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    // Joining may be the last gesture before another player or the timer deals.
+    musicEngine.setEnabled(musicEnabled);
+    musicEngine.resume();
     setBusy(true);
     setError('');
     try {

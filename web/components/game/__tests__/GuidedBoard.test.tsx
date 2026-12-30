@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Provider } from 'react-redux';
+import { store } from '@/store';
 import { initializeMatch } from '@/engine/matchManager';
 import { saveGame } from '@/lib/matchStorage';
 import GuidedBoard from '../GuidedBoard';
@@ -28,7 +30,7 @@ it('deals untimed practice, offers one hint and allows a manual discard without 
   saveGame(saved, saved.currentHand);
   const original = localStorage.getItem('mahjong_match_in_progress');
 
-  render(<Practice />);
+  render(<Provider store={store}><Practice /></Provider>);
   act(() => { vi.advanceTimersByTime(350); });
   const tiles = screen.getAllByTestId('human-hand-tile');
   expect(tiles).toHaveLength(14);
@@ -48,7 +50,7 @@ it('deals untimed practice, offers one hint and allows a manual discard without 
 });
 
 it('accepts an immediate tile selection and discard after the automatic draw', () => {
-  render(<Practice />);
+  render(<Provider store={store}><Practice /></Provider>);
   act(() => { vi.advanceTimersByTime(300); });
   const tiles = screen.getAllByTestId('human-hand-tile');
   expect(tiles).toHaveLength(14);

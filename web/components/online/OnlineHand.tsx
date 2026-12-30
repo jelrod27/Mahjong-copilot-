@@ -1,10 +1,11 @@
 'use client';
 
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Flower2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ConcealedCount from '@/components/game/ConcealedCount';
 import DiscardPool from '@/components/game/DiscardPool';
+import MusicControls from '@/components/game/MusicControls';
 import PlayerHand from '@/components/game/PlayerHand';
 import { TileDisplayProvider } from '@/components/game/TileDisplayContext';
 import { TilePaletteProvider } from '@/components/game/TilePaletteContext';
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export default function OnlineHand({ room, act, disabled }: Props) {
+  const header = useRef<HTMLElement>(null);
   const [pick, setPick] = useState<{ turn: number; id: string }>();
   const { game, viewer, seats, claims } = room;
   // The lobby's Deal button can be below the fold on a short phone.
@@ -51,14 +53,19 @@ export default function OnlineHand({ room, act, disabled }: Props) {
     <TilePaletteProvider>
       <TileDisplayProvider showNumerals>
         <section className="night-hand">
-          <header>
-            <h1 className="night-label">{room.cup ? 'Cup ' + (room.cup.completed + 1) + '/4' : 'Hand ' + room.handNumber} · {game.wall.length} in wall</h1>
+          <header ref={header}>
+            <h1 className="night-label">
+              {room.cup ? 'Cup ' + (room.cup.completed + 1) + '/4' : 'Hand ' + room.handNumber}
+              <span className="max-[365px]:hidden"> · </span>
+              <span className="whitespace-nowrap max-[365px]:block">Wall {game.wall.length}</span>
+            </h1>
             <span className="night-self">
               <b>{player.name} (you)</b>
               <span title={player.flowers.map(t => t.nameEnglish).join(', ')}>
                 {player.seatWind} · {player.hand.length} {player.hand.length === 1 ? 'tile' : 'tiles'} · {player.flowers.length} bonus
               </span>
             </span>
+            <MusicControls header={header} />
           </header>
           <div className="night-opponents">
             {game.players.map((p, i) => i !== viewer && (

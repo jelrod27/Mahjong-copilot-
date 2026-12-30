@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Lightbulb, LogOut, Volume2, VolumeX } from 'lucide-react';
 import { WindTile } from '@/models/Tile';
@@ -8,6 +8,7 @@ import { TurnPhase } from '@/models/GameState';
 import soundManager from '@/lib/soundManager';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setShowTutor } from '@/store/actions/settingsActions';
+import MusicControls from './MusicControls';
 import GlossaryTerm from './GlossaryTerm';
 
 export interface PracticeControls {
@@ -81,6 +82,7 @@ export default function GameHUD({
   matchMode,
   practice,
 }: GameHUDProps) {
+  const header = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const [soundOn, setSoundOn] = useState(soundManager.isEnabled());
   const tutorSetting = useAppSelector((s) => s.settings.showTutor);
@@ -118,8 +120,8 @@ export default function GameHUD({
   };
 
   return (
-    <div className="flex w-full items-center justify-between gap-2 font-sans text-xs">
-      <div className="flex min-w-0 items-center gap-1 roomy:gap-2">
+    <div ref={header} className="flex w-full items-center justify-between gap-2 font-sans text-xs">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-1 roomy:gap-x-2">
         <span data-testid="round-progress-badge" className="shrink-0 rounded-md border border-highlight/30 bg-highlight/10 px-1.5 py-0.5 font-display text-[10px] font-semibold tracking-wide text-highlight">
           {WIND_CHARS[prevailingWind]}
           {totalRounds != null && (
@@ -153,6 +155,7 @@ export default function GameHUD({
         >
           <Lightbulb className="size-3.5" strokeWidth={2} aria-hidden />
         </IconToggle>
+        {!practice && <MusicControls header={header} />}
         <button
           type="button"
           onClick={toggleSound}

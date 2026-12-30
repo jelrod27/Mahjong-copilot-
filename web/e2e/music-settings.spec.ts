@@ -18,3 +18,70 @@ test('reloading Settings with music muted restores the controls without a hydrat
   await expect(volume).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test.describe('music at the table', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, reducedMotion: 'reduce' });
+
+  test('raising the slider on a muted guided hand restores music, even from zero', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('music_enabled', 'false'));
+    await page.goto('/play/game?table=guided');
+    const trigger = page.getByRole('button', { name: 'Music controls, muted' });
+    await trigger.tap();
+    const volume = page.getByRole('slider', { name: 'Music volume' });
+    await expect(volume).toHaveValue('0');
+    await volume.tap();
+    await expect(volume).toHaveValue('50');
+    await expect(page.getByRole('button', { name: 'Mute music' })).toBeVisible();
+    await volume.press('Home');
+    await page.getByRole('button', { name: 'Unmute music' }).tap();
+    await expect(volume).toHaveValue('70');
+    await page.getByTestId('human-hand-tile').nth(3).getByRole('button').tap();
+    await expect(volume).toBeHidden();
+  });
+
+  for (const mode of ['solo', 'multiplayer']) {
+    test(`${mode} keeps the selected tile while changing music on a phone`, async ({ page }) => {
+      if (mode === 'solo') {
+        await page.goto('/play/game?difficulty=easy');
+        // The development-only prototype switcher sits on top of the HUD.
+        await page.addStyleTag({ content: '.proto-switcher{display:none!important}' });
+      } else {
+        await page.goto('/multiplayer/lobby');
+        await page.getByLabel('Nickname').fill('River');
+        await page.getByRole('button', { name: 'Create private room' }).tap();
+        await page.getByRole('button', { name: /Deal now/ }).tap();
+      }
+      const trigger = page.getByRole('button', { name: /Music controls/ });
+      await expect(trigger).toBeInViewport({ ratio: 1 });
+      const tile = page.getByTestId('human-hand-tile').nth(3).getByRole('button');
+      await tile.tap();
+      const url = page.url();
+      await trigger.tap();
+      const volume = page.getByRole('slider', { name: 'Music volume' });
+      await expect(volume).toBeInViewport({ ratio: 1 });
+      await volume.tap();
+      await expect(volume).toHaveValue('50');
+      await page.getByRole('button', { name: 'Mute music' }).tap();
+      await page.getByRole('button', { name: 'Close music controls' }).tap();
+      await expect(trigger).toHaveAccessibleName(/muted/);
+      await page.setViewportSize({ width: 568, height: 320 });
+      await trigger.tap();
+      await expect(volume).toBeInViewport({ ratio: 1 });
+      const bar = page.getByRole('dialog', { name: 'Music controls' });
+      const firstCount = page.getByTestId('opponent-tile-count').filter({ visible: true }).first();
+      const { x, width } = (await bar.boundingBox())!;
+      expect(x + width).toBeLessThanOrEqual((await firstCount.boundingBox())!.x);
+      await page.getByRole('button', { name: 'Unmute music' }).tap();
+      await expect(volume).toHaveValue('50');
+      await volume.press('ArrowRight');
+      await expect(volume).toHaveValue('55');
+      await volume.press('Escape');
+      await expect(trigger).toBeFocused();
+      await expect(tile).toHaveAccessibleName(/selected/);
+      await expect(page).toHaveURL(url);
+      await page.goto('/settings');
+      await expect(page.getByRole('checkbox', { name: 'Parlour music' })).toBeChecked();
+      await expect(page.getByRole('slider', { name: /Music volume/ })).toHaveValue('55');
+    });
+  }
+});

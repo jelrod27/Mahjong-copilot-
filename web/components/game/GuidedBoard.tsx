@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { NPCS } from '@/content/npcs';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
@@ -12,6 +12,7 @@ import ActionBar from './ActionBar';
 import ConcealedCount from './ConcealedCount';
 import DiscardPool from './DiscardPool';
 import ExposedMelds from './ExposedMelds';
+import MusicControls from './MusicControls';
 import PlayerHand from './PlayerHand';
 import RetroTile from './RetroTile';
 import styles from './GuidedBoard.module.css';
@@ -36,6 +37,7 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
   controller: GameController;
   onDiscard: () => boolean;
 }) {
+  const header = useRef<HTMLElement>(null);
   const [showHint, setShowHint] = useState(false);
   const [you, ...rivals] = game.players;
   const actor = game.players[game.currentPlayerIndex];
@@ -51,9 +53,10 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
 
   return (
     <div className={styles.paper} data-testid="game-board-root">
-      <header className="flex items-center justify-between gap-2 border-b px-4 py-3 text-sm font-semibold sm:px-8">
-        <Link href="/play" className="py-2">← Play menu</Link>
-        <span>Guided hand · Untimed</span>
+      <header ref={header} className="flex items-center justify-between gap-2 border-b px-4 py-3 text-sm font-semibold sm:px-8">
+        <Link href="/play" className="shrink-0 py-2">← Play menu</Link>
+        <span className="text-center text-balance">Guided hand · Untimed</span>
+        <MusicControls header={header} />
       </header>
       <div className={`${styles.table} mx-auto w-full max-w-5xl space-y-4 px-3 py-4 text-center roomy:space-y-6 roomy:py-10`}>
         <div className="grid grid-cols-3 gap-1 text-xs font-medium sm:text-sm">

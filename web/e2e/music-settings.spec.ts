@@ -1,4 +1,26 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function startTable(page: Page, mode: 'solo' | 'multiplayer', { replaceSoloSave = false } = {}) {
+  if (mode === 'solo') {
+    if (replaceSoloSave) {
+      // A direct game URL would resume the previous match.
+      await page.goto('/play');
+      await expect(page.getByRole('button', { name: 'Resume saved game' })).toBeVisible();
+      await page.getByRole('button', { name: 'Start game', exact: true }).tap();
+      await page.getByRole('button', { name: 'Replace saved match' }).tap();
+      await page.waitForURL('**/play/game?*');
+    } else {
+      await page.goto('/play/game?difficulty=easy');
+    }
+    // The development-only prototype switcher sits on top of the HUD.
+    await page.addStyleTag({ content: '.proto-switcher{display:none!important}' });
+  } else {
+    await page.goto('/multiplayer/lobby');
+    await page.getByLabel('Nickname').fill('River');
+    await page.getByRole('button', { name: 'Create private room' }).tap();
+    await page.getByRole('button', { name: /Deal now/ }).tap();
+  }
+}
 
 test('reloading Settings with music muted restores the controls without a hydration error', async ({ page }) => {
   const errors: string[] = [];
@@ -39,18 +61,36 @@ test.describe('music at the table', () => {
     await expect(volume).toBeHidden();
   });
 
-  for (const mode of ['solo', 'multiplayer']) {
+  for (const mode of ['solo', 'multiplayer'] as const) {
+    test(`${mode} remembers mute and volume after closing the other game mode`, async ({ page, context }) => {
+      await startTable(page, mode === 'solo' ? 'multiplayer' : 'solo');
+      await page.getByRole('button', { name: 'Music controls' }).tap();
+      const volume = page.getByRole('slider', { name: 'Music volume' });
+      await volume.tap();
+      await expect(volume).toHaveValue('50');
+      await page.getByRole('button', { name: 'Mute music' }).tap();
+      await page.close();
+
+      // A new tab keeps the browser's saved preferences but drops all in-memory game state.
+      const reopened = await context.newPage();
+      await startTable(reopened, mode);
+      await reopened.getByRole('button', { name: 'Music controls, muted' }).tap();
+      const restored = reopened.getByRole('slider', { name: 'Music volume' });
+      await expect(restored).toHaveValue('0');
+      await reopened.getByRole('button', { name: 'Unmute music' }).tap();
+      await expect(restored).toHaveValue('50');
+      await restored.press('ArrowLeft');
+      await expect(restored).toHaveValue('45');
+      await reopened.close();
+
+      const next = await context.newPage();
+      await startTable(next, mode, { replaceSoloSave: true });
+      await next.getByRole('button', { name: 'Music controls', exact: true }).tap();
+      await expect(next.getByRole('slider', { name: 'Music volume' })).toHaveValue('45');
+    });
+
     test(`${mode} keeps the selected tile while changing music on a phone`, async ({ page }) => {
-      if (mode === 'solo') {
-        await page.goto('/play/game?difficulty=easy');
-        // The development-only prototype switcher sits on top of the HUD.
-        await page.addStyleTag({ content: '.proto-switcher{display:none!important}' });
-      } else {
-        await page.goto('/multiplayer/lobby');
-        await page.getByLabel('Nickname').fill('River');
-        await page.getByRole('button', { name: 'Create private room' }).tap();
-        await page.getByRole('button', { name: /Deal now/ }).tap();
-      }
+      await startTable(page, mode);
       const trigger = page.getByRole('button', { name: /Music controls/ });
       await expect(trigger).toBeInViewport({ ratio: 1 });
       const tile = page.getByTestId('human-hand-tile').nth(3).getByRole('button');

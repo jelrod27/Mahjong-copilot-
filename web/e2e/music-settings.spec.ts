@@ -1,8 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 
-async function startTable(page: Page, mode: 'solo' | 'multiplayer') {
+async function startTable(page: Page, mode: 'solo' | 'multiplayer', { replaceSoloSave = false } = {}) {
   if (mode === 'solo') {
-    await page.goto('/play/game?difficulty=easy');
+    if (replaceSoloSave) {
+      // A direct game URL would resume the previous match.
+      await page.goto('/play');
+      await expect(page.getByRole('button', { name: 'Resume saved game' })).toBeVisible();
+      await page.getByRole('button', { name: 'Start game', exact: true }).tap();
+      await page.getByRole('button', { name: 'Replace saved match' }).tap();
+      await page.waitForURL('**/play/game?*');
+    } else {
+      await page.goto('/play/game?difficulty=easy');
+    }
     // The development-only prototype switcher sits on top of the HUD.
     await page.addStyleTag({ content: '.proto-switcher{display:none!important}' });
   } else {
@@ -75,7 +84,7 @@ test.describe('music at the table', () => {
       await reopened.close();
 
       const next = await context.newPage();
-      await startTable(next, mode);
+      await startTable(next, mode, { replaceSoloSave: true });
       await next.getByRole('button', { name: 'Music controls', exact: true }).tap();
       await expect(next.getByRole('slider', { name: 'Music volume' })).toHaveValue('45');
     });

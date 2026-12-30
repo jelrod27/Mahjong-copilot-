@@ -322,8 +322,16 @@ test.describe('Daily Hand — focus behaviour', () => {
 });
 
 test.describe('Daily Hand — tab order baseline', () => {
-  test('the board offers its measured number of tab stops, in a stable order', async ({ page }) => {
+  async function openBoardForTabOrder(page: Page) {
     await openDailyHand(page);
+    // Tutor advice mounts after the discard button. Wait for both coach stops
+    // before walking the desktop board so Tab cannot pass their insertion point.
+    const tip = page.getByRole('group', { name: 'Discard tip' });
+    await expect(tip.getByRole('button', { name: 'Ask Uncle Gam why' })).toBeVisible();
+  }
+
+  test('the board offers its measured number of tab stops, in a stable order', async ({ page }) => {
+    await openBoardForTabOrder(page);
 
     // Must be the first thing to move focus: Chromium resumes sequential
     // navigation from the last focused element.
@@ -370,7 +378,7 @@ test.describe('Daily Hand — tab order baseline', () => {
   });
 
   test('every board tab stop paints a visible focus indicator', async ({ page }) => {
-    await openDailyHand(page);
+    await openBoardForTabOrder(page);
 
     for (let i = 0; i < BOARD_TAB_STOPS; i++) {
       await page.keyboard.press('Tab');

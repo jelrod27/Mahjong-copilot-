@@ -1,4 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium, expect, test, type Page } from '@playwright/test';
 
 async function startTable(page: Page, mode: 'solo' | 'multiplayer', { replaceSoloSave = false } = {}) {
   if (mode === 'solo') {
@@ -62,6 +65,63 @@ test.describe('music at the table', () => {
   });
 
   for (const mode of ['solo', 'multiplayer'] as const) {
+    test(`${mode} remembers sound effects mute and volume across browser restarts`, async ({
+      baseURL, viewport, storageState,
+    }) => {
+      const profile = await mkdtemp(join(tmpdir(), 'mahjong-effects-'));
+      let initialState = storageState;
+      let roomUrl: string | undefined;
+
+      // Closing a persistent context quits Chromium. Only the profile survives.
+      async function visit(check: (page: Page) => Promise<void>) {
+        const context = await chromium.launchPersistentContext(profile, {
+          baseURL, viewport, hasTouch: true, reducedMotion: 'reduce',
+        });
+        try {
+          if (initialState) {
+            await context.setStorageState(initialState);
+            initialState = undefined;
+          }
+          const page = context.pages()[0];
+          if (roomUrl) {
+            await page.goto(roomUrl);
+          } else {
+            await startTable(page, mode);
+            if (mode === 'multiplayer') roomUrl = page.url();
+          }
+          await check(page);
+        } finally {
+          await context.close();
+        }
+      }
+
+      try {
+        await visit(async page => {
+          await page.getByRole('button', { name: 'Sound effects controls', exact: true }).tap();
+          const level = page.getByRole('slider', { name: 'Sound effects volume' });
+          await level.tap();
+          await expect(level).toHaveValue('50');
+          await page.getByRole('button', { name: 'Mute sound effects' }).tap();
+          await expect(level).toHaveValue('0');
+        });
+        await visit(async page => {
+          await page.getByRole('button', { name: 'Sound effects controls, muted' }).tap();
+          const level = page.getByRole('slider', { name: 'Sound effects volume' });
+          await expect(level).toHaveValue('0');
+          await page.getByRole('button', { name: 'Unmute sound effects' }).tap();
+          await expect(level).toHaveValue('50');
+          await level.press('ArrowLeft');
+          await expect(level).toHaveValue('45');
+        });
+        await visit(async page => {
+          await page.getByRole('button', { name: 'Sound effects controls', exact: true }).tap();
+          await expect(page.getByRole('slider', { name: 'Sound effects volume' })).toHaveValue('45');
+        });
+      } finally {
+        await rm(profile, { recursive: true, force: true });
+      }
+    });
+
     test(`${mode} keeps effects and music independent across games on a phone`, async ({ page, context }) => {
       await startTable(page, mode);
       const tile = page.getByTestId('human-hand-tile').nth(3).getByRole('button');

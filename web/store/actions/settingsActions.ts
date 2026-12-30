@@ -1,3 +1,4 @@
+import type { PayloadAction } from '@reduxjs/toolkit';
 import StorageService from '@/lib/storageService';
 import { AppConstants } from '@/constants/appConstants';
 import {
@@ -82,7 +83,7 @@ export type SettingsAction =
   | { type: typeof SETTINGS_SET_LOCALE; payload: string }
   | { type: typeof SETTINGS_SET_THEME_MODE; payload: SettingsState['themeMode'] }
   | { type: typeof SETTINGS_SET_SOUND_ENABLED; payload: boolean }
-  | { type: typeof SETTINGS_SET_SOUND_VOLUME; payload: number }
+  | PayloadAction<number, typeof SETTINGS_SET_SOUND_VOLUME>
   | { type: typeof SETTINGS_SET_NOTIFICATIONS_ENABLED; payload: boolean }
   | { type: typeof SETTINGS_SET_LARGER_UI_TEXT; payload: boolean }
   | { type: typeof SETTINGS_SET_SHOW_TUTOR; payload: boolean }

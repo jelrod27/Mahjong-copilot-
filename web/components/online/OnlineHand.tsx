@@ -5,7 +5,7 @@ import { Flower2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ConcealedCount from '@/components/game/ConcealedCount';
 import DiscardPool from '@/components/game/DiscardPool';
-import MusicControls from '@/components/game/MusicControls';
+import TableAudioControls from '@/components/game/TableAudioControls';
 import PlayerHand from '@/components/game/PlayerHand';
 import { TileDisplayProvider } from '@/components/game/TileDisplayContext';
 import { TilePaletteProvider } from '@/components/game/TilePaletteContext';
@@ -56,8 +56,8 @@ export default function OnlineHand({ room, act, disabled }: Props) {
           <header ref={header}>
             <h1 className="night-label">
               {room.cup ? 'Cup ' + (room.cup.completed + 1) + '/4' : 'Hand ' + room.handNumber}
-              <span className="max-[365px]:hidden"> · </span>
-              <span className="whitespace-nowrap max-[365px]:block">Wall {game.wall.length}</span>
+              <span className="max-[390px]:hidden"> · </span>
+              <span className="whitespace-nowrap max-[390px]:block">Wall {game.wall.length}</span>
             </h1>
             <span className="night-self">
               <b>{player.name} (you)</b>
@@ -65,7 +65,7 @@ export default function OnlineHand({ room, act, disabled }: Props) {
                 {player.seatWind} · {player.hand.length} {player.hand.length === 1 ? 'tile' : 'tiles'} · {player.flowers.length} bonus
               </span>
             </span>
-            <MusicControls header={header} />
+            <TableAudioControls header={header} />
           </header>
           <div className="night-opponents">
             {game.players.map((p, i) => i !== viewer && (

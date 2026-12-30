@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import soundManager from '@/lib/soundManager';
 import musicEngine from '@/lib/musicEngine';
 import { store } from '@/store';
 import { rootReducer } from '@/store/reducers/rootReducer';
@@ -17,6 +18,10 @@ import { readRooms, rememberSeat, roomTicket } from '../roomStorage';
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@vercel/analytics', () => ({ track: vi.fn() }));
+
+vi.mock('@/lib/soundManager', () => ({
+  default: { play: vi.fn(), resume: vi.fn() },
+}));
 
 vi.mock('@/lib/musicEngine', () => ({
   default: { setEnabled: vi.fn(), setVolume: vi.fn(), play: vi.fn(), stop: vi.fn(), resume: vi.fn() },
@@ -125,10 +130,31 @@ it('restores a private seat, favorites the room and starts a hand using a revisi
   fetchMock.mockResolvedValueOnce(Response.json({ error: 'Turn ended' }, { status: 409 }));
   fireEvent.click(discard);
   expect(await screen.findByRole('alert')).toHaveTextContent('Turn ended');
+  expect(soundManager.play).not.toHaveBeenCalled();
   expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
     code, token: room.token, op: 'act', revision: started.revision,
     action: { type: 'DISCARD', tileId: tiles[0].dataset.flightTile },
   });
+});
+
+it('plays a confirmed discard once for a guest and stays quiet on repeated polls', async () => {
+  vi.useFakeTimers();
+  const { room, state, guest } = fixture();
+  const hand = updateRoom(state, { code, token: room.token, op: 'start', revision: room.revision }, 100);
+  let snapshot = updateRoom(state, { code, token: guest.token, op: 'poll' }, 200);
+  fetchMock.mockImplementation(async () => Response.json(snapshot));
+  render(<Provider store={store}><Room code={code} token={guest.token}
+    initialFavorite={false} onExpired={vi.fn()} /></Provider>);
+  const poll = () => act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  await poll();
+  expect(soundManager.play).not.toHaveBeenCalled();
+
+  updateRoom(state, { code, token: room.token, op: 'act', revision: hand.revision,
+    action: { type: 'DISCARD', tileId: hand.game!.players[hand.viewer].hand[0].id } }, 300);
+  snapshot = updateRoom(state, { code, token: guest.token, op: 'poll' }, 400);
+  await poll();
+  await poll();
+  expect(soundManager.play).toHaveBeenCalledExactlyOnceWith('tilePlace');
 });
 
 it('plays Parlour music for a guest only during their hand, without restarting on polls', async () => {

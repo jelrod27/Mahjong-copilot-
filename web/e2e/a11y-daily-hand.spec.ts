@@ -366,7 +366,7 @@ test.describe('Daily Hand — tab order baseline', () => {
       'What does Wall mean?',
       'Hide Beginner Assist hints',
       'Music controls',
-      'Mute game sounds',
+      'Sound effects controls',
       'Leave game and return to play menu',
       'Discard pool',
       'Discard tip',

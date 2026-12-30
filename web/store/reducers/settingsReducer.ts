@@ -5,6 +5,7 @@ import {
   SETTINGS_SET_LOCALE,
   SETTINGS_SET_THEME_MODE,
   SETTINGS_SET_SOUND_ENABLED,
+  SETTINGS_SET_SOUND_VOLUME,
   SETTINGS_SET_NOTIFICATIONS_ENABLED,
   SETTINGS_SET_LARGER_UI_TEXT,
   SETTINGS_SET_SHOW_TUTOR,
@@ -29,6 +30,7 @@ const initialState: SettingsState = {
   locale: 'en',
   themeMode: 'retro',
   soundEnabled: true,
+  soundVolume: AppConstants.DEFAULT_SOUND_VOLUME,
   notificationsEnabled: true,
   largerUiText: false,
   showTutor: true,
@@ -61,6 +63,8 @@ export const settingsReducer = (
       return { ...state, themeMode: action.payload };
     case SETTINGS_SET_SOUND_ENABLED:
       return { ...state, soundEnabled: action.payload };
+    case SETTINGS_SET_SOUND_VOLUME:
+      return { ...state, soundVolume: action.payload };
     case SETTINGS_SET_NOTIFICATIONS_ENABLED:
       return { ...state, notificationsEnabled: action.payload };
     case SETTINGS_SET_LARGER_UI_TEXT:

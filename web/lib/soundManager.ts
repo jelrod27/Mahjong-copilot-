@@ -3,6 +3,8 @@
  * No external sound files needed — generates 8-bit style sounds programmatically.
  */
 
+import { AppConstants } from '@/constants/appConstants';
+
 type SoundName =
   | 'tilePlace'
   | 'tileDraw'
@@ -17,10 +19,13 @@ type SoundName =
    *  like any affirmative cue — a false-success chime is worse than silence. */
   | 'invalid';
 
+// The tile clack mixes a square wave with a click. Leave headroom when
+// those voices overlap, even at the top of the slider.
+const MAX_EFFECTS_GAIN = 0.5;
+
 class SoundManager {
   private ctx: AudioContext | null = null;
-  private enabled = true;
-  private volume = 0.3;
+  private volume = AppConstants.DEFAULT_SOUND_VOLUME / 100;
   private masterGain: GainNode | null = null;
 
   /** Track scheduled voices with their temporal windows for overlap-aware capping. */
@@ -36,7 +41,7 @@ class SoundManager {
       try {
         this.ctx = new AudioContext();
         this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = this.volume;
+        this.masterGain.gain.value = this.volume * MAX_EFFECTS_GAIN;
         this.masterGain.connect(this.ctx.destination);
       } catch {
         return null;
@@ -45,33 +50,37 @@ class SoundManager {
     return this.ctx;
   }
 
-  setEnabled(enabled: boolean) {
-    this.enabled = enabled;
+  setVolume(level: number) {
+    this.volume = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 0;
+    if (this.masterGain) this.masterGain.gain.value = this.volume * MAX_EFFECTS_GAIN;
+    if (!this.volume) {
+      // A quick unmute must not bring back a queued win or claim sound.
+      for (const { osc } of this.activeVoices) osc.stop();
+      this.activeVoices = [];
+    }
   }
 
-  isEnabled() {
-    return this.enabled;
+  /** Unlock during a gesture, before a room update arrives asynchronously. */
+  resume() {
+    if (!this.volume) return;
+    const ctx = this.getContext();
+    if (ctx?.state === 'suspended') void ctx.resume().catch(() => {});
   }
 
   private getMasterGain(): GainNode | null {
-    const ctx = this.getContext();
-    if (!ctx || !this.masterGain) return null;
-    if (ctx.state === 'suspended') {
-      ctx.resume();
-    }
+    if (!this.volume) return null;
+    this.resume();
     return this.masterGain;
   }
 
   play(sound: SoundName) {
-    if (!this.enabled) return;
     const now = performance.now();
     const last = this.lastPlayTime[sound] ?? 0;
     // Debounce: ignore identical sounds within 80ms (rapid-fire spam)
     if (now - last < 80) return;
-    this.lastPlayTime[sound] = now;
-
     const gain = this.getMasterGain();
     if (!gain) return;
+    this.lastPlayTime[sound] = now;
 
     // Physical-feeling sounds get per-play pitch variance so no two tile
     // clacks are ever identical — the audio equivalent of real tiles.
@@ -140,7 +149,6 @@ class SoundManager {
    * climbs a semitone-ish so a big hand audibly escalates as fans stack.
    */
   playFanTick(step: number) {
-    if (!this.enabled) return;
     const gain = this.getMasterGain();
     if (!gain) return;
     const freq = 660 * Math.pow(2, Math.min(step, 14) / 12);
@@ -149,7 +157,6 @@ class SoundManager {
 
   /** Jackpot cascade for limit-hand wins: a descending-then-ascending shower. */
   playJackpot() {
-    if (!this.enabled) return;
     const gain = this.getMasterGain();
     if (!gain) return;
     const notes = [1568, 1318, 1047, 784, 1047, 1318, 1568, 2093, 2637];

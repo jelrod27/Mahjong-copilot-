@@ -1,14 +1,13 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lightbulb, LogOut, Volume2, VolumeX } from 'lucide-react';
+import { Lightbulb, LogOut } from 'lucide-react';
 import { WindTile } from '@/models/Tile';
 import { TurnPhase } from '@/models/GameState';
-import soundManager from '@/lib/soundManager';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setShowTutor } from '@/store/actions/settingsActions';
-import MusicControls from './MusicControls';
+import TableAudioControls from './TableAudioControls';
 import GlossaryTerm from './GlossaryTerm';
 
 export interface PracticeControls {
@@ -84,7 +83,6 @@ export default function GameHUD({
 }: GameHUDProps) {
   const header = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  const [soundOn, setSoundOn] = useState(soundManager.isEnabled());
   const tutorSetting = useAppSelector((s) => s.settings.showTutor);
   const showTutor = practice?.showHints ?? tutorSetting;
   const dispatch = useAppDispatch();
@@ -106,13 +104,6 @@ export default function GameHUD({
     ) {
       router.push('/play');
     }
-  };
-
-  const toggleSound = () => {
-    const next = !soundOn;
-    setSoundOn(next);
-    soundManager.setEnabled(next);
-    if (next) soundManager.play('tilePlace');
   };
 
   const toggleAssist = () => {
@@ -155,23 +146,7 @@ export default function GameHUD({
         >
           <Lightbulb className="size-3.5" strokeWidth={2} aria-hidden />
         </IconToggle>
-        {!practice && <MusicControls header={header} />}
-        <button
-          type="button"
-          onClick={toggleSound}
-          aria-label={soundOn ? 'Mute game sounds' : 'Unmute game sounds'}
-          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-info/50 ${
-            soundOn
-              ? 'border-border/40 bg-background/30 text-muted-foreground hover:border-info/35 hover:text-info'
-              : 'border-info/40 bg-info/10 text-info'
-          }`}
-        >
-          {soundOn ? (
-            <Volume2 className="size-3.5" strokeWidth={2} aria-hidden />
-          ) : (
-            <VolumeX className="size-3.5" strokeWidth={2} aria-hidden />
-          )}
-        </button>
+        <TableAudioControls header={header} effectsOnly={!!practice} />
         <button
           type="button"
           onClick={leaveToMenu}

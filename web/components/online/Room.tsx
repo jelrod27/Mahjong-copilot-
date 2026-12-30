@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { track } from '@vercel/analytics';
 import { Copy, Star } from 'lucide-react';
 import RoomClub from '@/components/community/RoomClub';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
 import { Button } from '@/components/ui/button';
+import soundManager from '@/lib/soundManager';
 import { useParlourMusic } from '@/hooks/useParlourMusic';
 import { REACTIONS, type RoomView } from '@/online/protocol';
 import OnlineHand from './OnlineHand';
@@ -113,6 +114,34 @@ function SocialControls({ room, send, busy }: {
   );
 }
 
+// Use the visible result of a move. A submitted claim can still lose priority,
+// and several polls may describe the same discard.
+function useRoomSounds(room: RoomView | null) {
+  const previous = useRef<RoomView | null>(null);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = room;
+    if (document.hidden || !before?.game || before.phase !== 'playing' || !room?.game ||
+        room.code !== before.code || room.handNumber !== before.handNumber || room.revision === before.revision) return;
+
+    const prior = before.game;
+    const game = room.game;
+    if (room.phase === 'finished') {
+      if (game.winnerId) soundManager.play('win');
+    } else if (game.turnHistory.length > prior.turnHistory.length) {
+      soundManager.play('tilePlace');
+    } else if (game.players.some((player, i) =>
+      player.melds.some((meld, j) => meld.type === 'kong' && prior.players[i].melds[j]?.type !== 'kong')
+    )) {
+      soundManager.play('kong');
+    } else if (game.players.some((player, i) => player.melds.length > prior.players[i].melds.length)) {
+      soundManager.play('claim');
+    } else if (game.lastDrawnTile && game.lastDrawnTile.id !== prior.lastDrawnTile?.id) {
+      soundManager.play('tileDraw');
+    }
+  }, [room]);
+}
+
 export default function Room({ code, token, initialFavorite, onExpired }: {
   code: string; token: string; initialFavorite: boolean; onExpired: () => void;
 }) {
@@ -124,6 +153,7 @@ export default function Room({ code, token, initialFavorite, onExpired }: {
   const disabled = busy || !!offline;
 
   useParlourMusic(playing ? room.game?.phase : undefined);
+  useRoomSounds(room);
 
   async function copyInvite() {
     const url = window.location.origin + '/multiplayer/game/' + code;

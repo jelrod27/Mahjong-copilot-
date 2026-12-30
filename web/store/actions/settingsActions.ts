@@ -1,3 +1,4 @@
+import type { PayloadAction } from '@reduxjs/toolkit';
 import StorageService from '@/lib/storageService';
 import { AppConstants } from '@/constants/appConstants';
 import {
@@ -22,6 +23,7 @@ export interface SettingsState {
   locale: string;
   themeMode: 'retro' | 'light' | 'dark';
   soundEnabled: boolean;
+  soundVolume: number;
   notificationsEnabled: boolean;
   /** Larger UI text for readability (bottom nav labels, micro copy). */
   largerUiText: boolean;
@@ -58,6 +60,7 @@ export const SETTINGS_SET_VARIANT = 'SETTINGS_SET_VARIANT' as const;
 export const SETTINGS_SET_LOCALE = 'SETTINGS_SET_LOCALE' as const;
 export const SETTINGS_SET_THEME_MODE = 'SETTINGS_SET_THEME_MODE' as const;
 export const SETTINGS_SET_SOUND_ENABLED = 'SETTINGS_SET_SOUND_ENABLED' as const;
+export const SETTINGS_SET_SOUND_VOLUME = 'SETTINGS_SET_SOUND_VOLUME' as const;
 export const SETTINGS_SET_NOTIFICATIONS_ENABLED = 'SETTINGS_SET_NOTIFICATIONS_ENABLED' as const;
 export const SETTINGS_SET_LARGER_UI_TEXT = 'SETTINGS_SET_LARGER_UI_TEXT' as const;
 export const SETTINGS_SET_SHOW_TUTOR = 'SETTINGS_SET_SHOW_TUTOR' as const;
@@ -80,6 +83,7 @@ export type SettingsAction =
   | { type: typeof SETTINGS_SET_LOCALE; payload: string }
   | { type: typeof SETTINGS_SET_THEME_MODE; payload: SettingsState['themeMode'] }
   | { type: typeof SETTINGS_SET_SOUND_ENABLED; payload: boolean }
+  | PayloadAction<number, typeof SETTINGS_SET_SOUND_VOLUME>
   | { type: typeof SETTINGS_SET_NOTIFICATIONS_ENABLED; payload: boolean }
   | { type: typeof SETTINGS_SET_LARGER_UI_TEXT; payload: boolean }
   | { type: typeof SETTINGS_SET_SHOW_TUTOR; payload: boolean }
@@ -102,6 +106,9 @@ export const initializeSettings = () => async (dispatch: any) => {
     const themeModeString = await StorageService.getString(AppConstants.THEME_MODE_KEY) || 'light';
     const themeMode = themeModeString === 'dark' ? 'dark' : themeModeString === 'light' ? 'light' : 'retro';
     const soundEnabled = await StorageService.getBool(AppConstants.SOUND_ENABLED_KEY) ?? true;
+    const soundVolume = clampVolume(
+      await StorageService.getInt(AppConstants.SOUND_VOLUME_KEY), AppConstants.DEFAULT_SOUND_VOLUME,
+    );
     const languageCode = await StorageService.getString(AppConstants.LANGUAGE_KEY) || 'en';
     const largerUiText = await StorageService.getBool(AppConstants.LARGER_UI_TEXT_KEY) ?? false;
     const showTutor = await StorageService.getBool(AppConstants.SHOW_TUTOR_KEY) ?? true;
@@ -159,6 +166,7 @@ export const initializeSettings = () => async (dispatch: any) => {
         locale: languageCode,
         themeMode,
         soundEnabled,
+        soundVolume,
         notificationsEnabled: true,
         largerUiText,
         showTutor,
@@ -199,6 +207,12 @@ export const setThemeMode = (mode: 'retro' | 'light' | 'dark') => async (dispatc
 export const setSoundEnabled = (enabled: boolean) => async (dispatch: any) => {
   await StorageService.setBool(AppConstants.SOUND_ENABLED_KEY, enabled);
   dispatch({ type: SETTINGS_SET_SOUND_ENABLED, payload: enabled });
+};
+
+export const setSoundVolume = (volume: number) => async (dispatch: any) => {
+  const clamped = clampVolume(volume, AppConstants.DEFAULT_SOUND_VOLUME);
+  await StorageService.setInt(AppConstants.SOUND_VOLUME_KEY, clamped);
+  dispatch({ type: SETTINGS_SET_SOUND_VOLUME, payload: clamped });
 };
 
 export const setNotificationsEnabled = (enabled: boolean) => async (dispatch: any) => {
@@ -276,10 +290,10 @@ export const setMusicEnabled = (enabled: boolean) => async (dispatch: any) => {
  * and a non-finite value from a caller both end up in the same place, and
  * NaN propagates silently all the way to the gain node.
  */
-export const clampVolume = (value: number | null | undefined): number =>
+export const clampVolume = (value: number | null | undefined, fallback: number = AppConstants.DEFAULT_MUSIC_VOLUME): number =>
   typeof value === 'number' && Number.isFinite(value)
     ? Math.min(100, Math.max(0, Math.round(value)))
-    : AppConstants.DEFAULT_MUSIC_VOLUME;
+    : fallback;
 
 /** Music level as a percentage, 0-100. */
 export const setMusicVolume = (volume: number) => async (dispatch: any) => {

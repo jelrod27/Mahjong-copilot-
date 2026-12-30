@@ -8,6 +8,7 @@ import { track } from '@vercel/analytics';
 import { ArrowRight, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useBrowserValue } from '@/hooks/useBrowserValue';
+import soundManager from '@/lib/soundManager';
 import musicEngine from '@/lib/musicEngine';
 import { useAppSelector } from '@/store/hooks';
 import { readRooms, rememberSeat, roomTicket } from './roomStorage';
@@ -63,6 +64,7 @@ export default function RoomEntry({ code, casual = false }: { code?: string; cas
     // Joining may be the last gesture before another player or the timer deals.
     musicEngine.setEnabled(musicEnabled);
     musicEngine.resume();
+    soundManager.resume();
     setBusy(true);
     setError('');
     try {

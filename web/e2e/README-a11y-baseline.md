@@ -46,7 +46,7 @@ Order of the eleven non-tile stops with music controls closed
 1. `What does Wall mean?` (glossary)
 2. `Hide Beginner Assist hints`
 3. `Music controls`
-4. `Mute game sounds`
+4. `Sound effects controls`
 5. `Leave game and return to play menu`
 6. `Discard pool` (scrollable region)
 7. `Discard tip` (scrollable region)

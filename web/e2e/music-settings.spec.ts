@@ -62,6 +62,44 @@ test.describe('music at the table', () => {
   });
 
   for (const mode of ['solo', 'multiplayer'] as const) {
+    test(`${mode} keeps effects and music independent across games on a phone`, async ({ page, context }) => {
+      await startTable(page, mode);
+      const tile = page.getByTestId('human-hand-tile').nth(3).getByRole('button');
+      await tile.tap();
+      const effects = page.getByRole('button', { name: 'Sound effects controls', exact: true });
+      await expect(effects).toBeInViewport({ ratio: 1 });
+      await effects.tap();
+      const level = page.getByRole('slider', { name: 'Sound effects volume' });
+      await expect(level).toHaveValue('60');
+      await level.tap();
+      await expect(level).toHaveValue('50');
+      await page.getByRole('button', { name: 'Mute sound effects' }).tap();
+      await expect(level).toHaveValue('0');
+      await page.getByRole('button', { name: 'Close sound effects controls' }).tap();
+      await expect(tile).toHaveAccessibleName(/selected/);
+      await page.getByRole('button', { name: 'Music controls', exact: true }).tap();
+      await expect(page.getByRole('slider', { name: 'Music volume' })).toHaveValue('70');
+      await page.getByRole('button', { name: 'Mute music' }).tap();
+      await page.close();
+
+      const next = await context.newPage();
+      await next.setViewportSize({ width: 568, height: 320 });
+      await startTable(next, mode === 'solo' ? 'multiplayer' : 'solo');
+      await next.getByRole('button', { name: 'Sound effects controls, muted' }).tap();
+      const restored = next.getByRole('slider', { name: 'Sound effects volume' });
+      await expect(restored).toBeInViewport({ ratio: 1 });
+      await next.getByRole('button', { name: 'Unmute sound effects' }).tap();
+      await expect(restored).toHaveValue('50');
+      await restored.press('ArrowLeft');
+      await expect(restored).toHaveValue('45');
+      await restored.press('Escape');
+      await expect(next.getByRole('button', { name: 'Sound effects controls', exact: true })).toBeFocused();
+      await expect(next.getByRole('button', { name: 'Music controls, muted' })).toBeVisible();
+      await next.goto('/settings');
+      await expect(next.getByRole('slider', { name: 'Sound effects volume' })).toHaveValue('45');
+      await expect(next.getByRole('checkbox', { name: 'Parlour music' })).not.toBeChecked();
+    });
+
     test(`${mode} remembers mute and volume after closing the other game mode`, async ({ page, context }) => {
       await startTable(page, mode === 'solo' ? 'multiplayer' : 'solo');
       await page.getByRole('button', { name: 'Music controls' }).tap();

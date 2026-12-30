@@ -7,6 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
   setLargerUiText,
   setSoundEnabled,
+  setSoundVolume,
   setThemeMode,
   setNotificationsEnabled,
   setShowTutor,
@@ -20,7 +21,6 @@ import {
   setTileVoice,
   SettingsState,
 } from '@/store/actions/settingsActions';
-import soundManager from '@/lib/soundManager';
 import musicEngine from '@/lib/musicEngine';
 import {
   saveSettings,
@@ -98,10 +98,6 @@ export default function SettingsPageClient() {
     saveSettings(settings);
   }, [settings]);
 
-  useEffect(() => {
-    soundManager.setEnabled(settings.soundEnabled);
-  }, [settings.soundEnabled]);
-
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2500);
@@ -127,6 +123,7 @@ export default function SettingsPageClient() {
   const handleResetAll = useCallback(() => {
     void dispatch(setLargerUiText(false));
     void dispatch(setSoundEnabled(true));
+    void dispatch(setSoundVolume(AppConstants.DEFAULT_SOUND_VOLUME));
     void dispatch(setThemeMode('retro'));
     void dispatch(setNotificationsEnabled(true));
     void dispatch(setShowTutor(true));
@@ -182,12 +179,25 @@ export default function SettingsPageClient() {
         <ToggleRow
           checked={settings.soundEnabled}
           onChange={(v) => {
-            soundManager.setEnabled(v);
+            if (v && !settings.soundVolume) void dispatch(setSoundVolume(AppConstants.DEFAULT_SOUND_VOLUME));
             void dispatch(setSoundEnabled(v));
           }}
           label="Game sounds"
           description="Tile clicks, claims, and win sounds"
         />
+        {settings.soundEnabled && (
+          <label className="block font-sans text-sm">
+            Sound effects volume
+            <span className="float-right tabular-nums text-muted-foreground">{settings.soundVolume}%</span>
+            <input
+              type="range" min={0} max={100} step={5}
+              aria-label="Sound effects volume"
+              value={settings.soundVolume}
+              onChange={event => void dispatch(setSoundVolume(event.currentTarget.valueAsNumber))}
+              className="block h-11 w-full cursor-pointer accent-info"
+            />
+          </label>
+        )}
       </section>
 
       <section className="ds-panel p-4 space-y-3" aria-labelledby="settings-display-heading">

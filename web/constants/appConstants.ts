@@ -14,6 +14,9 @@ export class AppConstants {
   static readonly THEME_MODE_KEY = 'theme_mode';
   static readonly LANGUAGE_KEY = 'language';
   static readonly SOUND_ENABLED_KEY = 'sound_enabled';
+  static readonly SOUND_VOLUME_KEY = 'sound_volume';
+  /** Preserve the original 0.3 effects gain. */
+  static readonly DEFAULT_SOUND_VOLUME = 60;
   static readonly LARGER_UI_TEXT_KEY = 'larger_ui_text';
   static readonly SHOW_TUTOR_KEY = 'show_tutor';
   /** Stored as 'auto' | 'on' | 'off'. See lib/beginnerAssist.ts. */

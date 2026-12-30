@@ -16,6 +16,7 @@ const initialState = {
   locale: 'en',
   themeMode: 'retro',
   soundEnabled: true,
+  soundVolume: 60,
   notificationsEnabled: true,
   largerUiText: false,
   showTutor: true,

@@ -5,6 +5,7 @@ import { Flower2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ConcealedCount from '@/components/game/ConcealedCount';
 import DiscardPool from '@/components/game/DiscardPool';
+import { useTileVoiceCallouts, useTileVoicePreference } from '@/components/game/useTileVoiceCallouts';
 import TableAudioControls from '@/components/game/TableAudioControls';
 import PlayerHand from '@/components/game/PlayerHand';
 import { TileDisplayProvider } from '@/components/game/TileDisplayContext';
@@ -23,6 +24,8 @@ export default function OnlineHand({ room, act, disabled }: Props) {
   const header = useRef<HTMLElement>(null);
   const [pick, setPick] = useState<{ turn: number; id: string }>();
   const { game, viewer, seats, claims } = room;
+  const voice = useTileVoicePreference();
+  useTileVoiceCallouts(game, voice, game?.players[viewer].id ?? '');
   // The lobby's Deal button can be below the fold on a short phone.
   useLayoutEffect(() => {
     if (window.scrollY) window.scrollTo(0, 0);
@@ -56,8 +59,8 @@ export default function OnlineHand({ room, act, disabled }: Props) {
           <header ref={header}>
             <h1 className="night-label">
               {room.cup ? 'Cup ' + (room.cup.completed + 1) + '/4' : 'Hand ' + room.handNumber}
-              <span className="max-[390px]:hidden"> · </span>
-              <span className="whitespace-nowrap max-[390px]:block">Wall {game.wall.length}</span>
+              <span> · </span>
+              <span className="whitespace-nowrap">Wall {game.wall.length}</span>
             </h1>
             <span className="night-self">
               <b>{player.name} (you)</b>
@@ -98,7 +101,10 @@ export default function OnlineHand({ room, act, disabled }: Props) {
             <div aria-live="polite">
               <strong>{status}</strong>
               {last && game.lastDiscardedTile &&
-                <p className="night-note"><span>{last.name}</span> {game.isRobKongOpportunity ? 'declared kong on' : 'discarded'} {game.lastDiscardedTile.nameEnglish}</p>}
+                <p className="night-note">
+                  <span>{last.name}</span> {game.isRobKongOpportunity ? 'declared kong on' : 'discarded'}{' '}
+                  {voice !== 'off' && game.lastDiscardedTile.nameChinese + ' '}{game.lastDiscardedTile.nameEnglish}
+                </p>}
             </div>
             {(discarding || claiming) && <b role="timer">{Math.ceil(room.remainingMs / 1000)}s</b>}
           </div>

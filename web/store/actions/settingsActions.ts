@@ -1,4 +1,5 @@
 import type { PayloadAction } from '@reduxjs/toolkit';
+import type { TileVoiceLanguage } from '@/lib/tileVoice';
 import StorageService from '@/lib/storageService';
 import { AppConstants } from '@/constants/appConstants';
 import {
@@ -37,8 +38,9 @@ export interface SettingsState {
   gameSpeed: GameSpeed;
   /** Show the live faan meter overlay during play (learning aid for HK scoring). */
   liveFaanMeter: boolean;
-  /** Voice callouts for discarded tiles: 'off', 'cantonese' (preferred), or 'english'. */
-  tileVoice: 'off' | 'cantonese' | 'english';
+  tileVoice: TileVoiceLanguage;
+  tileVoiceEnabled: boolean;
+  tileVoiceVolume: number;
   /** Cosmetic preference for the tile face artwork. */
   tilePalette: TilePaletteId;
   /** Cosmetic preference for the table felt background. */
@@ -68,6 +70,8 @@ export const SETTINGS_SET_BEGINNER_ASSIST = 'SETTINGS_SET_BEGINNER_ASSIST' as co
 export const SETTINGS_SET_DISPLAY_MODE = 'SETTINGS_SET_DISPLAY_MODE' as const;
 export const SETTINGS_SET_GAME_SPEED = 'SETTINGS_SET_GAME_SPEED' as const;
 export const SETTINGS_SET_LIVE_FAAN_METER = 'SETTINGS_SET_LIVE_FAAN_METER' as const;
+export const SETTINGS_SET_TILE_VOICE_ENABLED = 'SETTINGS_SET_TILE_VOICE_ENABLED' as const;
+export const SETTINGS_SET_TILE_VOICE_VOLUME = 'SETTINGS_SET_TILE_VOICE_VOLUME' as const;
 export const SETTINGS_SET_TILE_VOICE = 'SETTINGS_SET_TILE_VOICE' as const;
 export const SETTINGS_SET_TILE_PALETTE = 'SETTINGS_SET_TILE_PALETTE' as const;
 export const SETTINGS_SET_TABLE_FELT = 'SETTINGS_SET_TABLE_FELT' as const;
@@ -91,7 +95,9 @@ export type SettingsAction =
   | { type: typeof SETTINGS_SET_DISPLAY_MODE; payload: DisplayMode }
   | { type: typeof SETTINGS_SET_GAME_SPEED; payload: GameSpeed }
   | { type: typeof SETTINGS_SET_LIVE_FAAN_METER; payload: boolean }
-  | { type: typeof SETTINGS_SET_TILE_VOICE; payload: SettingsState['tileVoice'] }
+  | PayloadAction<TileVoiceLanguage, typeof SETTINGS_SET_TILE_VOICE>
+  | PayloadAction<boolean, typeof SETTINGS_SET_TILE_VOICE_ENABLED>
+  | PayloadAction<number, typeof SETTINGS_SET_TILE_VOICE_VOLUME>
   | { type: typeof SETTINGS_SET_TILE_PALETTE; payload: TilePaletteId }
   | { type: typeof SETTINGS_SET_TABLE_FELT; payload: TableFeltId }
   | { type: typeof SETTINGS_SET_NPC_ROSTER; payload: RosterId }
@@ -129,8 +135,13 @@ export const initializeSettings = () => async (dispatch: any) => {
       gameSpeedRaw === 'relaxed' || gameSpeedRaw === 'fast' ? gameSpeedRaw : 'normal';
     const liveFaanMeter = await StorageService.getBool(AppConstants.LIVE_FAAN_METER_KEY) ?? true;
     const tileVoiceRaw = await StorageService.getString(AppConstants.TILE_VOICE_KEY);
-    const tileVoice: SettingsState['tileVoice'] =
-      tileVoiceRaw === 'cantonese' || tileVoiceRaw === 'english' ? tileVoiceRaw : 'off';
+    // Older installs stored the language or 'off' in one key.
+    const tileVoice = tileVoiceRaw === 'cantonese' ? 'cantonese' : 'english';
+    const tileVoiceEnabled = await StorageService.getBool(AppConstants.TILE_VOICE_ENABLED_KEY)
+      ?? (tileVoiceRaw === 'cantonese' || tileVoiceRaw === 'english');
+    const tileVoiceVolume = clampVolume(
+      await StorageService.getInt(AppConstants.TILE_VOICE_VOLUME_KEY), AppConstants.DEFAULT_TILE_VOICE_VOLUME,
+    );
 
     const tilePaletteRaw = await StorageService.getString(AppConstants.TILE_PALETTE_KEY);
     const tilePalette: TilePaletteId =
@@ -175,6 +186,8 @@ export const initializeSettings = () => async (dispatch: any) => {
         gameSpeed,
         liveFaanMeter,
         tileVoice,
+        tileVoiceEnabled,
+        tileVoiceVolume,
         tilePalette,
         tableFelt,
         npcRoster,
@@ -251,7 +264,18 @@ export const setLiveFaanMeter = (enabled: boolean) => async (dispatch: any) => {
   dispatch({ type: SETTINGS_SET_LIVE_FAAN_METER, payload: enabled });
 };
 
-export const setTileVoice = (mode: SettingsState['tileVoice']) => async (dispatch: any) => {
+export const setTileVoiceEnabled = (enabled: boolean) => async (dispatch: any) => {
+  await StorageService.setBool(AppConstants.TILE_VOICE_ENABLED_KEY, enabled);
+  dispatch({ type: SETTINGS_SET_TILE_VOICE_ENABLED, payload: enabled });
+};
+
+export const setTileVoiceVolume = (volume: number) => async (dispatch: any) => {
+  const level = clampVolume(volume, AppConstants.DEFAULT_TILE_VOICE_VOLUME);
+  await StorageService.setInt(AppConstants.TILE_VOICE_VOLUME_KEY, level);
+  dispatch({ type: SETTINGS_SET_TILE_VOICE_VOLUME, payload: level });
+};
+
+export const setTileVoice = (mode: TileVoiceLanguage) => async (dispatch: any) => {
   await StorageService.setString(AppConstants.TILE_VOICE_KEY, mode);
   dispatch({ type: SETTINGS_SET_TILE_VOICE, payload: mode });
 };

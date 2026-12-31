@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useAppSelector } from '@/store/hooks';
 import { getRoster } from '@/lib/cosmetics';
 import useGameController from '@/components/game/useGameController';
+import { useTileVoicePreference } from '@/components/game/useTileVoiceCallouts';
+import VoiceSubtitle from '@/components/game/VoiceSubtitle';
 import GameBoard from '@/components/game/GameBoard';
 import GameOverScreen from '@/components/game/GameOverScreen';
 
@@ -15,8 +17,9 @@ export default function PracticeGame() {
   // hydrate after the deal. Practice must not advance the solo rotation.
   const configuredRoster = useAppSelector(state => state.settings.npcRoster);
   const [roster] = useState(configuredRoster);
+  const tileVoice = useTileVoicePreference();
   const controller = useGameController(
-    'easy', 'quick', showHints, true, undefined, 'off', 'practice', 'fixed', roster,
+    'easy', 'quick', showHints, true, undefined, tileVoice, 'practice', 'fixed', roster,
   );
 
   if (!controller.game) {
@@ -31,6 +34,7 @@ export default function PracticeGame() {
 
   return (
     <>
+      {tileVoice !== 'off' && <VoiceSubtitle />}
       <GameBoard
         gameState={controller.game}
         npcSeatsOverride={getRoster(roster).seats}

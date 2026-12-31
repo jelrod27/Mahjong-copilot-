@@ -19,6 +19,8 @@ import {
   setMusicVolume,
   setBeginnerAssist,
   setTileVoice,
+  setTileVoiceEnabled,
+  setTileVoiceVolume,
   SettingsState,
 } from '@/store/actions/settingsActions';
 import musicEngine from '@/lib/musicEngine';
@@ -89,6 +91,7 @@ export default function SettingsPageClient() {
     [],
   );
 
+  const activeVoice = settings.tileVoiceEnabled && settings.tileVoiceVolume ? settings.tileVoice : 'off';
   const [toast, setToast] = useState<string | null>(null);
 
   const [confirmAction, setConfirmAction] = useState<'clearStats' | 'resetAll' | null>(null);
@@ -134,7 +137,9 @@ export default function SettingsPageClient() {
     void dispatch(setMusicVolume(AppConstants.DEFAULT_MUSIC_VOLUME));
     void dispatch(setBeginnerAssist('auto'));
     void dispatch(setCrtEffect(false));
-    void dispatch(setTileVoice('off'));
+    void dispatch(setTileVoiceEnabled(false));
+    void dispatch(setTileVoice('english'));
+    void dispatch(setTileVoiceVolume(AppConstants.DEFAULT_TILE_VOICE_VOLUME));
     const defaultPrefs: GamePreferences = { ...DEFAULT_GAME_PREFS };
     setGamePrefs(defaultPrefs);
     saveGamePreferences(defaultPrefs);
@@ -437,19 +442,25 @@ export default function SettingsPageClient() {
         <div>
           <span className="font-sans text-foreground block mb-1">Tile voice callouts</span>
           <p className="text-muted-foreground text-xs font-sans mb-2">
-            Speak each discarded tile aloud with an on-screen subtitle (中 · Red Dragon). Cantonese
-            uses your OS voice if available, otherwise falls back to English.
+            Hear discarded tiles in solo and multiplayer. Use the green speech button at the table
+            to adjust the volume. Cantonese uses the voices available on your device.
           </p>
           <div className="flex gap-2 flex-wrap">
             {(['off', 'cantonese', 'english'] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
-                onClick={() => void dispatch(setTileVoice(mode))}
-                aria-pressed={settings.tileVoice === mode}
+                onClick={() => {
+                  if (mode !== 'off') {
+                    void dispatch(setTileVoice(mode));
+                    if (!settings.tileVoiceVolume) void dispatch(setTileVoiceVolume(AppConstants.DEFAULT_TILE_VOICE_VOLUME));
+                  }
+                  void dispatch(setTileVoiceEnabled(mode !== 'off'));
+                }}
+                aria-pressed={activeVoice === mode}
                 aria-label={`Tile voice callouts: ${mode}`}
                 className={`font-sans text-sm px-3 py-1.5 border transition-colors capitalize ${
-                  settings.tileVoice === mode
+                  activeVoice === mode
                     ? 'border-info text-info bg-info/10'
                     : 'border-border/40 text-muted-foreground hover:border-border'
                 }`}
@@ -458,6 +469,19 @@ export default function SettingsPageClient() {
               </button>
             ))}
           </div>
+          {settings.tileVoiceEnabled && (
+            <label className="mt-2 block font-sans text-sm">
+              Tile voice volume
+              <span className="float-right tabular-nums text-muted-foreground">{settings.tileVoiceVolume}%</span>
+              <input
+                type="range" min={0} max={100} step={5}
+                aria-label="Tile voice volume"
+                value={settings.tileVoiceVolume}
+                onChange={event => void dispatch(setTileVoiceVolume(event.currentTarget.valueAsNumber))}
+                className="block h-11 w-full cursor-pointer accent-success"
+              />
+            </label>
+          )}
         </div>
       </section>
 

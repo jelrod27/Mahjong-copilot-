@@ -24,7 +24,9 @@ const initialState = {
   displayMode: 'tutor' as const,
   gameSpeed: 'normal' as const,
   liveFaanMeter: true,
-  tileVoice: 'off' as const,
+  tileVoice: 'english' as const,
+  tileVoiceEnabled: false,
+  tileVoiceVolume: 90,
   tilePalette: 'bone-wood' as const,
   // Sourced from the constant the reducer itself defaults to; changing the
   // shipped felt should not require editing this fixture.

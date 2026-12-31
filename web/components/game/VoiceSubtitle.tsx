@@ -7,7 +7,8 @@ import { subscribeToSubtitles, TileSubtitle } from '@/lib/tileVoice';
  * Floating subtitle that shows the Chinese characters + English translation
  * of whatever tile was just spoken. Auto-dismisses after ~2 seconds so
  * learners see the mapping without the UI filling up. Positioned at the
- * top-center of the play area so it doesn't obscure the player's hand.
+ * top-center on large tables. Phones use the inline discard label to
+ * keep the opponents' counts visible.
  */
 export default function VoiceSubtitle() {
   const [subtitle, setSubtitle] = useState<TileSubtitle | null>(null);
@@ -26,7 +27,7 @@ export default function VoiceSubtitle() {
 
   return (
     <div
-      className="fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none animate-slide-up"
+      className="hidden roomy:block fixed top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none animate-slide-up"
       role="status"
       aria-live="polite"
       aria-label={`${subtitle.speaker ? subtitle.speaker + ': ' : ''}${subtitle.english}`}

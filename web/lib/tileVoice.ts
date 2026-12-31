@@ -94,6 +94,7 @@ if (typeof window !== 'undefined' && window.speechSynthesis) {
 export function speakTile(
   tile: Tile,
   language: TileVoiceLanguage,
+  volume: number,
   speaker?: string,
 ): void {
   const voiceInfo = tileVoiceInfo(tile);
@@ -108,24 +109,44 @@ export function speakTile(
     at: Date.now(),
   });
 
-  if (typeof window === 'undefined' || !window.speechSynthesis) return;
+  speakName(voiceInfo, language, volume);
+}
 
-  const voice = pickVoice(language);
-  // If the user asked for Cantonese but no zh voice is available, speak the
-  // English name so learners still hear *something* that matches the subtitle.
-  const canSpeakChinese = voice !== null && /^(zh|yue)/i.test(voice.lang);
-  const text = language === 'cantonese' && canSpeakChinese ? voiceInfo.chinese : voiceInfo.english;
+export function previewTileVoice(language: TileVoiceLanguage, volume: number) {
+  // A real tile name here could be mistaken for a discard.
+  speakName({ chinese: `百分之${volume}`, english: `${volume} percent` }, language, volume);
+}
+
+export function cancelTileVoice() {
+  try {
+    if (typeof window !== 'undefined') window.speechSynthesis?.cancel();
+  } catch {
+    // Speech may already be unavailable as the table unmounts.
+  }
+}
+
+function speakName(
+  voiceInfo: { chinese: string; english: string },
+  language: TileVoiceLanguage,
+  volume: number,
+) {
+  if (!volume || typeof window === 'undefined' || !window.speechSynthesis) return;
 
   try {
+    const voice = pickVoice(language);
+    // If the user asked for Cantonese but no zh voice is available, speak the
+    // English name so learners still hear *something* that matches the subtitle.
+    const canSpeakChinese = voice !== null && /^(zh|yue)/i.test(voice.lang);
+    const text = language === 'cantonese' && canSpeakChinese ? voiceInfo.chinese : voiceInfo.english;
     const utterance = new SpeechSynthesisUtterance(text);
     if (voice) {
       utterance.voice = voice;
       utterance.lang = voice.lang;
     }
     utterance.rate = 0.95;
-    utterance.volume = 0.9;
+    utterance.volume = volume / 100;
     // Clip anything currently speaking so rapid discards don't queue up.
-    window.speechSynthesis.cancel();
+    cancelTileVoice();
     window.speechSynthesis.speak(utterance);
   } catch {
     // Speech APIs are best-effort; never crash the game loop.

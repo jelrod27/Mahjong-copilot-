@@ -14,6 +14,8 @@ import {
   SETTINGS_SET_GAME_SPEED,
   SETTINGS_SET_LIVE_FAAN_METER,
   SETTINGS_SET_TILE_VOICE,
+  SETTINGS_SET_TILE_VOICE_ENABLED,
+  SETTINGS_SET_TILE_VOICE_VOLUME,
   SETTINGS_SET_TILE_PALETTE,
   SETTINGS_SET_TABLE_FELT,
   SETTINGS_SET_NPC_ROSTER,
@@ -38,7 +40,9 @@ const initialState: SettingsState = {
   displayMode: 'tutor',
   gameSpeed: 'normal',
   liveFaanMeter: true,
-  tileVoice: 'off',
+  tileVoice: 'english',
+  tileVoiceEnabled: false,
+  tileVoiceVolume: AppConstants.DEFAULT_TILE_VOICE_VOLUME,
   tilePalette: DEFAULT_TILE_PALETTE,
   tableFelt: DEFAULT_TABLE_FELT,
   npcRoster: DEFAULT_ROSTER,
@@ -79,6 +83,10 @@ export const settingsReducer = (
       return { ...state, gameSpeed: action.payload };
     case SETTINGS_SET_LIVE_FAAN_METER:
       return { ...state, liveFaanMeter: action.payload };
+    case SETTINGS_SET_TILE_VOICE_ENABLED:
+      return { ...state, tileVoiceEnabled: action.payload };
+    case SETTINGS_SET_TILE_VOICE_VOLUME:
+      return { ...state, tileVoiceVolume: action.payload };
     case SETTINGS_SET_TILE_VOICE:
       return { ...state, tileVoice: action.payload };
     case SETTINGS_SET_TILE_PALETTE:

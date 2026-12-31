@@ -9,6 +9,7 @@ import GameBoard from '@/components/game/GameBoard';
 import GameErrorBoundary from '@/components/game/GameErrorBoundary';
 import HandResultScreen from '@/components/game/HandResultScreen';
 import MatchOverScreen from '@/components/game/MatchOverScreen';
+import { useTileVoicePreference } from '@/components/game/useTileVoiceCallouts';
 import VoiceSubtitle from '@/components/game/VoiceSubtitle';
 import PlayOnboardingDialog from '@/components/play/PlayOnboardingDialog';
 import { TilePaletteProvider } from '@/components/game/TilePaletteContext';
@@ -110,7 +111,7 @@ function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { f
   const displayMode = useAppSelector((s) => s.settings.displayMode);
   const liveFaanMeter = useAppSelector((s) => s.settings.liveFaanMeter);
   const gameSpeed = useAppSelector((s) => s.settings.gameSpeed);
-  const tileVoice = useAppSelector((s) => s.settings.tileVoice);
+  const tileVoice = useTileVoicePreference();
   const npcRosterMode = useAppSelector((s) => s.settings.npcRosterMode);
   const npcRoster = useAppSelector((s) => s.settings.npcRoster);
   const dispatch = useAppDispatch();
@@ -254,7 +255,7 @@ function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { f
       <TilePaletteProvider>
         <TileDisplayProvider showNumerals={showNumerals}>
       {showBoot && <BootOverlay onDone={dismissBoot} />}
-      <VoiceSubtitle />
+      {tileVoice !== 'off' && <VoiceSubtitle />}
       {controller.storageBlocked && (
         <p role="status" className="pointer-events-none fixed inset-x-0 top-1 z-40 mx-auto w-fit rounded bg-background px-3 py-1 text-xs">
           Couldn’t read your save. This new game won’t be saved.

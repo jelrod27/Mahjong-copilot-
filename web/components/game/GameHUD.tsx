@@ -111,12 +111,14 @@ export default function GameHUD({
   };
 
   return (
-    <div ref={header} className="flex w-full items-center justify-between gap-2 font-sans text-xs">
+    <div ref={header} className="@container flex w-full items-center justify-between gap-1 font-sans text-xs">
       <div className="flex min-w-0 flex-wrap items-center gap-x-1 roomy:gap-x-2">
-        <span data-testid="round-progress-badge" className="shrink-0 rounded-md border border-highlight/30 bg-highlight/10 px-1.5 py-0.5 font-display text-[10px] font-semibold tracking-wide text-highlight">
+        <span data-testid="round-progress-badge" className="shrink-0 rounded-md border border-highlight/30 bg-highlight/10 px-1.5 @max-[18rem]:px-0.5 py-0.5 font-display text-[10px] font-semibold tracking-wide text-highlight">
           {WIND_CHARS[prevailingWind]}
           {totalRounds != null && (
-            <span className="ml-0.5">· R{roundIndex}/{totalRounds}</span>
+            <span className="ml-0.5">
+              · R{roundIndex}<span className="@max-[18rem]:sr-only">/{totalRounds}</span>
+            </span>
           )}
           {handNumber != null && (
             <span className="ml-0.5 font-normal text-muted-foreground">· H{handNumber}</span>
@@ -138,7 +140,7 @@ export default function GameHUD({
           </span>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1 @max-[18rem]:gap-0">
         <IconToggle
           pressed={showTutor}
           onClick={practice?.onToggle ?? toggleAssist}
@@ -146,7 +148,7 @@ export default function GameHUD({
         >
           <Lightbulb className="size-3.5" strokeWidth={2} aria-hidden />
         </IconToggle>
-        <TableAudioControls header={header} effectsOnly={!!practice} />
+        <TableAudioControls header={header} hideMusic={!!practice} />
         <button
           type="button"
           onClick={leaveToMenu}

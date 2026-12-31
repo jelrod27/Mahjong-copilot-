@@ -195,7 +195,7 @@
 
 @media (max-width: 479px), (max-width: 639px) and (min-height: 360px) {
   .night-hand .night-label { letter-spacing: .02em; flex-shrink: 0; }
-  .night-self { display: grid; gap: 0; text-align: right; line-height: 1.2; }
+  .night-self { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; text-align: right; line-height: 1.2; }
   .night-opponents { gap: 4px; }
   .night-row { padding: 6px; grid-template-columns: auto minmax(0, 1fr); }
   .night-row b { grid-column: 1 / -1; }
@@ -209,13 +209,8 @@
   .night-hand .game-hand-row { width: auto; margin-inline: -8px; }
 }
 
-@media (min-width: 480px) and (max-height: 540px) {
-  .night-hand {
-    grid-template-columns: max(172px, 33%) minmax(0, 1fr);
-    grid-template-rows: auto minmax(44px, 1fr) auto auto;
-    gap: 4px;
-    padding-block: 3px 6px;
-  }
+/* Keep the three audio buttons clear of the seat details on narrow headers. */
+@media (max-width: 375px), (min-width: 480px) and (max-height: 540px) {
   .night-hand header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -223,9 +218,24 @@
     line-height: 1.2;
   }
   .night-hand header > div { grid-column: 2; grid-row: 1 / 3; }
-  .night-self { display: contents; }
+  .night-self { display: contents; text-align: left; }
   .night-self span { grid-column: 1 / -1; }
   .night-hand .night-label { letter-spacing: 0; }
+}
+
+@media (min-width: 376px) and (max-width: 455px),
+       (min-width: 480px) and (max-width: 789px) and (max-height: 540px) {
+  .night-hand .night-label span:first-child { display: none; }
+  .night-hand .night-label span:last-child { display: block; }
+}
+
+@media (min-width: 480px) and (max-height: 540px) {
+  .night-hand {
+    grid-template-columns: max(196px, 33%) minmax(0, 1fr);
+    grid-template-rows: auto minmax(44px, 1fr) auto auto;
+    gap: 4px;
+    padding-block: 3px 6px;
+  }
   .night-row { padding: 3px 4px; }
   .night-row b { font-size: 13px; }
   .night-opponents { gap: 4px; }

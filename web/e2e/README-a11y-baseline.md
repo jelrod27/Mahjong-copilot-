@@ -85,9 +85,9 @@ something that has never been true of this board.
 
 - **The Discard button is not counted.** It is rendered but `disabled` until a
   tile is selected, so it takes no tab stop. Selecting a tile adds it, making
-  26, positioned exactly two `Shift+Tab` stops back from the first hand tile.
+  27, positioned exactly two `Shift+Tab` stops back from the first hand tile.
   A dedicated spec pins this.
-- **The count is seed-dependent.** Other dates can reach 26, because a hand
+- **The count is seed-dependent.** Other dates can reach 27, because a hand
   holding a flower renders an extra `What does Bonus Tile mean?` glossary
   button. This is why the fixture date is pinned rather than using "today".
 - Kong / Mahjong buttons appear conditionally on the discard turn and would add

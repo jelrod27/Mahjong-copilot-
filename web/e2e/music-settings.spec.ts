@@ -64,6 +64,14 @@ test.describe('music at the table', () => {
     await expect(volume).toBeHidden();
   });
 
+  test('guided hands show both tile names inline on phones when voices are enabled', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tile_voice', 'cantonese'));
+    await page.goto('/play/game?table=guided');
+    await page.getByTestId('human-hand-tile').first().getByRole('button').tap();
+    await page.getByTestId('discard-tile-button').tap();
+    await expect(page.getByTestId('game-phase-banner').getByText(/discarded \p{Script=Han}+ [A-Za-z]/u)).toBeVisible();
+  });
+
   for (const mode of ['solo', 'multiplayer'] as const) {
     test(`${mode} speaks discards at the saved voice level with other audio muted`, async ({ page }) => {
       const levels: number[] = [];

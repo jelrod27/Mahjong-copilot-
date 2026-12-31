@@ -8,6 +8,7 @@ import { canActInClaimWindow } from '@/engine/turnManager';
 import { TileType, tilesMatch, type Tile } from '@/models/Tile';
 import type { GameState } from '@/models/GameState';
 import type { GameController } from './useGameController';
+import { useTileVoicePreference } from './useTileVoiceCallouts';
 import ActionBar from './ActionBar';
 import ConcealedCount from './ConcealedCount';
 import DiscardPool from './DiscardPool';
@@ -39,6 +40,7 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
 }) {
   const header = useRef<HTMLElement>(null);
   const [showHint, setShowHint] = useState(false);
+  const showTileVoice = useTileVoicePreference() !== 'off';
   const [you, ...rivals] = game.players;
   const actor = game.players[game.currentPlayerIndex];
   const discarder = game.players.find(p => p.id === game.lastDiscardedBy);
@@ -89,7 +91,7 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
           {game.lastDiscardedTile && discarder && (
             <div className="mt-3 flex items-center justify-center gap-2 text-sm">
               <RetroTile tile={game.lastDiscardedTile} size="lg" />
-              {discarder.name} discarded {game.lastDiscardedTile.nameEnglish}
+              {discarder.name} discarded {showTileVoice && `${game.lastDiscardedTile.nameChinese} `}{game.lastDiscardedTile.nameEnglish}
             </div>
           )}
         </div>

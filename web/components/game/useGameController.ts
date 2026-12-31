@@ -17,12 +17,11 @@ import type { DisplayMode, GameSpeed } from '@/store/actions/settingsActions';
 import type { FaanProjection } from '@/engine/faanProjection';
 import soundManager from '@/lib/soundManager';
 import musicEngine from '@/lib/musicEngine';
-import type { TileVoiceLanguage } from '@/lib/tileVoice';
 import { loadGame, type MatchSaveSlot } from '@/lib/matchStorage';
 import { loadGamePreferences } from '@/lib/settingsStorage';
 import { useMatchPersistence } from './useMatchPersistence';
 import { useLearningAids } from './useLearningAids';
-import { useTileVoiceCallouts } from './useTileVoiceCallouts';
+import { useTileVoiceCallouts, type TileVoicePreference } from './useTileVoiceCallouts';
 import { useHumanTurnTimers } from './useHumanTurnTimers';
 import { dailySeed } from '@/lib/dailyHand';
 import { NpcRosterMode } from '@/lib/rosterRotation';
@@ -195,7 +194,7 @@ export default function useGameController(
   showTutor: boolean = true,
   liveFaanMeter: boolean = true,
   initialMinFaan?: number,
-  tileVoice: 'off' | TileVoiceLanguage = 'off',
+  tileVoice: TileVoicePreference = 'off',
   tablePreset: TablePreset = 'standard',
   npcRosterMode: NpcRosterMode = 'auto',
   fixedNpcRoster: RosterId = 'default',
@@ -275,7 +274,7 @@ export default function useGameController(
     difficulty,
   });
 
-  const { resetVoiceCallouts } = useTileVoiceCallouts(game, tileVoice, HUMAN_ID);
+  useTileVoiceCallouts(game, tileVoice, HUMAN_ID);
 
   const resetHandState = useCallback(() => {
     setSelectedTileId(undefined);
@@ -285,8 +284,7 @@ export default function useGameController(
     setScoringResult(null);
     processingRef.current = false;
     humanDiscardInFlightRef.current = false;
-    resetVoiceCallouts();
-  }, [resetLearningAids, resetVoiceCallouts, updateClaimTimer, updateClaimOptions]);
+  }, [resetLearningAids, updateClaimTimer, updateClaimOptions]);
 
   const startNewGame = useCallback((newDifficulty: 'easy' | 'medium' | 'hard', newMode?: GameMode) => {
     if (dailyMode) {

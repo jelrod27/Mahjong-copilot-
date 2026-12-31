@@ -179,6 +179,7 @@ export default function GameBoard({
   // table. Both fall back to defaults if settings aren't yet hydrated.
   const rosterId = useAppSelector(s => s.settings.npcRoster);
   const feltId = useAppSelector(s => s.settings.tableFelt);
+  const showTileVoice = useAppSelector(s => s.settings.tileVoiceEnabled && s.settings.tileVoiceVolume > 0);
   const crtEffect = useAppSelector(s => s.settings.crtEffect);
 
   // Tension treatment: the last stretch of the wall, or an opponent sitting
@@ -243,7 +244,7 @@ export default function GameBoard({
     />
   );
   const suggested = humanPlayer.hand.find(tile => tile.id === suggestedTileId);
-  const lastDiscard = discardLabel(gameState);
+  const lastDiscard = discardLabel(gameState, showTileVoice);
 
   return (
     <div

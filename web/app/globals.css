@@ -1260,7 +1260,7 @@
   @media (min-width: 480px) and (max-height: 659px) {
     .game-board-root .game-board-scene {
       display: grid;
-      grid-template-columns: max(17.25rem, 42%) minmax(0, 1fr);
+      grid-template-columns: max(18rem, 42%) minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr) auto;
       grid-template-areas:
         "hud seats"

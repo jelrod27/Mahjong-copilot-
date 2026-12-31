@@ -65,6 +65,67 @@ test.describe('music at the table', () => {
   });
 
   for (const mode of ['solo', 'multiplayer'] as const) {
+    test(`${mode} speaks discards at the saved voice level with other audio muted`, async ({ page }) => {
+      const levels: number[] = [];
+      await page.exposeFunction('recordVoiceLevel', (volume: number) => levels.push(volume));
+      await page.addInitScript(() => {
+        // Existing players saved their language before voice volume was configurable.
+        localStorage.setItem('tile_voice', 'english');
+        localStorage.setItem('tile_voice_volume', '35');
+        localStorage.setItem('sound_enabled', 'false');
+        localStorage.setItem('music_enabled', 'false');
+        window.speechSynthesis.speak = utterance => {
+          (window as Window & { recordVoiceLevel: (value: number) => void }).recordVoiceLevel(utterance.volume);
+        };
+      });
+      await startTable(page, mode);
+      await expect(page.getByRole('button', { name: 'Music controls, muted' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Sound effects controls, muted' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Tile voice controls', exact: true })).toBeVisible();
+      await page.getByTestId('human-hand-tile').first().getByRole('button').tap();
+      expect(levels).toHaveLength(0);
+      await page.getByRole('button', { name: /^Discard/ }).tap();
+      await expect.poll(() => levels[0]).toBeCloseTo(0.35);
+    });
+
+    test(`${mode} controls tile voices independently and remembers the muted level`, async ({ page, context }) => {
+      await startTable(page, mode);
+      const tile = page.getByTestId('human-hand-tile').nth(3).getByRole('button');
+      await tile.tap();
+      const trigger = page.getByRole('button', { name: 'Tile voice controls, muted' });
+      await expect(trigger).toBeInViewport({ ratio: 1 });
+      await trigger.tap();
+      const volume = page.getByRole('slider', { name: 'Tile voice volume' });
+      await expect(volume).toHaveValue('0');
+      await page.getByRole('button', { name: 'Unmute tile voices' }).tap();
+      await expect(volume).toHaveValue('90');
+      await volume.tap();
+      await expect(volume).toHaveValue('50');
+      await page.getByRole('button', { name: 'Mute tile voices' }).tap();
+      await page.getByRole('button', { name: 'Close tile voice controls' }).tap();
+      await expect(tile).toHaveAccessibleName(/selected/);
+      await page.close();
+
+      const next = await context.newPage();
+      await next.setViewportSize({ width: 568, height: 320 });
+      await startTable(next, mode === 'solo' ? 'multiplayer' : 'solo');
+      const muted = next.getByRole('button', { name: 'Tile voice controls, muted' });
+      await muted.tap();
+      const restored = next.getByRole('slider', { name: 'Tile voice volume' });
+      await expect(restored).toBeInViewport({ ratio: 1 });
+      await next.getByRole('button', { name: 'Unmute tile voices' }).tap();
+      await expect(restored).toHaveValue('50');
+      await restored.press('Home');
+      await next.getByRole('button', { name: 'Unmute tile voices' }).tap();
+      await expect(restored).toHaveValue('90');
+      await restored.press('Escape');
+      await expect(next.getByRole('button', { name: 'Tile voice controls', exact: true })).toBeFocused();
+      await next.goto('/settings');
+      await expect(next.getByRole('slider', { name: 'Sound effects volume' })).toHaveValue('60');
+      await expect(next.getByRole('slider', { name: 'Music volume' })).toHaveValue('70');
+      await expect(next.getByRole('slider', { name: 'Tile voice volume' })).toHaveValue('90');
+    });
+
     test(`${mode} remembers sound effects mute and volume across browser restarts`, async ({
       baseURL, viewport, storageState,
     }) => {

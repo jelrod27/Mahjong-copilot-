@@ -27,6 +27,9 @@ export class AppConstants {
   static readonly GAME_SPEED_KEY = 'game_speed';
   static readonly LIVE_FAAN_METER_KEY = 'live_faan_meter';
   static readonly TILE_VOICE_KEY = 'tile_voice';
+  static readonly TILE_VOICE_ENABLED_KEY = 'tile_voice_enabled';
+  static readonly TILE_VOICE_VOLUME_KEY = 'tile_voice_volume';
+  static readonly DEFAULT_TILE_VOICE_VOLUME = 90;
   static readonly TILE_PALETTE_KEY = 'tile_palette';
   static readonly TABLE_FELT_KEY = 'table_felt';
   static readonly NPC_ROSTER_KEY = 'npc_roster';

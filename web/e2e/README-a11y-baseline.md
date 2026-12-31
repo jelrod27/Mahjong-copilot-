@@ -35,42 +35,43 @@ Walked with real `Tab` presses on the default Desktop Chrome viewport
 
 | Measurement | Value |
 | --- | --- |
-| Board tab stops | **25** |
+| Board tab stops | **26** |
 | …of which player-hand tiles | **14** |
-| …other buttons | 9 |
+| …other buttons | 10 |
 | …scrollable regions | 2 |
 | Concealed hand between turns | **13** tiles |
 
-Order of the eleven non-tile stops with music controls closed
+Order of the twelve non-tile stops with audio controls closed
 
 1. `What does Wall mean?` (glossary)
 2. `Hide Beginner Assist hints`
 3. `Music controls`
 4. `Sound effects controls`
-5. `Leave game and return to play menu`
-6. `Discard pool` (scrollable region)
-7. `Discard tip` (scrollable region)
-8. `Ask Uncle Gam why` (live tutor coach)
-9. `Expand Faan` followed by the projected range and distance
-10. `Expand discard Reading` followed by the discard summary
-11. `Sort hand by suit and number`
+5. `Tile voice controls, muted`
+6. `Leave game and return to play menu`
+7. `Discard pool` (scrollable region)
+8. `Discard tip` (scrollable region)
+9. `Ask Uncle Gam why` (live tutor coach)
+10. `Expand Faan` followed by the projected range and distance
+11. `Expand discard Reading` followed by the discard summary
+12. `Sort hand by suit and number`
 
 …followed by the 14 hand tiles, contiguously and last.
 
 ### Discrepancy with issue #114
 
 Issue #114 quotes "23 board tab stops, **13** of them tiles". The current
-board includes the scrollable discard pool and music controls. The dealer
+board includes the scrollable discard pool and audio controls. The dealer
 opens with 14 playable tiles.
 
 | Moment | Tiles in hand | Tile **tab stops** | Board tab stops |
 | --- | --- | --- | --- |
-| Opening discard turn | 14 | **14** | **25** |
+| Opening discard turn | 14 | **14** | **26** |
 | Between turns (opponents playing, claim windows) | 13 | **0** | — |
 
 - The human is always dealer in hand 1, so at the opening discard turn the hand
   holds 14 tiles — 13 concealed plus the drawn 14th — and every one is its own
-  `<button>` tab stop. 25 = 11 non-tile stops + 14 tiles.
+  `<button>` tab stop. 26 = 12 non-tile stops + 14 tiles.
 - Between turns the concealed hand is 13 tiles, but `PlayerHand` renders them
   `disabled` outside the discard turn. **Disabled buttons are not focusable**,
   so those 13 tiles contribute *zero* tab stops.

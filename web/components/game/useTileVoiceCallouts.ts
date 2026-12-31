@@ -1,39 +1,42 @@
 'use client';
 
-/* eslint-disable react-hooks/exhaustive-deps */
-import { useEffect, useRef, useCallback } from 'react';
-import type { GameState } from '@/models/GameState';
-import { speakTile, type TileVoiceLanguage } from '@/lib/tileVoice';
+import { useEffect, useRef } from 'react';
+import { PlayerAction, type GameState } from '@/models/GameState';
+import { cancelTileVoice, speakTile, type TileVoiceLanguage } from '@/lib/tileVoice';
+import { useAppSelector } from '@/store/hooks';
 
-/**
- * Announces discarded tiles in the user's selected tile-voice language,
- * deduplicating by tile id within a hand and exposing a reset callback for hand boundaries.
- */
+export type TileVoicePreference = 'off' | { language: TileVoiceLanguage; volume: number };
+
+export function useTileVoicePreference(): TileVoicePreference {
+  const language = useAppSelector(s => s.settings.tileVoice);
+  const enabled = useAppSelector(s => s.settings.tileVoiceEnabled);
+  const volume = useAppSelector(s => s.settings.tileVoiceVolume);
+  return enabled && volume > 0 ? { language, volume } : 'off';
+}
+
 export function useTileVoiceCallouts(
   game: GameState | null,
-  tileVoice: 'off' | TileVoiceLanguage,
+  voice: TileVoicePreference,
   humanId: string,
-): { resetVoiceCallouts: () => void } {
-  const lastSpokenDiscardIdRef = useRef<string | undefined>(undefined);
-
-  const resetVoiceCallouts = useCallback(() => {
-    // Tile ids repeat across hands (`dot_7_3`), so clear at every hand boundary.
-    lastSpokenDiscardIdRef.current = undefined;
-  }, []);
+) {
+  const previous = useRef<GameState | null>(null);
+  const enabled = voice !== 'off';
+  useEffect(() => {
+    if (enabled) return cancelTileVoice;
+  }, [enabled]);
 
   useEffect(() => {
-    if (tileVoice === 'off' || !game) return;
-    const tile = game.lastDiscardedTile;
-    const discarderId = game.lastDiscardedBy;
-    if (!tile || !discarderId) return;
-    if (lastSpokenDiscardIdRef.current === tile.id) return;
-    lastSpokenDiscardIdRef.current = tile.id;
-    const discarder = game.players.find(p => p.id === discarderId);
-    const speakerLabel = discarder
-      ? (discarder.id === humanId ? 'You discarded' : `${discarder.name} discarded`)
-      : undefined;
-    speakTile(tile, tileVoice, speakerLabel);
-  }, [game?.lastDiscardedTile?.id, game?.lastDiscardedBy, tileVoice, humanId]);
+    const before = previous.current;
+    // The first snapshot may be a resumed game. Track even muted discards
+    // so changing volume or polling the same room never repeats one.
+    previous.current = game;
+    if (voice === 'off' || !game || before?.id !== game.id || document.hidden ||
+        game.turnHistory.length <= before.turnHistory.length) return;
 
-  return { resetVoiceCallouts };
+    const turn = game.turnHistory.at(-1);
+    if (turn?.action !== PlayerAction.DISCARD || !turn.tile) return;
+    const discarder = game.players.find(p => p.id === turn.playerId);
+    const speaker = discarder?.id === humanId ? 'You' : discarder?.name;
+    speakTile(turn.tile, voice.language, voice.volume, speaker && `${speaker} discarded`);
+  }, [game, voice, humanId]);
 }

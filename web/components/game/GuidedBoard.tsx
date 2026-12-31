@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { NPCS } from '@/content/npcs';
 import CharacterPortrait from '@/components/npc/CharacterPortrait';
 import { canActInClaimWindow } from '@/engine/turnManager';
-import { TileType, tilesMatch, type Tile } from '@/models/Tile';
 import type { GameState } from '@/models/GameState';
 import type { GameController } from './useGameController';
 import { useTileVoicePreference } from './useTileVoiceCallouts';
@@ -17,20 +16,6 @@ import TableAudioControls from './TableAudioControls';
 import PlayerHand from './PlayerHand';
 import RetroTile from './RetroTile';
 import styles from './GuidedBoard.module.css';
-
-function explainSuggestion(tile: Tile, hand: Tile[]) {
-  const others = hand.filter(t => t.id !== tile.id);
-  if (others.some(t => tilesMatch(t, tile))) {
-    return 'You have another copy. Before deciding, check which pair you want to keep.';
-  }
-  if (tile.type === TileType.HONOR) {
-    return 'It stands alone. Winds and dragons need matching tiles and cannot form runs.';
-  }
-  if (others.some(t => t.suit === tile.suit && Math.abs(t.number! - tile.number!) <= 2)) {
-    return 'It has a possible partner. Look for other runs or matching groups you can keep together.';
-  }
-  return 'It has no match and no nearby number in its suit to start a run.';
-}
 
 /** Untimed solo practice. The controller still owns every draw, claim and discard. */
 export default function GuidedBoard({ game, controller, onDiscard }: {
@@ -56,7 +41,9 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
   return (
     <div className={styles.paper} data-testid="game-board-root">
       <header ref={header} className="flex items-center justify-between gap-2 border-b px-4 py-3 text-sm font-semibold sm:px-8">
-        <Link href="/play" className="shrink-0 py-2">← Play menu</Link>
+        <Link href="/play" className="shrink-0 py-2" onNavigate={event => {
+          if (!controller.confirmLeave()) event.preventDefault();
+        }}>← Play menu</Link>
         <span className="text-center text-balance">Guided hand · Untimed</span>
         <TableAudioControls header={header} />
       </header>
@@ -98,6 +85,7 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
 
         <div className="pt-2">
           <PlayerHand
+            arrowNavigation
             tiles={you.hand}
             onTileSelect={controller.selectTile}
             selectedTileId={selected?.id}
@@ -142,8 +130,8 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
           />
         )}
         {showHint && discardTurn && suggestion && (
-          <p role="status" className="mx-auto max-w-lg text-sm sm:text-base">
-            <strong>Try {suggestion.nameEnglish}.</strong> {explainSuggestion(suggestion, you.hand)}
+          <p role="status" className={`${styles.hint} mx-auto max-w-lg rounded-lg bg-elevated px-3 py-2 text-sm sm:text-base`}>
+            {controller.tutorAdvice?.message}
           </p>
         )}
 

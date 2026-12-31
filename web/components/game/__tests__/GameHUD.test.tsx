@@ -16,6 +16,7 @@ describe('GameHUD round progress denominator', () => {
   it('shows round denominator R2/4 · H3 in compact full-match mode', () => {
     render(
       <GameHUD
+        confirmLeave={() => true}
         wallCount={42}
         prevailingWind={WindTile.SOUTH}
         turnPhase="discard"
@@ -33,6 +34,7 @@ describe('GameHUD round progress denominator', () => {
   it('shows R1/1 · H2 in quick-match mode', () => {
     render(
       <GameHUD
+        confirmLeave={() => true}
         wallCount={55}
         prevailingWind={WindTile.EAST}
         turnPhase="discard"

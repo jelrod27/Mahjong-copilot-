@@ -270,6 +270,7 @@ function GameSession({ searchParams, floorDef, playFloor }: GameEntryProps & { f
         <div inert={paused}>
           <PrototypeVariantProvider>
           <GameBoard
+            confirmLeave={controller.confirmLeave}
             tableNotice={tableNotice}
             gameState={controller.game}
             match={controller.match}

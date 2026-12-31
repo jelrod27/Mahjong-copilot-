@@ -35,8 +35,8 @@ Walked with real `Tab` presses on the default Desktop Chrome viewport
 
 | Measurement | Value |
 | --- | --- |
-| Board tab stops | **26** |
-| …of which player-hand tiles | **14** |
+| Board tab stops | **13** |
+| …of which player-hand tiles | **1** |
 | …other buttons | 10 |
 | …scrollable regions | 2 |
 | Concealed hand between turns | **13** tiles |
@@ -56,42 +56,19 @@ Order of the twelve non-tile stops with audio controls closed
 11. `Expand discard Reading` followed by the discard summary
 12. `Sort hand by suit and number`
 
-…followed by the 14 hand tiles, contiguously and last.
+The rack comes last. All 14 opening tiles are buttons, with one in the Tab
+order. Left and Right wrap around the rack. Home and End reach its edges.
+Moving focus preserves the current selection. Space or Enter selects a tile,
+then Tab reaches Discard and Shift+Tab returns to the last focused tile.
 
-### Discrepancy with issue #114
-
-Issue #114 quotes "23 board tab stops, **13** of them tiles". The current
-board includes the scrollable discard pool and audio controls. The dealer
-opens with 14 playable tiles.
-
-| Moment | Tiles in hand | Tile **tab stops** | Board tab stops |
-| --- | --- | --- | --- |
-| Opening discard turn | 14 | **14** | **26** |
-| Between turns (opponents playing, claim windows) | 13 | **0** | — |
-
-- The human is always dealer in hand 1, so at the opening discard turn the hand
-  holds 14 tiles — 13 concealed plus the drawn 14th — and every one is its own
-  `<button>` tab stop. 26 = 12 non-tile stops + 14 tiles.
-- Between turns the concealed hand is 13 tiles, but `PlayerHand` renders them
-  `disabled` outside the discard turn. **Disabled buttons are not focusable**,
-  so those 13 tiles contribute *zero* tab stops.
-
-So **13 is a hand size, never a tab-stop count.** The specs assert it as what it
-is: 13 tiles present, all disabled, all still announcing their identity, and
-zero of them focusable. Pinning "13 tile tab stops" would have meant asserting
-something that has never been true of this board.
+Between turns, all 13 concealed tiles remain readable and disabled, so
+the rack contributes zero tab stops.
 
 ### What moves these numbers
 
-- **The Discard button is not counted.** It is rendered but `disabled` until a
-  tile is selected, so it takes no tab stop. Selecting a tile adds it, making
-  27, positioned exactly two `Shift+Tab` stops back from the first hand tile.
-  A dedicated spec pins this.
-- **The count is seed-dependent.** Other dates can reach 27, because a hand
-  holding a flower renders an extra `What does Bonus Tile mean?` glossary
-  button. This is why the fixture date is pinned rather than using "today".
-- Kong / Mahjong buttons appear conditionally on the discard turn and would add
-  stops on seeds that allow them.
+- Selecting a tile enables Discard, bringing the total to 14.
+- A flower adds a Bonus Tile glossary button.
+- Kong and Mahjong buttons appear when their actions become available.
 
 ## Tile states: what the board actually announces
 
@@ -102,11 +79,12 @@ as `Mahjong tile: <name>. <states>.` The states the current UI can emit:
 | --- | --- | --- |
 | Selected | `selected` | tile is the chosen discard |
 | Suggested | `suggested discard` | the tutor's recommended discard |
+| Lower claim risk | `lower claim risk` | Play with Hints marks every copy when all four are visible |
 | Beginner Assist grade | `Beginner Assist: GOOD \| OK \| KEEP` | display mode `tutor` (default) |
 | Shanten heat | `Shanten heat: tenpai after discard \| close to winning \| far from winning \| all discards equal` | display mode `shantenHeat`; this is distance-from-winning, **not** a danger reading |
 | Disabled | native `disabled` attribute | not the player's discard turn |
 
-All five are asserted.
+The practice component test checks lower claim risk. Daily Hand covers the other five states.
 
 ### States named in #114 that do not exist yet
 

@@ -17,7 +17,7 @@ import type { DisplayMode, GameSpeed } from '@/store/actions/settingsActions';
 import type { FaanProjection } from '@/engine/faanProjection';
 import soundManager from '@/lib/soundManager';
 import musicEngine from '@/lib/musicEngine';
-import { loadGame, type MatchSaveSlot } from '@/lib/matchStorage';
+import { loadGame, saveGame, type MatchSaveSlot } from '@/lib/matchStorage';
 import { loadGamePreferences } from '@/lib/settingsStorage';
 import { useMatchPersistence } from './useMatchPersistence';
 import { useLearningAids } from './useLearningAids';
@@ -94,6 +94,7 @@ export interface TenpaiStatus {
 }
 
 export interface GameController {
+  confirmLeave: () => boolean;
   game: GameState | null;
   match: MatchState | null;
   storageBlocked: boolean;
@@ -255,6 +256,13 @@ export default function useGameController(
   const foundHumanIndex = game ? game.players.findIndex(p => p.id === HUMAN_ID) : -1;
   const humanIndex = foundHumanIndex >= 0 ? foundHumanIndex : 0;
 
+  // Delegate to the engine's authoritative self-draw gate (winning shape +
+  // drawn tile in hand + minimum faan) rather than a bare structural check —
+  // otherwise the button renders on hands the engine silently rejects (a dead
+  // button). This mirrors how the claim path uses getLegalClaims and how every
+  // AI tier already gates on canDeclareSelfDrawnWin.
+  const canDeclareWin = game ? canDeclareSelfDrawnWin(game, humanIndex) : false;
+
   const {
     suggestedTileId,
     tutorAdvice,
@@ -266,6 +274,7 @@ export default function useGameController(
     resetLearningAids,
   } = useLearningAids({
     game,
+    canDeclareWin,
     humanIndex,
     claimOptions,
     showTutor,
@@ -363,6 +372,25 @@ export default function useGameController(
 
   // Neither saving nor finishing this table may change another table's save.
   useMatchPersistence(match, game, storageBlocked ? null : saveSlot);
+
+  function confirmLeave() {
+    if (!game || !match || match.phase === 'finished') return true;
+    if (!saveSlot || (saveSlot === 'daily' && game.seed !== dailySeed())) {
+      // The opening draw is automatic. Only warn after a player decision.
+      const played = game.turnHistory.some(turn => turn.playerId === HUMAN_ID)
+        || game.players[humanIndex].melds.length > 0
+        || game.actionLog?.some(entry => entry.playerId === HUMAN_ID && entry.type !== 'DRAW');
+      return !played || window.confirm("Leave this hand? You can't resume it later.");
+    }
+
+    // A past autosave doesn't guarantee that the current hand can be written.
+    // Never overwrite a slot whose original save we couldn't read.
+    if (storageBlocked || !saveGame(match, game, saveSlot)) {
+      return window.confirm("Couldn't save your latest moves on this device. Leave anyway? Cancel to keep playing.");
+    }
+    const destination = saveSlot === 'solo' ? 'Play' : saveSlot === 'daily' ? 'today’s Daily Hand' : 'this Parlour floor';
+    return window.confirm(`Hand saved on this device. Leave now and resume from ${destination}?`);
+  }
 
   const continueToNextHand = useCallback(() => {
     const currentMatch = matchRef.current;
@@ -539,13 +567,6 @@ export default function useGameController(
 
   const kongOptions = computeSelfKongOptions(game, humanIndex);
   const canDeclareKong = kongOptions.length > 0;
-
-  // Delegate to the engine's authoritative self-draw gate (winning shape +
-  // drawn tile in hand + minimum faan) rather than a bare structural check —
-  // otherwise the button renders on hands the engine silently rejects (a dead
-  // button). This mirrors how the claim path uses getLegalClaims and how every
-  // AI tier already gates on canDeclareSelfDrawnWin.
-  const canDeclareWin = game ? canDeclareSelfDrawnWin(game, humanIndex) : false;
 
   // A complete winning shape that the engine refuses purely because it's under
   // the faan floor. We don't show a dead Mahjong button for it (canDeclareWin
@@ -843,7 +864,7 @@ export default function useGameController(
   }
 
   return {
-    game, match, storageBlocked, selectedTileId, suggestedTileId, tutorAdvice, tenpaiStatus,
+    game, match, storageBlocked, confirmLeave, selectedTileId, suggestedTileId, tutorAdvice, tenpaiStatus,
     tileClassifications, heatOverlays, claimOptions, claimTimer, turnTimer, turnTimeout, isGameOver, isMatchOver,
     scoringResult: match?.phase === 'betweenHands'
       ? match.handResults.at(-1)?.scoringResult ?? null

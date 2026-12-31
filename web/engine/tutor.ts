@@ -19,6 +19,7 @@ export function getTutorAdvice(
   gameState: GameState,
   playerIndex: number,
   availableClaims: AvailableClaim[] = [],
+  canDeclareWin?: boolean,
 ): TutorAdvice | null {
   const player = gameState.players[playerIndex];
 
@@ -29,7 +30,7 @@ export function getTutorAdvice(
 
   // 2. Discard Phase Advice
   if (gameState.turnPhase === 'discard' && gameState.currentPlayerIndex === playerIndex) {
-    return buildDiscardAdvice(gameState, player.hand, playerIndex);
+    return buildDiscardAdvice(gameState, player.hand, playerIndex, canDeclareWin);
   }
 
   return null;
@@ -81,20 +82,20 @@ interface ScoredTile {
   tile: Tile;
   shanten: number;
   score: number;
-  reason: string;
 }
 
 function buildDiscardAdvice(
   gameState: GameState,
   hand: Tile[],
   playerIndex: number,
+  canDeclareWin?: boolean,
 ): TutorAdvice | null {
-  // Check if player can win (accounting for exposed melds)
+  // The live controller also knows whether the table’s faan minimum is met.
   const melds = gameState.players[playerIndex].melds;
-  if (canPlayerWin(hand, melds)) {
+  if (canDeclareWin ?? canPlayerWin(hand, melds)) {
     return {
       type: 'general',
-      message: "You have a winning hand! Press [ WIN! ] to claim victory.",
+      message: "You have a winning hand! Choose Mahjong to win.",
     };
   }
 
@@ -125,9 +126,7 @@ function buildDiscardAdvice(
     let score = shanten * 100 + danger * 5 - priority * 2;
     if (safe) score -= 20;
 
-    const reason = explainTileForDiscard(tile, hand, gameState, playerIndex, safe);
-
-    return { tile, shanten, score, reason };
+    return { tile, shanten, score };
   });
 
   // Sort: lowest score is best to discard
@@ -139,6 +138,10 @@ function buildDiscardAdvice(
 
   // Tenpai on the current hand, or after the suggested discard (post-draw)
   const handAfterBest = nonBonus.filter(t => t.id !== best.tile.id);
+  // Two physical copies of the same face are the same discard decision.
+  const tie = scores.find(s => s.score === best.score && tileKey(s.tile) !== tileKey(best.tile));
+  const tieNote = tie ? ` ${tie.tile.nameEnglish} is equally good.` : '';
+  const suggestion = `Discard ${best.tile.nameEnglish}.`;
   // `findTenpaiWaits` appends a prototype tile and asks `canPlayerWin`, which
   // accepts exactly 14 effective tiles — so it must be handed a hand of 13.
   // Mid-turn the player holds 14 (drawn, and still owing a discard), and
@@ -150,12 +153,15 @@ function buildDiscardAdvice(
   const tenpaiHand = currentShanten === 0 && isReadyHand(nonBonus) ? nonBonus
     : best.shanten === 0 && isReadyHand(handAfterBest) ? handAfterBest
     : null;
-  if (tenpaiHand) {
-    const waits = findTenpaiWaits(tenpaiHand, melds);
-    const waitNames = waits.map(t => t.nameEnglish);
+  const waitNames = tenpaiHand ? findTenpaiWaits(tenpaiHand, melds).map(t => t.nameEnglish) : [];
+  if (waitNames.length) {
+    const waitText = waitNames.length > 3
+      ? `${waitNames.slice(0, 2).join(', ')} or ${waitNames.length - 2} other tiles`
+      : waitNames.join(' or ');
+    const ready = `You are one tile away. Wait for ${waitText}.`;
     return {
       type: 'discard',
-      message: `TENPAI! One tile away from winning! Waiting for: ${waitNames.join(', ')}`,
+      message: tenpaiHand === handAfterBest ? `${suggestion} ${ready}${tieNote}` : ready,
       suggestedTileId: best.tile.id,
       tileClassifications,
       isTenpai: true,
@@ -163,88 +169,43 @@ function buildDiscardAdvice(
     };
   }
 
-  const closingNote =
-    Math.min(currentShanten, best.shanten) <= 1
-      ? ' Your hand stays close to winning.'
-      : ' Your hand stays the same distance from winning.';
-
   return {
     type: 'discard',
-    message: `Discard ${best.tile.nameEnglish}: ${best.reason}${closingNote}`,
+    message: `${suggestion} ${explainDiscard(best.tile, handAfterBest)}${tieNote}`,
     suggestedTileId: best.tile.id,
     tileClassifications,
   };
 }
 
-/**
- * Build a concrete, beginner-readable reason for why a specific tile is a
- * candidate for discard. Reasons reference the hand's actual shape — pairs,
- * adjacent sequence partners, honor value relative to seat/prevailing wind —
- * instead of vague "distance from winning" copy. PRD GAME-04 acceptance.
- *
- * Returned phrase starts with lowercase and contains no trailing period so
- * the caller can compose it into "Discard {name}: {reason}{closingNote}".
- */
-function explainTileForDiscard(
-  tile: Tile,
-  hand: Tile[],
-  gameState: GameState,
-  playerIndex: number,
-  safe: boolean,
-): string {
-  const key = tileKey(tile);
-  const sameKeyCount = hand.filter(t => tileKey(t) === key).length;
-  const player = gameState.players[playerIndex];
+// Describe one group that can still be made after this exact copy leaves.
+// A run containing a remaining copy explains why breaking a pair can work.
+function explainDiscard(tile: Tile, remaining: Tile[]): string {
+  const copies = remaining.filter(t => tileKey(t) === tileKey(tile)).length;
+  if (copies === 3) return 'You still have three matching tiles for a pung.';
+  if (copies === 2) return 'You give up a pung but keep a pair.';
 
-  if (sameKeyCount >= 3) {
-    return 'this completes a pung in your hand — keep it';
+  const runs = remaining.filter(t => t.type === TileType.SUIT && [1, 2].every(step =>
+    remaining.some(other => other.suit === t.suit && other.number === t.number! + step),
+  ));
+  const nearby = tile.type === TileType.SUIT && remaining.some(t => t.suit === tile.suit && t.number !== undefined &&
+    tile.number !== undefined && Math.abs(t.number - tile.number) <= 2);
+  const run = runs.find(t => t.suit === tile.suit && tile.number !== undefined &&
+    t.number! <= tile.number && t.number! + 2 >= tile.number) ??
+    runs.find(t => t.suit === tile.suit) ?? runs[0];
+  const pair = remaining.find((t, i) => remaining.some((other, j) => j > i && tileKey(other) === tileKey(t)));
+  const group = run ? `the ${run.number}–${run.number! + 1}–${run.number! + 2} ${run.suit} run`
+    : pair ? `a pair of ${pair.nameEnglish} tiles` : null;
+
+  if (copies === 1) {
+    return group ? `You split a pair but keep ${group}.` : 'You split a pair and keep one copy for a new group.';
   }
-  if (sameKeyCount === 2) {
-    return 'this forms a pair — could grow into a pung if you draw or claim a third';
+  if (!nearby) {
+    if (group) return `This tile is isolated. You keep ${group}.`;
+    return tile.type === TileType.HONOR ? 'It has no match and cannot form a run.'
+      : 'It has no match or nearby number in its suit.';
   }
-
-  if (tile.type === TileType.HONOR) {
-    if (tile.suit === TileSuit.DRAGON) {
-      return 'this is an isolated dragon — discarding loses dragon-pung potential, which would score fan';
-    }
-    if (tile.suit === TileSuit.WIND) {
-      const isSeat = tile.wind === player.seatWind;
-      const isPrev = tile.wind === gameState.prevailingWind;
-      if (isSeat && isPrev) {
-        return 'this is both your seat wind and the prevailing wind — a pung would score double fan';
-      }
-      if (isSeat) {
-        return 'this is your seat wind — a pung would score fan';
-      }
-      if (isPrev) {
-        return 'this is the prevailing wind — a pung would score fan';
-      }
-      return safe
-        ? 'this wind matches neither your seat nor the prevailing wind, and many copies are already visible — a safe discard'
-        : "this wind matches neither your seat nor the prevailing wind, so a pung of it can't score fan";
-    }
-  }
-
-  if (tile.type === TileType.SUIT && tile.number !== undefined) {
-    const num = tile.number;
-    const otherSameSuit = hand.filter(
-      t => t.id !== tile.id && t.suit === tile.suit && t.number !== undefined,
-    );
-    const hasAdjacent = otherSameSuit.some(t => Math.abs((t.number ?? 0) - num) === 1);
-    const hasGap = otherSameSuit.some(t => Math.abs((t.number ?? 0) - num) === 2);
-
-    if (hasAdjacent) {
-      return 'this sits next to another tile in your hand — it could complete a sequence (chow)';
-    }
-    if (hasGap) {
-      return 'this is two away from another suit tile — it could fill a gap in a sequence';
-    }
-    return safe
-      ? "this doesn't pair with anything and doesn't fit into a sequence, and many copies are already visible — a safe discard"
-      : "this doesn't pair with anything in your hand and doesn't fit into a sequence";
-  }
-
-  return 'this is loosely connected to your hand';
+  if (group) return `You lose a possible run but keep ${group}.`;
+  return 'You give up a possible run. Look for a pair or a new run on the next draw.';
 }
 
 function classifyTiles(scores: ScoredTile[]): TileClassification[] {

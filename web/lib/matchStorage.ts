@@ -73,8 +73,8 @@ function isBrowser(): boolean {
   }
 }
 
-export function saveGame(match: MatchState | null, game: GameState | null, slot: MatchSaveSlot = 'solo'): void {
-  if (!isBrowser()) return;
+export function saveGame(match: MatchState | null, game: GameState | null, slot: MatchSaveSlot = 'solo'): boolean {
+  if (!isBrowser()) return false;
   try {
     const payload: SavedGame = {
       match: match?.phase === 'playing' && game ? { ...match, currentHand: game } : match,
@@ -83,8 +83,9 @@ export function saveGame(match: MatchState | null, game: GameState | null, slot:
       version: SAVE_VERSION,
     };
     localStorage.setItem(keyFor(slot), JSON.stringify(payload));
+    return true;
   } catch {
-    // Storage quota exceeded or private mode — silently ignore.
+    return false;
   }
 }
 

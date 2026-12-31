@@ -1,6 +1,7 @@
 'use client';
 
 import { memo } from 'react';
+import { Star } from 'lucide-react';
 import { Tile, TileType, isHiddenTile } from '@/models/Tile';
 import { tileArtSrc } from '@/lib/tileArt';
 import { useTilePalette } from './TilePaletteContext';
@@ -20,6 +21,8 @@ interface RetroTileProps {
   isNewlyDrawn?: boolean;
   onClick?: () => void;
   disabled?: boolean;
+  tabIndex?: number;
+  lowerRisk?: boolean;
   tutorColor?: 'green' | 'orange' | 'red';
   tutorLabel?: 'GOOD' | 'OK' | 'KEEP';
   heatOverlay?: TileHeatOverlay;
@@ -39,7 +42,7 @@ const TUTOR_COLORS: Record<string, string> = {
 function RetroTile({
   tile, size = 'md', showBack = false, isSelected = false, isSuggested = false,
   isLastDiscarded = false, isNewlyDrawn = false, onClick, disabled = false,
-  tutorColor, tutorLabel, heatOverlay, paletteOverride,
+  tutorColor, tutorLabel, heatOverlay, paletteOverride, tabIndex, lowerRisk,
 }: RetroTileProps) {
   const ctxPalette = useTilePalette();
   const showNumerals = useTileDisplay();
@@ -53,6 +56,7 @@ function RetroTile({
   const accessibilityState = [
     isSelected ? 'selected' : null,
     isSuggested ? 'suggested discard' : null,
+    lowerRisk ? 'lower claim risk' : null,
     tutorLabel ? `Beginner Assist: ${tutorLabel}` : null,
     heatOverlay?.ariaLabel ?? null,
   ].filter(Boolean).join(', ');
@@ -91,6 +95,7 @@ function RetroTile({
         onClick={onClick}
         disabled={disabled}
         type="button"
+        tabIndex={tabIndex}
         aria-label="Face-down tile"
       >
         {backContent}
@@ -175,10 +180,16 @@ function RetroTile({
       onClick={onClick}
       disabled={disabled}
       type="button"
+      tabIndex={tabIndex}
       aria-label={tileAriaLabel}
-      className="transition-transform duration-200 ease-ds-out hover:enabled:-translate-y-0.5 hover:enabled:scale-[1.03] disabled:cursor-default disabled:opacity-[0.88]"
+      className="relative transition-transform duration-200 ease-ds-out hover:enabled:-translate-y-0.5 hover:enabled:scale-[1.03] disabled:cursor-default disabled:opacity-[0.88]"
     >
       {tileContent}
+      {isSuggested && (
+        <span aria-hidden="true" className="pointer-events-none absolute -top-1 left-1/2 z-10 flex size-4 -translate-x-1/2 items-center justify-center rounded-full border border-[#40270a] bg-[#ffdb70] text-[#40270a]">
+          <Star className="size-2.5 fill-current" />
+        </span>
+      )}
     </button>
   );
 }

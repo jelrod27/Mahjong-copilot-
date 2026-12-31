@@ -146,6 +146,7 @@ describe('display overlays', () => {
 
     const { result } = render({ displayMode: 'tutor', showTutor: true });
 
+    expect(getTutorAdviceMock).toHaveBeenCalledWith(result.current.game, 0, [], false);
     expect(result.current.tutorAdvice).not.toBeNull();
     expect(result.current.suggestedTileId).toBe('t2');
   });

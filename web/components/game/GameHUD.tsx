@@ -16,6 +16,7 @@ export interface PracticeControls {
 }
 
 interface GameHUDProps {
+  confirmLeave: () => boolean;
   practice?: PracticeControls;
   wallCount: number;
   prevailingWind: WindTile;
@@ -80,6 +81,7 @@ export default function GameHUD({
   handNumber,
   matchMode,
   practice,
+  confirmLeave,
 }: GameHUDProps) {
   const header = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -91,19 +93,9 @@ export default function GameHUD({
   const roundIndex = ROUND_INDEX[prevailingWind] ?? 1;
 
   const leaveToMenu = () => {
-    if (practice) {
-      if (window.confirm('Leave this untimed hand and return to practice? This hand is not saved.')) {
-        router.replace('/practice');
-      }
-      return;
-    }
-    if (
-      window.confirm(
-        'Leave this game and return to the play menu? Your progress in this hand will be lost.',
-      )
-    ) {
-      router.push('/play');
-    }
+    if (!confirmLeave()) return;
+    if (practice) router.replace('/practice');
+    else router.push('/play');
   };
 
   const toggleAssist = () => {

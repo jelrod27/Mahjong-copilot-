@@ -36,6 +36,7 @@ export default function PracticeGame() {
     <>
       {tileVoice !== 'off' && <VoiceSubtitle />}
       <GameBoard
+        confirmLeave={controller.confirmLeave}
         gameState={controller.game}
         npcSeatsOverride={getRoster(roster).seats}
         humanPlayerId="human-player"

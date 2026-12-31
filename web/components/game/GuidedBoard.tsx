@@ -9,6 +9,7 @@ import type { GameState } from '@/models/GameState';
 import type { GameController } from './useGameController';
 import { useTileVoicePreference } from './useTileVoiceCallouts';
 import ActionBar from './ActionBar';
+import { useDiscardFocus } from './useDiscardFocus';
 import ConcealedCount from './ConcealedCount';
 import DiscardPool from './DiscardPool';
 import ExposedMelds from './ExposedMelds';
@@ -30,6 +31,7 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
   const actor = game.players[game.currentPlayerIndex];
   const discarder = game.players.find(p => p.id === game.lastDiscardedBy);
   const discardTurn = actor === you && game.turnPhase === 'discard';
+  const { rackRef, discard } = useDiscardFocus(discardTurn, onDiscard);
   const canClaim = controller.claimOptions.length > 0 && canActInClaimWindow(game, you.id);
   const selected = you.hand.find(t => t.id === controller.selectedTileId);
   const suggestion = you.hand.find(t => t.id === controller.suggestedTileId);
@@ -83,7 +85,7 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
           )}
         </div>
 
-        <div className="pt-2">
+        <div ref={rackRef} className="pt-2">
           <PlayerHand
             arrowNavigation
             tiles={you.hand}
@@ -107,7 +109,7 @@ export default function GuidedBoard({ game, controller, onDiscard }: {
             canDeclareWin={controller.canDeclareWin}
             claimOptions={controller.claimOptions}
             discardedTile={game.lastDiscardedTile}
-            onDiscard={onDiscard}
+            onDiscard={discard}
             onKong={controller.declareKong}
             onWin={controller.declareWin}
             onClaimBest={controller.claimBest}

@@ -17,6 +17,7 @@ import { discardLabel } from './discardLabel';
 import GameHUD, { type PracticeControls } from './GameHUD';
 import PracticeHints, { lowerRiskDiscards } from './PracticeHints';
 import ActionBar from './ActionBar';
+import { useDiscardFocus } from './useDiscardFocus';
 import ExposedMelds from './ExposedMelds';
 import TutorPanel from './TutorPanel';
 import GlossaryTerm from './GlossaryTerm';
@@ -154,7 +155,9 @@ export default function GameBoard({
     humanPlayerId,
   ]);
 
-  const canDiscard = isHumanTurn && gameState.turnPhase === 'discard' && !!selectedTileId;
+  const discardTurn = isHumanTurn && gameState.turnPhase === 'discard';
+  const { rackRef, discard } = useDiscardFocus(discardTurn, onDiscard);
+  const canDiscard = discardTurn && !!selectedTileId;
   const selectedTile = humanPlayer.hand.find(tile => tile.id === selectedTileId);
   // True while the human still owes an answer to an open claim window. The
   // window is simultaneous, so this is an eligibility question, not a turn
@@ -357,7 +360,7 @@ export default function GameBoard({
                 game={gameState}
                 humanPlayerId={humanPlayerId}
                 faanProjection={faanProjection ?? null}
-                suggestion={suggested?.nameEnglish}
+                suggestion={tutor ? suggested?.nameEnglish : undefined}
                 lastDiscard={lastDiscard}
               >
                 {tutor}
@@ -562,7 +565,7 @@ export default function GameBoard({
         )}
 
         {/* Player hand — wraps to two rows on narrow screens (PlayerHand.tsx) */}
-        <div className="game-rack w-full max-w-full">
+        <div ref={rackRef} className="game-rack w-full max-w-full">
           <PlayerHand
             arrowNavigation
             lowerRiskIds={lowerRisk}
@@ -571,7 +574,7 @@ export default function GameBoard({
             suggestedTileId={suggestedTileId}
             onTileSelect={onTileSelect}
             lastDrawnTileId={gameState.lastDrawnTile?.id}
-            disabled={!isHumanTurn || gameState.turnPhase !== 'discard'}
+            disabled={!discardTurn}
             tileClassifications={tileClassifications}
             heatOverlays={heatOverlays}
           />
@@ -596,7 +599,7 @@ export default function GameBoard({
             claimOptions={claimOptions}
             discardedTile={gameState.lastDiscardedTile}
             selectedTileName={selectedTile?.nameEnglish}
-            onDiscard={onDiscard}
+            onDiscard={discard}
             onKong={onKong}
             onWin={onWin}
             onClaimBest={onClaimBest}

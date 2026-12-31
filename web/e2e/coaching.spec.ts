@@ -1,4 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openDailyHand, tabUntil } from './helpers/dailyHandKeyboard';
+import { initializeMatch } from '../engine/matchManager';
+import { applyAction } from '../engine/turnManager';
+import { SAVE_VERSION } from '../lib/savedGameValidator';
+import { tileKey } from '../models/Tile';
 
 test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
 
@@ -123,4 +128,68 @@ test('leaving an untouched guided hand needs no warning', async ({ page }) => {
   await page.getByRole('link', { name: /Play menu/ }).click();
   await expect(page).toHaveURL(/\/play$/);
   expect(warned).toBe(false);
+});
+
+test('the next discard turn returns keyboard focus to the enabled rack', async ({ page }) => {
+  await openDailyHand(page);
+  const tiles = page.getByTestId('human-hand-tile');
+  const stop = tiles.locator('button[tabindex="0"]');
+  const discard = page.getByTestId('discard-tile-button');
+  await tabUntil(page, 'the rack', focus => focus.isHandTile);
+  for (let turn = 0; turn < 2; turn++) {
+    await expect(stop).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(discard).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(tiles).toHaveCount(13);
+    if (turn === 0) await expect(tiles).toHaveCount(14);
+  }
+});
+
+test('the next turn leaves focus on a control chosen between turns', async ({ page }) => {
+  await openDailyHand(page);
+  const tiles = page.getByTestId('human-hand-tile');
+  await tabUntil(page, 'the rack', focus => focus.isHandTile);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(tiles).toHaveCount(13);
+  const coach = page.getByRole('button', { name: /Coach tools/ });
+  await coach.focus();
+  await expect(tiles).toHaveCount(14);
+  await expect(coach).toBeFocused();
+});
+
+test('a hand below the faan minimum does not offer a missing explanation', async ({ page }) => {
+  const match = initializeMatch({
+    seed: 'shortfall', mode: 'quick', difficulty: 'easy',
+    playerNames: ['You', 'Yuki', 'Hana', 'Mei'], humanPlayerId: 'human-player',
+  });
+  const game = applyAction(match.currentHand!, match.humanPlayerId, { type: 'DRAW' })!;
+  game.minFaan = 8;
+  // Redistribute the actual deal to make four runs and a pair without
+  // duplicating any physical tile. A prior discard rules out Heavenly Hand.
+  const [player, ...others] = game.players;
+  const pool = [...game.wall, ...game.deadWall, ...game.players.flatMap(p => p.hand)];
+  player.hand = [
+    'dot_1', 'dot_2', 'dot_3', 'bamboo_3', 'bamboo_4', 'bamboo_5',
+    'character_4', 'character_5', 'character_6', 'dot_7', 'dot_8', 'dot_9', 'dot_2', 'dot_2',
+  ].map(face => {
+    const index = pool.findIndex(tile => tileKey(tile) === face);
+    if (index < 0) throw new Error(`Fixture is missing ${face}`);
+    return pool.splice(index, 1)[0];
+  });
+  game.lastDrawnTile = player.hand.at(-1);
+  for (const opponent of others) opponent.hand = pool.splice(0, 13);
+  game.deadWall = pool.splice(0, game.deadWall.length);
+  game.discardPile = [pool.pop()!];
+  game.playerDiscards[others[2].id] = game.discardPile;
+  game.wall = pool;
+  const saved = { match: { ...match, currentHand: game }, game, version: SAVE_VERSION, savedAt: new Date().toISOString() };
+  await page.addInitScript(save => localStorage.setItem('mahjong_match_in_progress', save), JSON.stringify(saved));
+  await openTable(page, '/play/game');
+  await expect(page.getByTestId('win-short-notice')).toBeVisible();
+  await expect(page.getByRole('button', { name: /suggested discard/ })).toBeVisible();
+  await expect(page.getByTestId('mobile-coach-drawer')).not.toContainText('Why');
 });

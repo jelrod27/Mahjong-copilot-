@@ -286,15 +286,18 @@ const CLAIM_RESOLUTION: Record<'claim' | 'chow', string> = {
 async function discardOneTileByKeyboard(page: Page, log: PlayLog): Promise<void> {
   const handBefore = await page.locator('[data-testid="human-hand-tile"]').count();
 
-  const tile = await tabUntil(page, 'a tile in the player hand', (f) => f.isHandTile);
+  const current = await readFocus(page);
+  const tile = current?.isHandTile
+    ? current
+    : (await tabUntil(page, 'a tile in the player hand', (f) => f.isHandTile)).target;
   // The tile announces itself — that identity is what a screen-reader user
   // chooses on, so a silent tile is a failure even if the click would work.
-  expect(tile.target.label, 'a hand tile must announce its own identity').toMatch(
+  expect(tile.label, 'a hand tile must announce its own identity').toMatch(
     /^Mahjong tile: /,
   );
-  await expectVisibleFocusIndicator(page, `hand tile "${tile.target.label}"`);
+  await expectVisibleFocusIndicator(page, `hand tile "${tile.label}"`);
   await page.keyboard.press('Enter');
-  log.selectedTiles.push(tile.target.label);
+  log.selectedTiles.push(tile.label);
 
   const discardButton = page.getByTestId('discard-tile-button');
   await expect(discardButton, 'selecting a tile must arm the Discard button').toBeEnabled();
@@ -315,7 +318,7 @@ async function discardOneTileByKeyboard(page: Page, log: PlayLog): Promise<void>
       if (attempt === 4) {
         throw new Error(
           `Discard never landed after ${attempt} keyboard confirmations ` +
-            `(hand stayed at ${handBefore} tiles, tile "${tile.target.label}").`,
+            `(hand stayed at ${handBefore} tiles, tile "${tile.label}").`,
         );
       }
     }

@@ -62,7 +62,9 @@ Moving focus preserves the current selection. Space or Enter selects a tile,
 then Tab reaches Discard and Shift+Tab returns to the last focused tile.
 
 Between turns, all 13 concealed tiles remain readable and disabled, so
-the rack contributes zero tab stops.
+the rack contributes zero tab stops. After a keyboard discard, focus returns to
+the enabled rack on the next discard turn if focus is still on the page body.
+A player who moved to another control keeps focus there.
 
 ### What moves these numbers
 
@@ -162,10 +164,6 @@ stop is identifiable. Naming them costs nothing and keeps that guarantee true.
 
 ## Pre-existing behaviour worth knowing
 
-`useGameController` debounces human actions on a 200 ms window, and the
-*machine-driven* auto-draw that hands the player their 14th tile passes through
-that same guard. A discard confirmed within 200 ms of the tile arriving is
-therefore rejected — the board answers with a shake and an "invalid" cue, and
-the player presses again. The keyboard driver retries the same way. This is
-existing game behaviour, affects mouse and keyboard players equally, and was
-deliberately left alone.
+`useGameController` debounces human actions for 200 ms. The keyboard driver
+retries a rejected confirmation and checks that the tile left the hand.
+Automatic draws and forced passes bypass the debounce window.

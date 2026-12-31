@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {
   BOARD_TAB_STOPS,
   CONCEALED_HAND_TILES,
-  OPENING_HAND_TILE_STOPS,
+  OPENING_HAND_TILES,
   expectFocusWithin,
   expectVisibleFocusIndicator,
   openDailyHand,
@@ -135,7 +135,7 @@ test.describe('Daily Hand — player hand semantics', () => {
     await openDailyHand(page);
 
     const tiles = page.locator('[data-testid="human-hand-tile"] button');
-    await expect(tiles).toHaveCount(OPENING_HAND_TILE_STOPS);
+    await expect(tiles).toHaveCount(OPENING_HAND_TILES);
 
     const labels = await tiles.evaluateAll((els) =>
       els.map((el) => ({
@@ -218,7 +218,7 @@ test.describe('Daily Hand — player hand semantics', () => {
       .locator('[data-testid="human-hand-tile"] button')
       .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''));
 
-    expect(labels.length).toBe(OPENING_HAND_TILE_STOPS);
+    expect(labels.length).toBe(OPENING_HAND_TILES);
     for (const label of labels) {
       expect(label).toMatch(/^Mahjong tile: \S/);
       expect(
@@ -346,8 +346,8 @@ test.describe('Daily Hand — tab order baseline', () => {
     const tileStops = stops.filter((s) => s.isHandTile);
     expect(
       tileStops.length,
-      'every tile in the opening hand must be its own tab stop',
-    ).toBe(OPENING_HAND_TILE_STOPS);
+      'the opening hand should have one tab stop',
+    ).toBe(1);
 
     // Each stop is a real, visible target — not a hidden or zero-size node.
     for (const s of stops) {
@@ -355,8 +355,7 @@ test.describe('Daily Hand — tab order baseline', () => {
       expect(s.label.length, `tab stop ${s.tag} must be identifiable`).toBeGreaterThan(0);
     }
 
-    // Tiles come last and are contiguous — the hand is not interleaved with
-    // board chrome, so a player can walk their hand without leaving it.
+    // Before a tile is selected, the rack is the final stop.
     const firstTile = stops.findIndex((s) => s.isHandTile);
     expect(firstTile).toBeGreaterThan(0);
     expect(stops.slice(firstTile).every((s) => s.isHandTile)).toBe(true);
@@ -429,15 +428,15 @@ test.describe('Daily Hand — tab order baseline', () => {
     const stops = await walkBoardTabOrder(page);
     expect(stops.some((s) => s.testid === 'discard-tile-button')).toBe(false);
 
-    // Selecting a tile arms it, and it sits two stops back from the hand.
+    // Selecting a tile arms the confirmation immediately after the rack.
     const tile = page.locator('[data-testid="human-hand-tile"] button').first();
     await tile.focus();
     await page.keyboard.press('Enter');
     await expect(discard).toBeEnabled();
 
+    await page.keyboard.press('Tab');
+    await expect(discard).toBeFocused();
     await page.keyboard.press('Shift+Tab');
-    expect((await readFocus(page))?.label).toBe('Sort hand by suit and number');
-    await page.keyboard.press('Shift+Tab');
-    expect((await readFocus(page))?.testid).toBe('discard-tile-button');
+    await expect(tile).toBeFocused();
   });
 });

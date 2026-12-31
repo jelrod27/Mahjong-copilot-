@@ -24,7 +24,7 @@ interface ActionBarProps {
   selectedTileName?: string;
   hintButton?: ReactNode;
   /** Returns true when the discard was accepted, false when rejected. */
-  onDiscard: () => boolean;
+  onDiscard: (fromKeyboard: boolean) => boolean;
   onKong: (tile?: Tile) => boolean;
   onWin: () => boolean;
   /** Returns true when the claim was accepted, false when rejected. */
@@ -177,7 +177,9 @@ export default function ActionBar({
             className={`game-discard-button ds-btn-accent min-h-[48px] min-w-[140px] flex-col gap-0.5 px-4 py-1 md:min-w-[180px] ${
               shakingButton === 'discard' ? 'animate-screen-shake' : ''
             }`}
-            onClick={() => handleActionResult('discard', onDiscard())}
+            onClick={event => handleActionResult('discard', onDiscard(
+              event.detail === 0 && event.currentTarget === document.activeElement,
+            ))}
             disabled={!canDiscard}
           >
             <span className="font-display text-sm font-bold tracking-wide">Discard</span>{' '}

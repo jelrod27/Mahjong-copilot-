@@ -247,6 +247,51 @@ describe('initialization', () => {
   });
 });
 
+describe('leave confirmation', () => {
+  it('writes the current hand before the pending autosave runs', () => {
+    const game = makeGame();
+    game.players[0].hand.reverse();
+    initializeMatchMock.mockReturnValue(makeMatch(game));
+    const { result } = renderHook(() => useGameController('easy', 'quick'));
+    const read = () => JSON.parse(localStorage.getItem('mahjong_match_in_progress')!);
+    act(() => result.current.sortHand());
+    expect(read().game.players[0].hand[0].id).toBe('t2');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      expect(result.current.confirmLeave()).toBe(true);
+      expect(confirm).toHaveBeenCalledWith(expect.stringContaining('resume from Play'));
+      const saved = read();
+      expect(saved.game.players[0].hand[0].id).toBe('t1');
+      expect(saved.match.currentHand).toEqual(saved.game);
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
+  it('does not replace today’s Daily Hand with a played hand from yesterday', () => {
+    const game = makeGame({
+      seed: 'daily-2026-06-10',
+      actionLog: [{ type: 'DECLARE_KONG', playerId: HUMAN_ID, tileId: 't1' }],
+    });
+    initializeMatchMock.mockReturnValue(makeMatch(game));
+    const { result } = renderHook(() => useGameController(
+      'easy', 'quick', true, true, undefined, 'off', 'standard', 'auto', 'default',
+      undefined, undefined, true,
+    ));
+    const key = 'mahjong_match_in_progress:daily';
+    localStorage.setItem(key, 'today');
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    try {
+      expect(result.current.confirmLeave()).toBe(false);
+      expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/can't resume/i));
+      expect(localStorage.getItem(key)).toBe('today');
+    } finally {
+      confirm.mockRestore();
+      localStorage.removeItem(key);
+    }
+  });
+});
+
 describe('saved-game resume', () => {
   function seedLocalStorage(
     matchOverrides: Partial<MatchState> = {},
@@ -289,6 +334,13 @@ describe('saved-game resume', () => {
       expect(result.current.game?.id).toBe('fresh');
       expect(result.current.storageBlocked).toBe(true);
       act(() => result.current.sortHand());
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      try {
+        expect(result.current.confirmLeave()).toBe(false);
+        expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/couldn't save/i));
+      } finally {
+        confirm.mockRestore();
+      }
     } finally {
       read.mockRestore();
     }

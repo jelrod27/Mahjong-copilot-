@@ -66,13 +66,13 @@ export default function UncleGamCoach(props: UncleGamCoachProps) {
 
   if (props.mode === 'live-tip') {
     return (
-      <div className="mt-2 border-t border-border/20 pt-2" data-testid="uncle-gam-live-coach">
+      <div className={response || error ? 'col-span-full' : 'col-start-2 row-start-1'} data-testid="uncle-gam-live-coach">
         {!response ? (
           <button
             type="button"
             onClick={() => void requestCoaching()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-highlight/30 bg-highlight/10 px-2.5 py-1 font-sans text-[11px] font-medium text-highlight transition-colors hover:bg-highlight/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight disabled:opacity-60"
+            className="inline-flex min-h-9 roomy:min-h-7 items-center gap-1.5 rounded-md border border-highlight/30 bg-highlight/10 px-2 py-1 font-sans text-xs font-medium text-highlight transition-colors hover:bg-highlight/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight disabled:opacity-60"
           >
             <Sparkles className="h-3 w-3" aria-hidden />
             {loading ? 'Asking Uncle Gam…' : 'Ask Uncle Gam why'}

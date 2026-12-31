@@ -15,8 +15,9 @@ import { NpcId } from '@/content/npcs';
 import DiscardPool from './DiscardPool';
 import { discardLabel } from './discardLabel';
 import GameHUD, { type PracticeControls } from './GameHUD';
-import PracticeHints from './PracticeHints';
+import PracticeHints, { lowerRiskDiscards } from './PracticeHints';
 import ActionBar from './ActionBar';
+import { useDiscardFocus } from './useDiscardFocus';
 import ExposedMelds from './ExposedMelds';
 import TutorPanel from './TutorPanel';
 import GlossaryTerm from './GlossaryTerm';
@@ -52,6 +53,7 @@ import type { SeatAnchors } from './prototype/ThreeTable';
 const ThreeTable = dynamic(() => import('./prototype/ThreeTable'), { ssr: false });
 
 interface GameBoardProps {
+  confirmLeave: () => boolean;
   gameState: GameState;
   match?: MatchState | null;
   practice?: PracticeControls;
@@ -92,7 +94,7 @@ interface GameBoardProps {
 }
 
 export default function GameBoard({
-  gameState, match, practice, tableNotice, humanPlayerId, selectedTileId, suggestedTileId, tutorAdvice,
+  gameState, match, practice, confirmLeave, tableNotice, humanPlayerId, selectedTileId, suggestedTileId, tutorAdvice,
   tenpaiStatus, tileClassifications, heatOverlays, faanProjection,
   onTileSelect, onSortHand, onDiscard, onKong, onWin, onClaimBest, onSubmitChow, onPass,
   canDeclareKong = false, kongOptions = [], canDeclareWin = false, winShortfall,
@@ -153,7 +155,9 @@ export default function GameBoard({
     humanPlayerId,
   ]);
 
-  const canDiscard = isHumanTurn && gameState.turnPhase === 'discard' && !!selectedTileId;
+  const discardTurn = isHumanTurn && gameState.turnPhase === 'discard';
+  const { rackRef, discard } = useDiscardFocus(discardTurn, onDiscard);
+  const canDiscard = discardTurn && !!selectedTileId;
   const selectedTile = humanPlayer.hand.find(tile => tile.id === selectedTileId);
   // True while the human still owes an answer to an open claim window. The
   // window is simultaneous, so this is an eligibility question, not a turn
@@ -225,8 +229,12 @@ export default function GameBoard({
           ? 'Draw from the wall when you are ready.'
           : 'Sit tight while they choose their move.';
 
-  const practiceHints = practice?.showHints && (
-    <PracticeHints game={gameState} humanPlayerIndex={humanIndex} canDeclareWin={canDeclareWin} />
+  const lowerRisk = useMemo(
+    () => practice?.showHints ? lowerRiskDiscards(gameState, humanIndex) : undefined,
+    [gameState, humanIndex, practice?.showHints],
+  );
+  const practiceHints = lowerRisk && (
+    <PracticeHints lowerRiskIds={lowerRisk} game={gameState} humanPlayerIndex={humanIndex} canDeclareWin={canDeclareWin} />
   );
   const tutor = tutorAdvice && !winShortfall && (
     <TutorPanel
@@ -263,6 +271,7 @@ export default function GameBoard({
       <div className="game-hud-row relative z-10 px-2 pt-1 md:px-3 md:pt-2" style={{ flex: '0 0 auto' }}>
         {tableNotice && <p className="pb-1 text-center text-[10px] text-highlight">{tableNotice}</p>}
         <GameHUD
+          confirmLeave={confirmLeave}
           practice={practice}
           wallCount={gameState.wall.length}
           prevailingWind={gameState.prevailingWind}
@@ -351,11 +360,11 @@ export default function GameBoard({
                 game={gameState}
                 humanPlayerId={humanPlayerId}
                 faanProjection={faanProjection ?? null}
-                suggestion={suggested?.nameEnglish}
+                suggestion={tutor ? suggested?.nameEnglish : undefined}
                 lastDiscard={lastDiscard}
               >
-                {practiceHints}
                 {tutor}
+                {practiceHints}
               </MobileCoachDrawer>
               <div className="game-turn relative text-center" style={{ flex: '0 0 auto' }}>
                 <GameToast
@@ -429,7 +438,7 @@ export default function GameBoard({
                   tabIndex={0}
                   role="group"
                   aria-label="Discard tip"
-                  className="hidden w-full max-w-xl max-h-22 overflow-y-auto roomy:block"
+                  className="hidden w-full max-w-xl max-h-24 overflow-y-auto roomy:block"
                   style={{ flex: '0 0 auto' }}
                   data-proto-tutor /* PROTOTYPE */
                 >
@@ -458,33 +467,7 @@ export default function GameBoard({
         className="game-dock-row relative z-10 mt-auto px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 roomy:px-3"
         style={{ flex: '0 0 auto' }}
       >
-        <div className="game-dock touch-manipulation space-y-1 roomy:space-y-3">
-        <div className="game-actions empty:hidden">
-          <ActionBar
-            canDiscard={canDiscard}
-            canDeclareKong={canDeclareKong}
-            kongOptions={kongOptions}
-            canDeclareWin={canDeclareWin}
-            winShortfall={winShortfall}
-            claimOptions={claimOptions}
-            discardedTile={gameState.lastDiscardedTile}
-            selectedTileName={selectedTile?.nameEnglish}
-            onDiscard={onDiscard}
-            onKong={onKong}
-            onWin={onWin}
-            onClaimBest={onClaimBest}
-            onSubmitChow={onSubmitChow}
-            onPass={onPass}
-            turnPhase={gameState.turnPhase}
-            isHumanTurn={isHumanTurn}
-            canClaimNow={canHumanClaimNow}
-            claimTimer={claimTimer}
-            claimTimeout={claimTimeoutMs}
-            turnTimer={turnTimer}
-            turnTimeout={turnTimeoutMs}
-          />
-        </div>
-
+        <div className="game-dock flex flex-col touch-manipulation gap-1 roomy:gap-3">
         {/* Player info bar */}
         <div className="game-player-info flex items-center justify-between border-b border-border/25 px-1 pb-1 roomy:px-2 roomy:pb-2">
           <div className="flex min-w-0 items-center gap-1 roomy:gap-3">
@@ -582,14 +565,16 @@ export default function GameBoard({
         )}
 
         {/* Player hand — wraps to two rows on narrow screens (PlayerHand.tsx) */}
-        <div className="game-rack w-full max-w-full">
+        <div ref={rackRef} className="game-rack w-full max-w-full">
           <PlayerHand
+            arrowNavigation
+            lowerRiskIds={lowerRisk}
             tiles={humanPlayer.hand}
             selectedTileId={selectedTileId}
             suggestedTileId={suggestedTileId}
             onTileSelect={onTileSelect}
             lastDrawnTileId={gameState.lastDrawnTile?.id}
-            disabled={!isHumanTurn || gameState.turnPhase !== 'discard'}
+            disabled={!discardTurn}
             tileClassifications={tileClassifications}
             heatOverlays={heatOverlays}
           />
@@ -600,6 +585,34 @@ export default function GameBoard({
               <ExposedMelds melds={humanPlayer.melds} size="md" anchorId={humanPlayer.id} />
             </div>
           )}
+        </div>
+
+        {/* Put confirmation immediately after the rack in keyboard order.
+            Keep the controls above it visually so they stay clear of the tiles. */}
+        <div className="game-actions order-first empty:hidden">
+          <ActionBar
+            canDiscard={canDiscard}
+            canDeclareKong={canDeclareKong}
+            kongOptions={kongOptions}
+            canDeclareWin={canDeclareWin}
+            winShortfall={winShortfall}
+            claimOptions={claimOptions}
+            discardedTile={gameState.lastDiscardedTile}
+            selectedTileName={selectedTile?.nameEnglish}
+            onDiscard={discard}
+            onKong={onKong}
+            onWin={onWin}
+            onClaimBest={onClaimBest}
+            onSubmitChow={onSubmitChow}
+            onPass={onPass}
+            turnPhase={gameState.turnPhase}
+            isHumanTurn={isHumanTurn}
+            canClaimNow={canHumanClaimNow}
+            claimTimer={claimTimer}
+            claimTimeout={claimTimeoutMs}
+            turnTimer={turnTimer}
+            turnTimeout={turnTimeoutMs}
+          />
         </div>
         </div>
       </div>

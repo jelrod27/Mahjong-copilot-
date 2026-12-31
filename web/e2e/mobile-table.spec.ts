@@ -110,14 +110,14 @@ test('practice keeps the full rack visible, waits for input and exits to practic
   await checkTable(page);
   await expect(page.getByRole('progressbar', { name: 'Time to discard' })).toHaveCount(0);
   await page.getByRole('button', { name: /Coach tools/ }).tap();
-  await expect(page.getByTestId('mobile-coach-drawer').getByText('Lower-risk discards in hand')).toBeVisible();
+  await expect(page.getByTestId('mobile-coach-drawer').getByText(/Lower claim risk/)).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: /Ask Uncle Gam why/ })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: /Coach tools/ })).toBeFocused();
   await page.getByRole('button', { name: /Hide Beginner Assist/ }).tap();
   await page.getByRole('button', { name: /Coach tools/ }).tap();
-  await expect(page.getByText('Lower-risk discards in hand')).toHaveCount(0);
+  await expect(page.getByText(/Lower claim risk/)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await checkTable(page);
   page.once('dialog', dialog => dialog.accept());

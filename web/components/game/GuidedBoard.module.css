@@ -75,6 +75,17 @@
 @media (max-height: 479px) {
   .table { padding-block: 0; }
   .table > * { margin-bottom: 2px; }
+  .table :global(.game-discard-controls) { padding-block: 0; }
+  .table :global(.game-discard-button) { max-width: none; }
+  .table .hint {
+    max-width: 42rem;
+    padding: 2px 6px;
+    font-size: 14px;
+    line-height: 16px;
+  }
+  /* The active tip already explains what to discard. */
+  .table:has(.hint) h1 + p { display: none; }
+  .table:has(.hint) h1 { line-height: 20px; }
   .table h1 { font-size: 18px; line-height: 24px; }
   .table [role="status"] > * { margin-top: 0; }
 }

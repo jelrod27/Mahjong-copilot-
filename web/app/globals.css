@@ -1422,6 +1422,7 @@
 
   @media (min-width: 768px) and (min-height: 660px) and (max-height: 720px) {
     .game-board-scene .game-dock {
+      gap: 4px;
       padding-block: 4px;
     }
 

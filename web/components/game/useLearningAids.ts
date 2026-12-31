@@ -17,6 +17,7 @@ import type { TenpaiStatus } from './useGameController';
 interface UseLearningAidsOptions {
   game: GameState | null;
   humanIndex: number;
+  canDeclareWin: boolean;
   claimOptions: AvailableClaim[];
   showTutor: boolean;
   displayMode: DisplayMode;
@@ -43,6 +44,7 @@ export interface LearningAidsState {
 export function useLearningAids({
   game,
   humanIndex,
+  canDeclareWin,
   claimOptions,
   showTutor,
   displayMode,
@@ -110,7 +112,7 @@ export function useLearningAids({
     }
 
     if (isHumanDiscardTurn || isClaimPhase) {
-      const advice = getTutorAdvice(game, humanIndex, claimOptions);
+      const advice = getTutorAdvice(game, humanIndex, claimOptions, canDeclareWin);
       setTutorAdvice(advice);
       setSuggestedTileId(advice?.suggestedTileId);
       if (advice?.tileClassifications) {
@@ -127,7 +129,10 @@ export function useLearningAids({
       setSuggestedTileId(undefined);
       setTileClassifications(new Map());
     }
-  }, [game?.turnPhase, game?.currentPlayerIndex, game?.phase, claimOptions, showTutor, displayMode, humanIndex]);
+  }, [
+    game?.turnPhase, game?.currentPlayerIndex, game?.phase, game?.players[humanIndex]?.hand,
+    claimOptions, showTutor, displayMode, humanIndex, canDeclareWin,
+  ]);
 
   // === Live faan projection ===
   const humanPlayerForFaan = game?.players[humanIndex];

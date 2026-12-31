@@ -45,13 +45,13 @@ export default function MobileCoachDrawer({
         onClick={() => setOpen(v => !v)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="game-hud-surface flex min-h-10 w-full shrink-0 items-center justify-between gap-2 px-3 py-2 font-sans text-xs text-foreground"
+        className="game-hud-surface flex min-h-11 w-full shrink-0 items-center justify-between gap-2 px-3 py-2 font-sans text-xs text-foreground"
       >
         <span className="flex items-center gap-2 font-medium">
           <GraduationCap size={14} className="text-accent" aria-hidden />
           Coach tools{opponents.length > 0 && <span className="game-coach-note"> &amp; melds</span>}
           {open && lastDiscard && <span className="text-muted-foreground">· {lastDiscard}</span>}
-          {!open && suggestion && <span className="game-suggestion text-muted-foreground">Try {suggestion}</span>}
+          {!open && suggestion && <span className="game-suggestion text-highlight">Why {suggestion}?</span>}
         </span>
         {open ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
       </button>

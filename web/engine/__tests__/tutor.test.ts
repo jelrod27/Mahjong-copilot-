@@ -448,3 +448,56 @@ describe('getTutorAdvice — the colour matches the advice', () => {
     expect(colours.filter(c => c === 'red').length).toBeLessThan(colours.length);
   });
 });
+
+describe('discard explanations use the remaining hand', () => {
+  function suggest(hand: Tile[]) {
+    return getTutorAdvice(makeGameState({ players: [makePlayer({ hand })] }), 0)!;
+  }
+
+  it('names a run left after throwing an isolated tile', () => {
+    const advice = suggest([
+      dot(4), dot(4, 2), dot(5), dot(6), dot(7),
+      bam(2), bam(3), bam(4), bam(5), bam(6), bam(7),
+      char(1), char(4), char(8),
+    ]);
+    expect(advice.suggestedTileId).toBe(char(4).id);
+    expect(advice.message).toContain('isolated');
+    expect(advice.message).toContain('4–5–6 dot run');
+  });
+
+  it('explains a split pair using the copy that still completes the run', () => {
+    const advice = suggest([
+      dot(1), dot(3), dot(4), dot(5), dot(6), dot(6, 2),
+      bam(2), bam(4), bam(5), bam(5, 2), char(4), char(4, 2), char(7), char(9),
+    ]);
+    expect(advice.suggestedTileId).toBe(dot(6).id);
+    expect(advice.message).toContain('split a pair');
+    expect(advice.message).toContain('4–5–6 dot run');
+    expect(advice.message).toContain('5 bamboo is equally good');
+  });
+
+  it('leaves a pair after breaking a pung and never recommends keeping the discard', () => {
+    const advice = suggest([
+      dot(2), dot(2, 2), dot(2, 3), dot(4), dot(5), dot(6), dot(7), dot(8),
+      bam(2), bam(3), bam(4), char(4), char(7), char(9),
+    ]);
+    expect(advice.suggestedTileId).toBe(dot(2).id);
+    expect(advice.message).toContain('pung but keep a pair');
+    expect(advice.message).not.toMatch(/keep it|equally good/);
+  });
+
+  it('reports tied discards without counting the discarded rank in the preserved run', () => {
+    const advice = suggest([
+      dot(1), dot(2), dot(3), dot(4), dot(5),
+      bam(3), bam(4), bam(5), bam(6), bam(7), char(2), char(3), char(6), char(7),
+    ]);
+    expect(advice.suggestedTileId).toBe(dot(4).id);
+    expect(advice.message).toContain('1–2–3 dot run');
+    expect(advice.message).toContain('5 dot is equally good');
+  });
+});
+
+it('never tells a player to declare a win that the table disallows', () => {
+  const state = makeGameState({ players: [makePlayer({ hand: buildAllPungsHand() })] });
+  expect(getTutorAdvice(state, 0, [], false)?.type).toBe('discard');
+});

@@ -26,9 +26,9 @@ export const DAILY_FIXTURE_DATE = new Date('2026-03-01T12:00:00Z');
  * selected. See `e2e/README-a11y-baseline.md` for how these were derived and
  * why the tile count is 14 rather than the 13 quoted in issue #114.
  */
-export const BOARD_TAB_STOPS = 26;
+export const BOARD_TAB_STOPS = 13;
 /** The dealer opens holding 13 concealed tiles + the drawn 14th, all buttons. */
-export const OPENING_HAND_TILE_STOPS = 14;
+export const OPENING_HAND_TILES = 14;
 /** Between turns the human holds a 13-tile concealed hand. */
 export const CONCEALED_HAND_TILES = 13;
 
@@ -286,22 +286,24 @@ const CLAIM_RESOLUTION: Record<'claim' | 'chow', string> = {
 async function discardOneTileByKeyboard(page: Page, log: PlayLog): Promise<void> {
   const handBefore = await page.locator('[data-testid="human-hand-tile"]').count();
 
-  const tile = await tabUntil(page, 'a tile in the player hand', (f) => f.isHandTile);
+  const current = await readFocus(page);
+  const tile = current?.isHandTile
+    ? current
+    : (await tabUntil(page, 'a tile in the player hand', (f) => f.isHandTile)).target;
   // The tile announces itself — that identity is what a screen-reader user
   // chooses on, so a silent tile is a failure even if the click would work.
-  expect(tile.target.label, 'a hand tile must announce its own identity').toMatch(
+  expect(tile.label, 'a hand tile must announce its own identity').toMatch(
     /^Mahjong tile: /,
   );
-  await expectVisibleFocusIndicator(page, `hand tile "${tile.target.label}"`);
+  await expectVisibleFocusIndicator(page, `hand tile "${tile.label}"`);
   await page.keyboard.press('Enter');
-  log.selectedTiles.push(tile.target.label);
+  log.selectedTiles.push(tile.label);
 
   const discardButton = page.getByTestId('discard-tile-button');
   await expect(discardButton, 'selecting a tile must arm the Discard button').toBeEnabled();
 
-  await tabUntil(page, 'the Discard button', (f) => f.testid === 'discard-tile-button', {
-    shift: true,
-  });
+  await page.keyboard.press('Tab');
+  await expect(discardButton).toBeFocused();
   await expectVisibleFocusIndicator(page, 'the Discard button');
 
   for (let attempt = 1; attempt <= 4; attempt++) {
@@ -316,7 +318,7 @@ async function discardOneTileByKeyboard(page: Page, log: PlayLog): Promise<void>
       if (attempt === 4) {
         throw new Error(
           `Discard never landed after ${attempt} keyboard confirmations ` +
-            `(hand stayed at ${handBefore} tiles, tile "${tile.target.label}").`,
+            `(hand stayed at ${handBefore} tiles, tile "${tile.label}").`,
         );
       }
     }

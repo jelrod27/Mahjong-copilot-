@@ -15,6 +15,7 @@
 | 046 | [Independent sound effects at the table](046-table-sound-effects.md) | **DONE** |
 | 047 | [Tile voices at the table](047-table-tile-voices.md) | **DONE** |
 | 048 | [Coaching and controls](048-coaching-and-controls.md) | **DONE** |
+| 049 | [Learning and practice](049-learning-and-practice.md) | **DONE** |
 
 ## Solo polish — 2026-11-14
 

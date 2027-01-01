@@ -8,9 +8,10 @@ import LevelClient from '../[levelId]/LevelClient';
 import LessonClient from '../[levelId]/[lessonId]/LessonClient';
 
 let params: { levelId: string; lessonId?: string };
+const push = vi.fn();
 vi.mock('next/navigation', () => ({
   useParams: () => params,
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
 }));
 
 const storageKey = '@mahjong_completed_lessons';
@@ -36,7 +37,7 @@ describe('public course navigation', () => {
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).querySelector('a[href="/learn/2"]')).toBeTruthy();
     expect(screen.getByRole('navigation', { name: 'Related lessons' }).querySelector('a[href="/learn/2/2-2"]')).toBeTruthy();
     expect(screen.getByRole('link', { name: /continue.*Welcome to Mahjong/i })).toHaveAttribute('href', '/learn/1/1-1');
-    expect(screen.queryByRole('button', { name: /complete lesson/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /complete (lesson|and continue)/i })).toBeNull();
     expect(localStorage.getItem(storageKey)).toBeNull();
   });
 
@@ -44,7 +45,9 @@ describe('public course navigation', () => {
     params = { levelId: '1', lessonId: '1-1' };
     render(<LessonClient />);
     expect(localStorage.getItem(storageKey)).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /complete lesson/i }));
+    push.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: /complete and continue/i }));
+    expect(push).toHaveBeenCalledWith('/learn/1/1-2');
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(['1-1']);
   });
 });
@@ -79,7 +82,7 @@ describe('set builder lessons', () => {
 
   it('prevents skipping the hand exercise from the 3-7 reading page', () => {
     openHandLesson();
-    expect(screen.queryByRole('button', { name: /complete lesson/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /complete (lesson|and continue)/i })).toBeNull();
   });
 
   it('rejects seven honor pairs when 3-7 asks for four sets and a pair', async () => {
@@ -142,7 +145,7 @@ describe('course credit', () => {
       throw new DOMException('Full', 'QuotaExceededError');
     });
     try {
-      await user.click(screen.getByRole('button', { name: /complete lesson/i }));
+      await user.click(screen.getByRole('button', { name: /complete and continue/i }));
       await user.click(screen.getByRole('button', { name: /retry save/i }));
       expect(screen.getByRole('alert')).toHaveTextContent(/couldn.t save/i);
       expect(write).toHaveBeenCalledTimes(1);
@@ -166,7 +169,7 @@ describe('course credit', () => {
       throw new DOMException('Full', 'QuotaExceededError');
     });
     try {
-      await user.click(screen.getByRole('button', { name: /complete lesson/i }));
+      await user.click(screen.getByRole('button', { name: /complete and continue/i }));
     } finally {
       write.mockRestore();
     }
@@ -186,13 +189,13 @@ describe('course credit', () => {
     try {
       render(<LessonClient />);
       expect(screen.getByRole('status')).toHaveTextContent(/couldn.t read/i);
-      expect(screen.queryByRole('button', { name: /complete lesson/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /complete (lesson|and continue)/i })).toBeNull();
     } finally {
       read.mockRestore();
     }
 
     await userEvent.click(screen.getByRole('button', { name: /retry loading progress/i }));
-    expect(screen.getByRole('button', { name: /complete lesson/i })).toBeVisible();
+    expect(screen.getByRole('button', { name: /complete and continue/i })).toBeVisible();
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(completed);
   });
 
@@ -205,7 +208,7 @@ describe('course credit', () => {
     });
     try {
       render(<LessonClient />);
-      await userEvent.click(screen.getByRole('button', { name: /complete lesson/i }));
+      await userEvent.click(screen.getByRole('button', { name: /complete and continue/i }));
       expect(screen.getByRole('alert')).toHaveTextContent(/couldn.t save/i);
     } finally {
       read.mockRestore();
@@ -219,15 +222,17 @@ describe('course credit', () => {
     params = { levelId: '2', lessonId: '2-1' };
     const user = userEvent.setup();
     const { unmount } = render(<LessonClient />);
+    push.mockClear();
     const write = vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
       throw new DOMException('Full', 'QuotaExceededError');
     });
     try {
-      await user.click(screen.getByRole('button', { name: /complete lesson/i }));
+      await user.click(screen.getByRole('button', { name: /complete and continue/i }));
     } finally {
       write.mockRestore();
     }
 
+    expect(push).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: /lesson complete/i })).toBeVisible();
     expect(screen.getByRole('alert')).toHaveTextContent(/couldn.t save/i);
     expect(screen.queryByTestId('lesson-progress-gain')).toBeNull();
@@ -244,7 +249,7 @@ describe('course credit', () => {
   it('updates lesson eligibility when another tab completes or clears prerequisites', () => {
     params = { levelId: '2', lessonId: '2-1' };
     render(<LessonClient />);
-    const completion = () => screen.queryByRole('button', { name: /complete lesson/i });
+    const completion = () => screen.queryByRole('button', { name: /complete (lesson|and continue)/i });
     expect(completion()).toBeNull();
     const value = JSON.stringify(AllLevels[0].lessons.map(lesson => lesson.id));
     localStorage.setItem(storageKey, value);
@@ -274,7 +279,7 @@ describe('course credit', () => {
     localStorage.setItem(storageKey, JSON.stringify(completed));
     params = { levelId: '2', lessonId: '2-1' };
     render(<LessonClient />);
-    await userEvent.click(screen.getByRole('button', { name: /complete lesson/i }));
+    await userEvent.click(screen.getByRole('button', { name: /complete (lesson|and continue)/i }));
     expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual([...completed, '2-1']);
   });
 });

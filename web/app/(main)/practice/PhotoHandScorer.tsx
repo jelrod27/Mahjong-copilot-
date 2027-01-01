@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { Camera, RotateCcw, Sparkles, Star, Trash2 } from 'lucide-react';
+import PracticeHeader from './PracticeHeader';
 import MahjongTile from '@/components/MahjongTile';
 import { WindTile, type TileId } from '@/models/Tile';
 import {
@@ -222,19 +223,11 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="min-h-screen flex flex-col pb-12" data-testid="photo-hand-scorer">
-      <div className="flex items-center p-4 border-b border-border/20 bg-elevated">
-        <button type="button" onClick={onBack} className="mr-4 text-lg text-info font-sans">
-          &#x2039; Back
-        </button>
-        <div className="flex-1">
-          <p className="font-display text-xs text-highlight">PHOTO HAND SCORER</p>
-          <p className="font-sans text-xs text-muted-foreground">
-            Scan a physical Mahjong hand with Gemini vision, then score deterministically.
-          </p>
-        </div>
-      </div>
-
+      <PracticeHeader title="Photo Hand Scorer" onBack={onBack} />
       <div className="flex-1 space-y-5 p-4 md:p-6 max-w-3xl w-full mx-auto">
+        <p className="text-sm text-muted-foreground">
+          Scan a hand with Gemini or choose the tiles below to score it offline.
+        </p>
         <div className="ds-card p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -254,7 +247,7 @@ export default function PhotoHandScorer({ onBack }: { onBack: () => void }) {
               type="button"
               disabled={scanning}
               onClick={() => fileInputRef.current?.click()}
-              className="ds-btn-accent inline-flex min-h-[40px] items-center gap-2 px-4 py-2 font-sans text-sm font-medium"
+              className="ds-btn-accent inline-flex min-h-11 items-center gap-2 px-4 py-2 font-sans text-sm font-medium"
             >
               <Camera className="h-4 w-4" aria-hidden />
               {scanning ? 'Scanning tiles with Gemini…' : 'Scan hand photo'}

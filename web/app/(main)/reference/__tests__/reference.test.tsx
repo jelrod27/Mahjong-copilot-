@@ -38,7 +38,38 @@ describe('ReferencePage', () => {
     expect(screen.getByText('LIMIT HANDS')).toBeDefined();
   });
 
-  it('searches across reference content without forcing a tab switch', () => {
+  it('lists each of the 42 tile faces once with its English and Chinese name', () => {
+    render(<ReferencePage />);
+    const faces = screen.getAllByRole('img', { name: /Mahjong tile:/ });
+    expect(faces).toHaveLength(42);
+    expect(new Set(faces.map(face => face.getAttribute('aria-label'))).size).toBe(42);
+    expect(screen.getByText('一索').closest('figure')).toHaveTextContent('One Bamboo');
+    expect(screen.getByText('菊').closest('figure')).toHaveTextContent('Chrysanthemum Flower');
+  });
+
+  it('matches glossary aliases and recovers from an empty filtered search', () => {
+    render(<ReferencePage />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'triplet' } });
+    expect(screen.getByRole('heading', { name: 'Pung' })).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tiles' }));
+    expect(screen.getByText('No reference entries found.')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+    expect(screen.getByRole('heading', { name: 'Pung' })).toBeVisible();
+  });
+
+  it.each([
+    ['honor tiles', 'East Wind'],
+    ['bonus tiles', 'Plum Flower'],
+    ['limit hands', 'Thirteen Orphans'],
+    ['bird', 'One Bamboo'],
+    ['龍', 'Dragon'],
+  ])('finds %s by its category or alternate name', (value, title) => {
+    render(<ReferencePage />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
+    expect(screen.getByRole('heading', { name: title })).toBeVisible();
+  });
+
+  it('searches across reference content in All', () => {
     render(<ReferencePage />);
 
     fireEvent.change(screen.getByRole('searchbox', { name: /search reference/i }), {

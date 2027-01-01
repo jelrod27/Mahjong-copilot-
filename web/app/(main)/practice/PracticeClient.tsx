@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import TileQuiz from './TileQuiz';
 import ScoringQuiz from './ScoringQuiz';
@@ -22,11 +22,23 @@ type MenuChoice = Mode | 'practice-game';
 export default function PracticePage() {
   const [mode, setMode] = useState<Mode>('menu');
   const router = useRouter();
+  const origin = useRef<{ key: Mode; y: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (mode !== 'menu' || !origin.current) return;
+    const { key, y } = origin.current;
+    document.getElementById(`practice-${key}`)?.focus({ preventScroll: true });
+    window.scrollTo({ top: y, behavior: 'instant' });
+    origin.current = null;
+  }, [mode]);
 
   if (mode === 'menu') {
     return <PracticeMenu onSelect={choice => {
       if (choice === 'practice-game') router.push('/play/game/practice');
-      else setMode(choice);
+      else {
+        origin.current = { key: choice, y: window.scrollY };
+        setMode(choice);
+      }
     }} />;
   }
 
@@ -140,6 +152,7 @@ function PracticeMenu({ onSelect }: { onSelect: (mode: MenuChoice) => void }) {
           return (
             <button
               key={m.key}
+              id={`practice-${m.key}`}
               onClick={() => onSelect(m.key)}
               data-testid={`practice-card-${m.key}`}
               className="w-full ds-card p-5 text-left hover:border-info/50 transition-colors"

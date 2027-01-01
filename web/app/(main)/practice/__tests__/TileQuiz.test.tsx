@@ -35,7 +35,7 @@ describe('TileQuiz', () => {
     renderWithProvider(<TileQuiz onBack={onBack} />);
     chooseFirstOption();
 
-    expect(screen.getByText(/why:/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Correct!|Not quite/ })).toBeVisible();
     expect(screen.getByText(/correct answer:/i)).toBeInTheDocument();
 
     // After clicking, a "Next Question" or "See Results" button should appear

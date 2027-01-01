@@ -110,7 +110,7 @@ test.describe('Practice page', () => {
 
     await page.getByTestId('practice-card-tile-quiz').click();
 
-    await expect(page.getByText('TILE QUIZ')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tile Quiz' })).toBeVisible();
     // After PRACTICE-03 the round mixes three prompt types; the header is one of three.
     await expect(
       page

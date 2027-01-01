@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getLevelById } from '@/content';
-import { MahjongTile } from '@/components/MahjongTile';
+import RetroTile from '@/components/game/RetroTile';
+import TileExamples from '@/components/TileExamples';
 import { SetBuilder } from '@/components/SetBuilder';
 import { getAllTiles, getTileById, TileType } from '@/models/Tile';
 import useCompletedLessons from '@/hooks/useCompletedLessons';
@@ -49,21 +50,30 @@ export default function LessonPage() {
     );
   }
 
+  const completed = completedLessons.includes(lesson.id);
   const next = nextForCredit(completedLessons);
-  const readingAhead = next && next.lesson.id !== lesson.id && !completedLessons.includes(lesson.id);
+  const readingAhead = next && next.lesson.id !== lesson.id && !completed;
   const position = level.lessons.indexOf(lesson);
-  const related = level.lessons.filter((_, index) => Math.abs(index - position) === 1);
+  const previous = level.lessons[position - 1];
+  const following = level.lessons[position + 1];
+  const backToLevel = `/learn/${levelId}`;
   const hasQuiz = lesson.quiz && lesson.quiz.length > 0;
   const buildHand = lesson.interactiveType === 'hand-builder';
   const hasBuilder = buildHand || lesson.interactiveType === 'set-builder';
   const currentQuiz = lesson.quiz?.[quizIndex];
   const isLastQuiz = quizIndex === (lesson.quiz?.length || 0) - 1;
 
-  const saveCompletion = () => {
+  const saveCompletion = (advance = false) => {
     const result = markComplete(lesson.id, ids => nextForCredit(ids)?.lesson.id === lesson.id);
     if (result === 'ineligible') {
       setCompletion(null);
       setCurrentSection('content');
+      return;
+    }
+    // Only advance on the initial reading action. A retry keeps the dialog
+    // open so the learner can see that their progress was saved.
+    if (result === 'saved' && advance && following) {
+      router.push(`${backToLevel}/${following.id}`);
       return;
     }
     setCompletion(result);
@@ -74,7 +84,7 @@ export default function LessonPage() {
       setCurrentSection('content');
       return;
     }
-    saveCompletion();
+    saveCompletion(currentSection === 'content');
     if (hasQuiz) {
       const score = Math.round((correctAnswers / (lesson.quiz?.length || 1)) * 100);
       setCompletionMessage(`You scored ${score}% (${correctAnswers}/${lesson.quiz?.length} correct)`);
@@ -107,7 +117,13 @@ export default function LessonPage() {
     setCorrectAnswers(0);
   };
 
-  const backToLevel = `/learn/${levelId}`;
+  const examples = lesson.tiles?.map(getTileById).filter(tile => tile !== undefined);
+  const tileExamples = examples && examples.length > 0 && (
+    <section className="px-2 py-4 sm:px-6">
+      <h2 className="mb-4 font-display text-sm text-info">Tiles in this lesson</h2>
+      <TileExamples tiles={examples} />
+    </section>
+  );
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -172,7 +188,7 @@ export default function LessonPage() {
                   <p role="alert" className="text-sm text-foreground">
                     We couldn’t save your progress in this browser. You can keep reading or try again.
                   </p>
-                  <button className="ds-btn w-full mt-2 py-2.5 text-sm" onClick={saveCompletion}>
+                  <button className="ds-btn w-full mt-2 py-2.5 text-sm" onClick={() => saveCompletion()}>
                     Retry save
                   </button>
                 </div>
@@ -204,7 +220,9 @@ export default function LessonPage() {
                   data-testid="next-lesson-button"
                   autoFocus
                 >
-                  {nextLesson ? `Next: ${nextLesson.title}` : 'Back to Level'}
+                  {nextLesson
+                    ? `${completion === 'unsaved' ? 'Read ahead without credit' : 'Next'} · ${nextLesson.title}`
+                    : 'Back to Level'}
                 </button>
                 <button
                   className="ds-btn w-full py-2.5 bg-elevated text-sm font-sans"
@@ -244,14 +262,15 @@ export default function LessonPage() {
         </div>
         {currentSection === 'quiz' && (
           <div className="bg-success px-3 py-1.5 rounded-full">
-            <span className="text-black font-bold text-sm font-sans">{correctAnswers}/{quizIndex + 1}</span>
+            <span className="text-black font-bold text-sm font-sans">{correctAnswers} correct</span>
           </div>
         )}
       </div>
 
       {currentSection === 'content' && (
         <div className="flex-1 overflow-y-auto">
-          <div className="p-6">
+          {levelId === 1 && tileExamples}
+          <div className="max-w-[75ch] px-3 py-6 sm:px-6">
             {lesson.content.map((paragraph, index) => (
               <p
                 key={index}
@@ -270,23 +289,7 @@ export default function LessonPage() {
             ))}
           </div>
 
-          {lesson.tiles && lesson.tiles.length > 0 && (
-            <div className="px-6 py-4 bg-elevated/50">
-              <h2 className="font-display text-xs text-info mb-4">TILES IN THIS LESSON</h2>
-              <div className="flex flex-wrap justify-center gap-4">
-                {lesson.tiles.map((tileId, index) => {
-                  const tile = getTileById(tileId);
-                  if (!tile) return null;
-                  return (
-                    <div key={`${tileId}-${index}`} className="text-center">
-                      <MahjongTile tile={tile} width={55} height={80} />
-                      <p className="mt-1 text-[11px] text-muted-foreground font-sans max-w-[60px]">{tile.nameEnglish}</p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {levelId !== 1 && tileExamples}
 
           {hasBuilder && (
             <div className="p-6">
@@ -299,7 +302,7 @@ export default function LessonPage() {
             </div>
           )}
 
-          <div className="p-6">
+          <div className="px-3 pb-4 sm:px-6">
             {readingAhead && (progressUnavailable ? (
               <div className="mb-4 text-sm">
                 <p role="status">We couldn’t read your progress. You can keep reading or try again.</p>
@@ -314,28 +317,33 @@ export default function LessonPage() {
               </p>
             ))}
             {hasQuiz ? (
-              <button
-                className="ds-btn-success w-full py-4 text-lg"
-                onClick={handleStartQuiz}
-              >
+              <button className="ds-btn-success w-full py-4 text-lg" onClick={handleStartQuiz}>
                 Take Quiz ({lesson.quiz?.length} questions)
               </button>
             ) : !readingAhead && !buildHand && (
-              <button
-                className="ds-btn-success w-full py-4 text-lg"
-                onClick={handleComplete}
-              >
-                Complete Lesson ✓
-              </button>
+              completed && following ? (
+                <Link className="ds-btn-success block py-4 text-center" href={`${backToLevel}/${following.id}`}>
+                  Continue to {following.title}
+                </Link>
+              ) : (
+                <button className="ds-btn-success w-full py-4 text-lg" onClick={handleComplete}>
+                  {following ? 'Complete and continue' : 'Complete Lesson'}
+                </button>
+              )
             )}
           </div>
-          <nav aria-label="Related lessons" className="flex flex-wrap justify-between gap-4 border-t border-border px-6 py-4 text-info">
-            {related.map(item => (
-              <Link key={item.id} href={`${backToLevel}/${item.id}`} className="underline">
-                {item === level.lessons[position - 1] ? 'Previous' : 'Next'} · {item.title}
+          <nav aria-label="Related lessons" className="flex flex-wrap items-center justify-between gap-x-4 border-t border-border px-3 py-2 text-sm text-info sm:px-6">
+            {following && (!completed || hasQuiz || buildHand) && (
+              <Link href={`${backToLevel}/${following.id}`} className="py-3 underline">
+                {completed ? 'Next' : 'Read ahead without credit'} · {following.title}
               </Link>
-            ))}
-            <Link href="/play/game?table=guided" className="underline">Try a guided hand</Link>
+            )}
+            {previous && (
+              <Link href={`${backToLevel}/${previous.id}`} className="py-3 underline">
+                Previous · {previous.title}
+              </Link>
+            )}
+            <Link href="/play/game?table=guided" className="py-3 underline">Try a guided hand</Link>
           </nav>
         </div>
       )}
@@ -359,8 +367,8 @@ export default function LessonPage() {
             {currentQuiz.tileId && (() => {
               const tile = getTileById(currentQuiz.tileId);
               return tile ? (
-                <div className="flex justify-center mt-6">
-                  <MahjongTile tile={tile} width={80} height={120} />
+                <div className="flex justify-center mt-6 [--tile-base-w:5rem]">
+                  <RetroTile tile={tile} />
                 </div>
               ) : null;
             })()}

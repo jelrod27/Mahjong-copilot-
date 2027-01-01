@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useAppDispatch } from '@/store/hooks';
 import { quizCompleted } from '@/store/actions/progressActions';
 import RetroTile from '@/components/game/RetroTile';
 import { getTileById } from '@/models/Tile';
-import { Meter } from '@/components/ui/meter';
+import PracticeHeader, { QuizResult } from './PracticeHeader';
+import QuizFeedback from './QuizFeedback';
 import AdaptiveQuizCoach from '@/components/practice/AdaptiveQuizCoach';
 import { shuffle } from './shuffle';
 
@@ -104,16 +105,9 @@ export default function TileQuiz({ onBack }: { onBack: () => void }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
-  const whyRef = useRef<HTMLDivElement>(null);
   const dispatch = useAppDispatch();
 
   const current = questions[index];
-
-  useEffect(() => {
-    if (selected !== null) {
-      whyRef.current?.focus();
-    }
-  }, [selected]);
 
   const handleSelect = useCallback((answer: string) => {
     if (selected) return;
@@ -142,75 +136,33 @@ export default function TileQuiz({ onBack }: { onBack: () => void }) {
 
   if (finished) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-4">
-        <div className="ds-card p-8 max-w-sm w-full text-center border-2 border-highlight rounded-xl">
-          <p className="text-4xl mb-3">{score >= 8 ? '!!!' : score >= 5 ? '!' : '...'}</p>
-          <p className="font-display text-sm text-highlight ds-text-glow mb-2">Quiz Complete</p>
-          <p className="text-3xl font-sans text-foreground font-bold mb-1">
-            {score}/{QUESTIONS_PER_ROUND}
-          </p>
-          <p className="text-sm font-sans text-muted-foreground mb-6">
-            {score >= 9 ? 'Tile master!' : score >= 7 ? 'Great job!' : score >= 5 ? 'Not bad, keep practicing.' : 'Keep studying the tiles!'}
-          </p>
-          <div className="space-y-2">
-            <button
-              className="ds-btn-success w-full py-3 text-lg"
-              onClick={() => { setIndex(0); setSelected(null); setScore(0); setFinished(false); }}
-            >
-              Try Again
-            </button>
-            <button
-              className="ds-btn w-full py-3 text-lg bg-elevated"
-              onClick={onBack}
-            >
-              Back to Practice
-            </button>
-          </div>
-        </div>
-      </div>
+      <QuizResult
+        score={score}
+        total={QUESTIONS_PER_ROUND}
+        message={score >= 9 ? 'Tile master!' : score >= 7 ? 'Great job!' : score >= 5 ? 'Not bad, keep practicing.' : 'Keep studying the tiles!'}
+        onRetry={() => { setIndex(0); setSelected(null); setScore(0); setFinished(false); }}
+        onBack={onBack}
+      />
     );
   }
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Header */}
-      <div className="flex items-center p-4 border-b border-border/20 bg-elevated">
-        <button onClick={onBack} className="mr-4 text-lg text-info font-sans">
-          &#x2039; Back
-        </button>
-        <div className="flex-1">
-          <p className="font-display text-xs text-highlight">TILE QUIZ</p>
-        </div>
-        <div className="bg-success px-3 py-1.5 rounded-full">
-          <span className="text-black font-bold text-sm font-sans">{score}/{index + 1}</span>
-        </div>
-      </div>
-
-      {/* Progress */}
-      <div className="px-4 pt-4">
-        <div className="flex items-center gap-2 mb-2">
-          <span className="text-sm text-muted-foreground font-sans">
-            Question {index + 1} of {QUESTIONS_PER_ROUND}
-          </span>
-        </div>
-        <Meter
-          value={index + 1}
-          max={QUESTIONS_PER_ROUND}
-          tone="info"
-          label="Quiz progress"
-        />
-      </div>
-
-      <div className="flex-1 p-6">
-        <div className="ds-card p-5 mb-6">
+      <PracticeHeader
+        title="Tile Quiz"
+        onBack={onBack}
+        quiz={{ index, total: QUESTIONS_PER_ROUND, score, answered: selected !== null }}
+      />
+      <div className="mx-auto w-full max-w-3xl flex-1 px-2 py-2 sm:p-6 [--tile-base-w:3.5rem]">
+        <div className="ds-card p-3 sm:p-5 mb-4">
           <p
-            className="font-display text-[10px] text-info tracking-wider mb-2"
+            className="font-display text-xs text-info tracking-wider mb-2"
             data-testid="prompt-header"
           >
             {PROMPT_HEADERS[current.promptType]}
           </p>
           {current.promptType === 'description-to-name' && (
-            <p className="text-lg font-sans text-foreground leading-7">{current.prompt}</p>
+            <p className="text-base leading-6 sm:text-lg">{current.prompt}</p>
           )}
           {current.promptType === 'name-to-image' && (
             <p className="text-2xl font-sans text-foreground font-bold leading-7">
@@ -218,7 +170,7 @@ export default function TileQuiz({ onBack }: { onBack: () => void }) {
             </p>
           )}
           {current.promptType === 'image-to-name' && (
-            <div className="flex justify-center py-2" data-testid="prompt-tile">
+            <div className="flex justify-center" data-testid="prompt-tile">
               <PromptTile id={current.prompt} />
             </div>
           )}
@@ -234,7 +186,7 @@ export default function TileQuiz({ onBack }: { onBack: () => void }) {
                 <button
                   key={option}
                   data-testid={`tile-option-${option}`}
-                  className={`flex items-center justify-center p-3 rounded-lg border-2 transition-colors min-h-[120px]
+                  className={`flex items-center justify-center p-3 rounded-lg border-2 transition-colors min-h-24 [--tile-base-w:2.375rem] sm:[--tile-base-w:3.5rem]
                     ${!showResult ? 'bg-elevated border-border/30 hover:border-info/50' : ''}
                     ${showResult && isCorrect ? 'bg-success/10 border-success' : ''}
                     ${showResult && isSelected && !isCorrect ? 'bg-accent/10 border-accent' : ''}
@@ -250,7 +202,7 @@ export default function TileQuiz({ onBack }: { onBack: () => void }) {
             })}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-2">
             {current.options.map(option => {
               const isSelected = selected === option;
               const isCorrect = option === current.answer;
@@ -260,7 +212,7 @@ export default function TileQuiz({ onBack }: { onBack: () => void }) {
                 <button
                   key={option}
                   data-testid={`tile-option-${option}`}
-                  className={`w-full p-4 rounded-lg border-2 text-left font-sans text-lg transition-colors
+                  className={`w-full min-h-12 rounded-lg border-2 p-2 text-left text-sm sm:p-4 sm:text-lg transition-colors
                     ${!showResult ? 'bg-elevated border-border/30 text-foreground hover:border-info/50' : ''}
                     ${showResult && isCorrect ? 'bg-success/10 border-success text-foreground' : ''}
                     ${showResult && isSelected && !isCorrect ? 'bg-accent/10 border-accent text-foreground' : ''}
@@ -281,15 +233,11 @@ export default function TileQuiz({ onBack }: { onBack: () => void }) {
         )}
 
         {selected !== null && (
-          <div
-            ref={whyRef}
-            className="ds-card mt-4 p-4 border-info/40 bg-info/5"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-            tabIndex={-1}
+          <QuizFeedback
+            correct={selected === current.answer}
+            last={index + 1 >= QUESTIONS_PER_ROUND}
+            onNext={handleNext}
           >
-            <p className="font-display text-[10px] text-info tracking-wider mb-2">WHY:</p>
             <p className="text-sm font-sans text-foreground leading-relaxed">
               <span className="text-highlight">
                 Correct answer:{' '}
@@ -322,17 +270,7 @@ export default function TileQuiz({ onBack }: { onBack: () => void }) {
                 staticExplanation={current.explanation}
               />
             )}
-          </div>
-        )}
-
-        {/* Next */}
-        {selected !== null && (
-          <button
-            className="ds-btn-success w-full mt-6 py-4 text-lg"
-            onClick={handleNext}
-          >
-            {index + 1 >= QUESTIONS_PER_ROUND ? 'See Results' : 'Next Question'}
-          </button>
+          </QuizFeedback>
         )}
       </div>
     </div>

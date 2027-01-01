@@ -1,6 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import RetroTile from '@/components/game/RetroTile';
+import TileExamples, { chineseName } from '@/components/TileExamples';
+import { getAllTiles, tileKey, type Tile } from '@/models/Tile';
 import { GLOSSARY } from '@/content/glossary';
 import { FAN_TABLE, LIMIT_HANDS } from '@/content/scoringReference';
 import { ScoringTab, HandsTab, GlossaryTab } from './Sections';
@@ -8,19 +11,21 @@ import { GuideLinks } from './GuideLinks';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 
-type TabKey = 'tiles' | 'scoring' | 'hands' | 'glossary';
+const sections = ['Tiles', 'Scoring', 'Hands', 'Glossary'] as const;
+type Section = typeof sections[number];
 
 export default function ReferencePage() {
-  const [activeTab, setActiveTab] = useState<TabKey>('tiles');
+  const [section, setSection] = useState<Section>('Tiles');
   const [searchQuery, setSearchQuery] = useState('');
-  const searchResults = getReferenceSearchResults(searchQuery);
+  const [filter, setFilter] = useState<Section | 'All'>('All');
+  const searching = !!searchQuery.trim();
+  const tabs = searching ? ['All' as const, ...sections] : sections;
+  const activeTab = searching ? filter : section;
 
-  const tabs: { key: TabKey; label: string }[] = [
-    { key: 'tiles', label: 'Tiles' },
-    { key: 'scoring', label: 'Scoring' },
-    { key: 'hands', label: 'Hands' },
-    { key: 'glossary', label: 'Glossary' },
-  ];
+  function selectTab(tab: Section | 'All') {
+    if (tab !== 'All') setSection(tab);
+    if (searching) setFilter(tab);
+  }
 
   return (
     <div className="min-h-screen">
@@ -28,6 +33,7 @@ export default function ReferencePage() {
         eyebrow="REFERENCE"
         title="Quick Reference"
         description="Browse all 144 tiles or look up a scoring pattern, hand or Mahjong term."
+        className="px-3 py-4 sm:px-6 sm:py-6"
         descriptionSpacing
       >
         <label className="sr-only" htmlFor="reference-search">Search reference</label>
@@ -35,53 +41,69 @@ export default function ReferencePage() {
           id="reference-search"
           type="search"
           value={searchQuery}
-          onChange={event => setSearchQuery(event.target.value)}
-          placeholder="Search tiles, scoring, hands, glossary..."
-          className="w-full rounded-lg border-2 border-border/30 bg-elevated px-3 py-3 font-sans text-sm text-foreground placeholder:text-muted-foreground focus:border-info focus:outline-hidden"
+          onChange={event => {
+            setSearchQuery(event.target.value);
+            if (!event.target.value.trim()) setFilter('All');
+          }}
+          placeholder="Search reference"
+          className="w-full rounded-lg border-2 border-border/30 bg-elevated px-3 py-3 font-sans text-base text-foreground placeholder:text-muted-foreground focus:border-info focus:outline-hidden"
         />
-        <GuideLinks />
+        {!searching && <GuideLinks />}
       </PageHeader>
 
-      {/* Tab Bar — the active tab was conveyed by colour and a bottom border
-          only, so assistive tech saw four identical buttons. */}
       <div
         role="tablist"
         aria-label="Reference sections"
         className="flex border-b border-border/20 bg-elevated sticky top-0 z-10"
       >
-        {tabs.map(tab => (
+        {tabs.map((tab, index) => (
           <button
-            key={tab.key}
+            key={tab}
             role="tab"
-            id={`reference-tab-${tab.key}`}
-            aria-selected={activeTab === tab.key}
+            id={`reference-tab-${tab}`}
+            aria-selected={activeTab === tab}
             aria-controls="reference-tabpanel"
-            onClick={() => setActiveTab(tab.key)}
-            className={`flex-1 py-3 text-sm font-sans transition-colors ${
-              activeTab === tab.key
+            tabIndex={activeTab === tab ? 0 : -1}
+            onClick={() => selectTab(tab)}
+            onKeyDown={event => {
+              let next: number;
+              switch (event.key) {
+                case 'ArrowRight': next = (index + 1) % tabs.length; break;
+                case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+                case 'Home': next = 0; break;
+                case 'End': next = tabs.length - 1; break;
+                default: return;
+              }
+              event.preventDefault();
+              selectTab(tabs[next]);
+              document.getElementById(`reference-tab-${tabs[next]}`)?.focus();
+            }}
+            className={`min-h-11 min-w-11 grow text-xs sm:text-sm font-sans transition-colors ${
+              activeTab === tab
                 ? 'text-info border-b-2 border-info'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            {tab.label}
+            {tab}
           </button>
         ))}
       </div>
 
       <div
         id="reference-tabpanel"
+        tabIndex={0}
         role="tabpanel"
         aria-labelledby={`reference-tab-${activeTab}`}
-        className="p-4"
+        className="py-4 sm:px-4"
       >
-        {searchQuery.trim() ? (
-          <SearchResults query={searchQuery} results={searchResults} />
+        {searching ? (
+          <SearchResults query={searchQuery} results={getReferenceSearchResults(searchQuery, filter)} />
         ) : (
           <>
-            {activeTab === 'tiles' && <TilesTab />}
-            {activeTab === 'scoring' && <ScoringTab />}
-            {activeTab === 'hands' && <HandsTab />}
-            {activeTab === 'glossary' && <GlossaryTab />}
+            {activeTab === 'Tiles' && <TilesTab />}
+            {activeTab === 'Scoring' && <ScoringTab />}
+            {activeTab === 'Hands' && <HandsTab />}
+            {activeTab === 'Glossary' && <GlossaryTab />}
           </>
         )}
       </div>
@@ -89,65 +111,22 @@ export default function ReferencePage() {
   );
 }
 
-interface TileInfo {
-  id: string;
-  name: string;
-  chinese: string;
-}
-
-const SUIT_TILES = [
-  { suit: 'Dots (筒子)', color: 'text-blue-400', id: 'dot', name: 'Dot', symbol: '筒' },
-  { suit: 'Bamboo (索子)', color: 'text-green-400', id: 'bamboo', name: 'Bamboo', symbol: '索' },
-  { suit: 'Characters (萬子)', color: 'text-red-400', id: 'char', name: 'Character', symbol: '萬' },
-].map(({ suit, color, id, name, symbol }) => ({
-  suit,
-  color,
-  tiles: Array.from('一二三四五六七八九', (numeral, i) => ({
-    id: `${id}-${i + 1}`,
-    name: id === 'bamboo' && i === 0 ? '1 Bamboo (Bird)' : `${i + 1} ${name}`,
-    chinese: numeral + symbol,
-  })),
-}));
-
-const HONOR_TILES: TileInfo[] = [
-  { id: 'wind-e', name: 'East Wind', chinese: '東' },
-  { id: 'wind-s', name: 'South Wind', chinese: '南' },
-  { id: 'wind-w', name: 'West Wind', chinese: '西' },
-  { id: 'wind-n', name: 'North Wind', chinese: '北' },
-  { id: 'dragon-r', name: 'Red Dragon', chinese: '中' },
-  { id: 'dragon-g', name: 'Green Dragon', chinese: '發' },
-  { id: 'dragon-w', name: 'White Dragon', chinese: '白' },
-];
-
-const BONUS_TILES: TileInfo[] = [
-  { id: 'flower-1', name: 'Plum', chinese: '梅' },
-  { id: 'flower-2', name: 'Orchid', chinese: '蘭' },
-  { id: 'flower-3', name: 'Chrysanthemum', chinese: '菊' },
-  { id: 'flower-4', name: 'Bamboo', chinese: '竹' },
-  { id: 'season-1', name: 'Spring', chinese: '春' },
-  { id: 'season-2', name: 'Summer', chinese: '夏' },
-  { id: 'season-3', name: 'Autumn', chinese: '秋' },
-  { id: 'season-4', name: 'Winter', chinese: '冬' },
-];
-
-function TileChip({ tile, color }: { tile: TileInfo; color?: string }) {
-  return (
-    <div className="ds-card p-2 text-center min-w-[70px]">
-      <p className={`text-lg font-bold font-sans ${color || 'text-foreground'}`}>
-        {tile.chinese}
-      </p>
-      <p className="text-[10px] text-muted-foreground font-sans mt-0.5 leading-tight">
-        {tile.name}
-      </p>
-    </div>
-  );
-}
+const faces = [...new Map(getAllTiles().map(tile => [tileKey(tile), tile])).values()];
+const groups = [
+  ['Dots (筒子)', 'dot'],
+  ['Bamboo (索子)', 'bamboo'],
+  ['Characters (萬子)', 'character'],
+  ['Winds (風牌)', 'wind'],
+  ['Dragons (三元牌)', 'dragon'],
+  ['Flowers (花牌)', 'flower'],
+  ['Seasons (季牌)', 'season'],
+].map(([title, suit]) => ({ title, tiles: faces.filter(tile => tile.suit === suit) }));
 
 function TilesTab() {
   return (
     <div className="space-y-6">
       <div className="ds-card p-4">
-        <p className="font-display text-[10px] text-highlight tracking-wider mb-2">TILE COUNT</p>
+        <p className="font-display text-xs text-highlight tracking-wider mb-2">TILE COUNT</p>
         <p className="text-sm font-sans text-foreground leading-relaxed">
           3 suits x 9 tiles x 4 copies = <span className="text-highlight">108</span> suit tiles
           <br />
@@ -161,120 +140,93 @@ function TilesTab() {
         </p>
       </div>
 
-      {SUIT_TILES.map(group => (
-        <div key={group.suit}>
-          <h2 className="font-display text-xs text-info mb-3">{group.suit.toUpperCase()}</h2>
-          <p className="text-xs text-muted-foreground font-sans mb-2">9 tiles, 4 copies each (36 total)</p>
-          <div className="flex flex-wrap gap-2">
-            {group.tiles.map(tile => (
-              <TileChip key={tile.id} tile={tile} color={group.color} />
-            ))}
-          </div>
-        </div>
+      {groups.map(group => (
+        <section key={group.title} className="border-t border-border pt-5">
+          <h2 className="mb-4 font-display text-base text-info">{group.title.toUpperCase()}</h2>
+          <TileExamples tiles={group.tiles} />
+        </section>
       ))}
-
-      <div>
-        <h2 className="font-display text-xs text-info mb-3">HONOR TILES</h2>
-        <p className="text-xs text-muted-foreground font-sans mb-2">7 types, 4 copies each (28 total)</p>
-        <div className="flex flex-wrap gap-2">
-          {HONOR_TILES.map(tile => (
-            <TileChip
-              key={tile.id}
-              tile={tile}
-              color={tile.id.startsWith('dragon') ? 'text-highlight' : 'text-purple-400'}
-            />
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <h2 className="font-display text-xs text-info mb-3">BONUS TILES</h2>
-        <p className="text-xs text-muted-foreground font-sans mb-2">8 unique tiles (1 copy each)</p>
-        <div className="flex flex-wrap gap-2">
-          {BONUS_TILES.map(tile => (
-            <TileChip key={tile.id} tile={tile} color="text-success" />
-          ))}
-        </div>
-      </div>
     </div>
   );
 }
 
 interface ReferenceSearchResult {
   title: string;
-  category: string;
+  section: Section;
   description: string;
+  category?: string;
+  aliases?: string[];
+  tile?: Tile;
 }
 
-function getReferenceSearchResults(query: string): ReferenceSearchResult[] {
-  const normalized = query.trim().toLowerCase();
-  if (!normalized) return [];
-
-  const tileResults = [
-    ...SUIT_TILES.flatMap(group => group.tiles.map(tile => ({
-      title: tile.name,
-      category: group.suit,
-      description: `${tile.chinese} — ${group.suit} tile.`,
-    }))),
-    ...HONOR_TILES.map(tile => ({
-      title: tile.name,
-      category: 'Honor Tiles',
-      description: `${tile.chinese} — wind or dragon honor tile.`,
-    })),
-    ...BONUS_TILES.map(tile => ({
-      title: tile.name,
-      category: 'Bonus Tiles',
-      description: `${tile.chinese} — flower or season bonus tile.`,
-    })),
-  ];
-
-  const scoringResults = FAN_TABLE.map(entry => ({
+const entries: ReferenceSearchResult[] = [
+  ...groups.flatMap(group => group.tiles.map(tile => ({
+    title: tile.nameEnglish,
+    section: 'Tiles' as const,
+    description: [chineseName(tile), group.title, !tile.number && `${tile.type} tile`].filter(Boolean).join(' · '),
+    category: tile.number ? group.title : `${tile.type} tiles`,
+    aliases: [
+      chineseName(tile),
+      ...(tile.number ? [`${tile.number} ${tile.suit}`] : []),
+      ...(tileKey(tile) === 'bamboo_1' ? ['bird', '1 Bamboo (Bird)'] : []),
+    ],
+    tile,
+  }))),
+  ...FAN_TABLE.map(entry => ({
     title: entry.name,
-    category: 'Scoring',
+    section: 'Scoring' as const,
     description: `${entry.fan} fan — ${entry.description}`,
-  }));
-
-  const handResults = LIMIT_HANDS.map(hand => ({
+  })),
+  ...LIMIT_HANDS.map(hand => ({
     title: hand.name,
+    section: 'Hands' as const,
     category: 'Limit Hands',
+    aliases: [hand.chinese],
     description: `${hand.chinese} — ${hand.description}`,
-  }));
-
-  const glossaryResults = GLOSSARY.map(entry => ({
+  })),
+  ...GLOSSARY.map(entry => ({
     title: entry.term,
-    category: 'Glossary',
+    aliases: [entry.chinese, ...(entry.aliases ?? [])],
+    section: 'Glossary' as const,
     description: `${entry.chinese} — ${entry.definition}`,
-  }));
+  })),
+];
 
-  return [...tileResults, ...scoringResults, ...handResults, ...glossaryResults]
-    .filter(item => `${item.title} ${item.category} ${item.description}`.toLowerCase().includes(normalized))
-    .slice(0, 12);
+function getReferenceSearchResults(query: string, filter: Section | 'All') {
+  const term = query.trim().toLowerCase();
+  const exact: ReferenceSearchResult[] = [];
+  const names: ReferenceSearchResult[] = [];
+  const related: ReferenceSearchResult[] = [];
+
+  for (const item of entries) {
+    if (filter !== 'All' && item.section !== filter) continue;
+    const titles = [item.title, ...(item.aliases ?? [])].map(name => name.toLowerCase());
+    if (titles.includes(term)) exact.push(item);
+    else if (titles.some(name => name.includes(term))) names.push(item);
+    else if (`${item.section} ${item.category ?? ''} ${item.description}`.toLowerCase().includes(term)) related.push(item);
+  }
+  return [...exact, ...names, ...related];
 }
 
 function SearchResults({ query, results }: { query: string; results: ReferenceSearchResult[] }) {
   return (
     <div className="space-y-3">
-      <p className="font-display text-[10px] text-info tracking-wider">
-        Search results for &quot;{query.trim()}&quot;
+      <p role="status" className="wrap-anywhere text-sm text-info">
+        Search results for &quot;{query.trim()}&quot; · {results.length}
       </p>
       {results.length === 0 ? (
-        <div className="ds-card">
-          <EmptyState
-            title="No reference entries found."
-            body="Try “dragon”, “fan”, “kong”, or “wall”."
-            className="px-4 py-6"
-          />
-        </div>
+        <EmptyState title="No reference entries found." body="Try a shorter term or choose All." className="px-4 py-6" />
       ) : (
         results.map(result => (
-          <div key={`${result.category}-${result.title}`} className="ds-card p-4">
-            <div className="flex items-center gap-2 mb-1">
-              <h2 className="font-sans text-base text-foreground font-bold">{result.title}</h2>
-              <span className="rounded bg-info/10 px-2 py-0.5 font-display text-[8px] text-info">
-                {result.category}
-              </span>
+          <div key={`${result.section}-${result.title}`} className="flex items-center gap-4 border-b border-border pb-4 [--tile-base-w:2.75rem]">
+            {result.tile && <RetroTile tile={result.tile} />}
+            <div className="min-w-0">
+              <div className="mb-1 flex flex-wrap items-baseline gap-x-3">
+                <h2 className="text-base font-bold">{result.title}</h2>
+                <span className="text-xs text-info">{result.section}</span>
+              </div>
+              <p className="text-sm leading-relaxed text-muted-foreground">{result.description}</p>
             </div>
-            <p className="font-sans text-sm text-muted-foreground leading-relaxed">{result.description}</p>
           </div>
         ))
       )}
